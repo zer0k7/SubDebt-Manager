@@ -67,6 +67,9 @@ const connect = async (): Promise<{ creds: CloudCredentials; accountLabel: strin
       if (scopeResponse && isCancelledResponse(scopeResponse)) {
         throw new CloudBackupError('Google Drive access permission was declined');
       }
+      if (!scopeResponse || (scopeResponse.data?.scopes && !scopeResponse.data.scopes.includes(DRIVE_APPDATA_SCOPE))) {
+        throw new CloudBackupError('Google Drive app-folder permission was not granted');
+      }
     }
 
     const tokens = await GoogleSignin.getTokens();
@@ -120,14 +123,18 @@ const ensureValidToken = async (creds: CloudCredentials): Promise<CloudCredentia
   ensureConfigured();
 
   try {
+    if (creds.accessToken) {
+      await GoogleSignin.clearCachedAccessToken(creds.accessToken).catch(() => {});
+    }
     const silent = await GoogleSignin.signInSilently();
     if (silent.type === 'noSavedCredentialFound') {
       throw new CloudBackupError('Google session expired. Please reconnect your Google account.');
     }
-    if (creds.accessToken) {
-      await GoogleSignin.clearCachedAccessToken(creds.accessToken).catch(() => {});
+    let tokens = await GoogleSignin.getTokens();
+    if (tokens.accessToken && creds.accessToken && tokens.accessToken === creds.accessToken) {
+      await GoogleSignin.clearCachedAccessToken(tokens.accessToken).catch(() => {});
+      tokens = await GoogleSignin.getTokens();
     }
-    const tokens = await GoogleSignin.getTokens();
     if (!tokens.accessToken) {
       throw new CloudBackupError('Failed to refresh Google Drive access token');
     }
@@ -155,7 +162,7 @@ const upload = async (
     '',
     metadata,
     `--${boundary}`,
-    'Content-Type: application/json',
+    'Content-Type: application/json; charset=UTF-8',
     '',
     content,
     `--${boundary}--`,

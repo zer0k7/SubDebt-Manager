@@ -26,6 +26,7 @@ import { CloudBackupFileMeta, CloudProviderId, WebDavConfig } from '../../servic
 import { ImportResult } from '../../utils/importData';
 import { storage } from '../../storage/mmkv';
 import { STORAGE_KEYS } from '../../storage/keys';
+import { subscribeVaultRestored } from '../../utils/vaultEvents';
 
 const formatBytes = (bytes: number): string => {
   if (!bytes || bytes <= 0) return '—';
@@ -101,9 +102,13 @@ export default function CloudBackupScreen() {
   const [restoreResult, setRestoreResult] = useState<ImportResult | null>(null);
 
   useEffect(() => {
-    storage.getString(STORAGE_KEYS.ENCRYPTED_BACKUPS_ENABLED).then((val) => {
-      setEncryptionActive(val === 'true');
-    });
+    const refreshEnc = () => {
+      storage.getString(STORAGE_KEYS.ENCRYPTED_BACKUPS_ENABLED).then((val) => {
+        setEncryptionActive(val === 'true');
+      });
+    };
+    refreshEnc();
+    return subscribeVaultRestored(refreshEnc);
   }, []);
 
   useEffect(() => {

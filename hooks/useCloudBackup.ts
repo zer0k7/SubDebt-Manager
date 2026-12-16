@@ -21,6 +21,7 @@ import {
 import { storage } from '../storage/mmkv';
 import { STORAGE_KEYS } from '../storage/keys';
 import { ImportResult } from '../utils/importData';
+import { subscribeVaultRestored } from '../utils/vaultEvents';
 
 export type CloudBackupBusyState = null | 'connecting' | 'backup' | 'restore' | 'delete' | 'list';
 
@@ -41,14 +42,19 @@ export const useCloudBackup = () => {
   const [passwordError, setPasswordError] = useState('');
 
   useEffect(() => {
-    (async () => {
+    const syncState = async () => {
       const conn = await getConnection();
       setConnection(conn);
       const stored = await storage.getString(STORAGE_KEYS.CLOUD_BACKUP_LAST_BACKUP_AT);
       setLastBackupAt(stored || conn?.lastBackupAt || '');
       const autoEnabled = await isAutoCloudBackupEnabled();
       setAutoBackupEnabledState(autoEnabled);
-    })();
+    };
+    syncState();
+    const unsub = subscribeVaultRestored(() => {
+      syncState();
+    });
+    return unsub;
   }, []);
 
   const connect = useCallback(async (providerId: CloudProviderId, webDavConfig?: WebDavConfig) => {

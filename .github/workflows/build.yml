@@ -86,6 +86,8 @@ jobs:
           -dontwarn expo.modules.localauthentication.**
           -keep class expo.modules.intentlauncher.** { *; }
           -dontwarn expo.modules.intentlauncher.**
+          -keep class com.reactnativegooglesignin.** { *; }
+          -dontwarn com.reactnativegooglesignin.**
           PROGUARD_RULES
 
           cat >> "$GRADLE_FILE" << 'GRADLE_PATCH'

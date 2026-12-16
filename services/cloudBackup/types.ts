@@ -41,7 +41,14 @@ export interface CloudProvider {
   delete: (creds: CloudCredentials, file: CloudBackupFileMeta) => Promise<void>;
 }
 
-export class CloudBackupError extends Error {}
+export class CloudBackupError extends Error {
+  status?: number;
+
+  constructor(message: string, status?: number) {
+    super(message);
+    this.status = status;
+  }
+}
 
 export class CloudBackupPasswordError extends CloudBackupError {
   encryptedContent: string;

@@ -124,7 +124,8 @@ const withTokenRetry = async <T>(
     return await operation(creds);
   } catch (err) {
     const message = err instanceof Error ? err.message : '';
-    if (message.includes('(401)') || message.toLowerCase().includes('unauthorized')) {
+    const isUnauthorizedStatus = err instanceof CloudBackupError && err.status === 401;
+    if (isUnauthorizedStatus || message.includes('(401)') || message.toLowerCase().includes('unauthorized')) {
       const refreshed = await loadProviderCredentials(connection, true);
       return operation(refreshed);
     }

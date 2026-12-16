@@ -1,3 +1,8 @@
+import * as Crypto from 'expo-crypto';
+import { gcm } from '@noble/ciphers/aes.js';
+import { pbkdf2Async } from '@noble/hashes/pbkdf2.js';
+import { sha256 } from '@noble/hashes/sha2.js';
+
 export interface EncryptedVaultEnvelope {
   type: 'subdebt_encrypted_vault';
   version: 1;
@@ -46,23 +51,28 @@ const bytesToBase64 = (bytes: Uint8Array): string => {
 
 const base64ToBytes = (base64: string): Uint8Array => {
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-  const clean = base64.replace(/[^A-Za-z0-9+/]/g, '');
+  const trimmed = base64.trim();
+  const pad = trimmed.endsWith('==') ? 2 : trimmed.endsWith('=') ? 1 : 0;
+  const clean = trimmed.replace(/[^A-Za-z0-9+/]/g, '');
   const len = clean.length;
-  const bufferLength = Math.floor((len * 3) / 4);
+  const bufferLength = Math.max(0, Math.floor((len * 3) / 4) - pad);
   const bytes = new Uint8Array(bufferLength);
   let p = 0;
   for (let i = 0; i < len; i += 4) {
     const e1 = chars.indexOf(clean[i]);
     const e2 = chars.indexOf(clean[i + 1]);
-    const e3 = chars.indexOf(clean[i + 2]);
-    const e4 = chars.indexOf(clean[i + 3]);
-    const t = (e1 << 18) | (e2 << 12) | ((e3 & 63) << 6) | (e4 & 63);
+    const e3 = i + 2 < len ? chars.indexOf(clean[i + 2]) : 0;
+    const e4 = i + 3 < len ? chars.indexOf(clean[i + 3]) : 0;
+    const t = ((e1 & 63) << 18) | ((e2 & 63) << 12) | ((e3 & 63) << 6) | (e4 & 63);
     if (p < bufferLength) bytes[p++] = (t >> 16) & 255;
-    if (e3 !== -1 && p < bufferLength) bytes[p++] = (t >> 8) & 255;
-    if (e4 !== -1 && p < bufferLength) bytes[p++] = t & 255;
+    if (p < bufferLength) bytes[p++] = (t >> 8) & 255;
+    if (p < bufferLength) bytes[p++] = t & 255;
   }
   return bytes;
 };
+
+const hasWebCryptoSubtle = (): boolean =>
+  Boolean(globalThis.crypto && typeof globalThis.crypto.subtle?.deriveKey === 'function');
 
 export const isEncryptedVaultPayload = (data: any): boolean => {
   return (
@@ -82,40 +92,49 @@ export const encryptVaultData = async (
   if (!password || password.trim().length === 0) {
     throw new Error('Encryption password cannot be empty');
   }
-  if (!globalThis.crypto || !globalThis.crypto.subtle) {
-    throw new Error('Web Crypto API is unavailable in this environment');
-  }
 
   const enc = new TextEncoder();
-  const salt = globalThis.crypto.getRandomValues(new Uint8Array(SALT_BYTE_LENGTH));
-  const iv = globalThis.crypto.getRandomValues(new Uint8Array(IV_BYTE_LENGTH));
+  const salt = await Crypto.getRandomBytesAsync(SALT_BYTE_LENGTH);
+  const iv = await Crypto.getRandomBytesAsync(IV_BYTE_LENGTH);
+  const plainBytes = enc.encode(plaintextJson);
 
-  const keyMaterial = await globalThis.crypto.subtle.importKey(
-    'raw',
-    enc.encode(password),
-    { name: 'PBKDF2' },
-    false,
-    ['deriveKey']
-  );
+  let cipherBytes: Uint8Array;
 
-  const key = await globalThis.crypto.subtle.deriveKey(
-    {
-      name: 'PBKDF2',
-      salt: salt as unknown as BufferSource,
-      iterations: PBKDF2_ITERATIONS,
-      hash: 'SHA-256',
-    },
-    keyMaterial,
-    { name: 'AES-GCM', length: 256 },
-    false,
-    ['encrypt']
-  );
+  if (hasWebCryptoSubtle()) {
+    const keyMaterial = await globalThis.crypto.subtle.importKey(
+      'raw',
+      enc.encode(password),
+      { name: 'PBKDF2' },
+      false,
+      ['deriveKey']
+    );
 
-  const encryptedBuffer = await globalThis.crypto.subtle.encrypt(
-    { name: 'AES-GCM', iv: iv as unknown as BufferSource },
-    key,
-    enc.encode(plaintextJson)
-  );
+    const key = await globalThis.crypto.subtle.deriveKey(
+      {
+        name: 'PBKDF2',
+        salt: salt as unknown as BufferSource,
+        iterations: PBKDF2_ITERATIONS,
+        hash: 'SHA-256',
+      },
+      keyMaterial,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['encrypt']
+    );
+
+    const encryptedBuffer = await globalThis.crypto.subtle.encrypt(
+      { name: 'AES-GCM', iv: iv as unknown as BufferSource },
+      key,
+      plainBytes as unknown as BufferSource
+    );
+    cipherBytes = new Uint8Array(encryptedBuffer);
+  } else {
+    const derivedKey = await pbkdf2Async(sha256, enc.encode(password), salt, {
+      c: PBKDF2_ITERATIONS,
+      dkLen: 32,
+    });
+    cipherBytes = gcm(derivedKey, iv).encrypt(plainBytes);
+  }
 
   const envelope: EncryptedVaultEnvelope = {
     type: 'subdebt_encrypted_vault',
@@ -124,7 +143,7 @@ export const encryptVaultData = async (
     iterations: PBKDF2_ITERATIONS,
     salt: bytesToHex(salt),
     iv: bytesToHex(iv),
-    ciphertext: bytesToBase64(new Uint8Array(encryptedBuffer)),
+    ciphertext: bytesToBase64(cipherBytes),
     createdAt: new Date().toISOString(),
   };
 
@@ -138,16 +157,14 @@ export const decryptVaultData = async (
   if (!password || password.trim().length === 0) {
     throw new Error('Decryption password cannot be empty');
   }
-  if (!globalThis.crypto || !globalThis.crypto.subtle) {
-    throw new Error('Web Crypto API is unavailable in this environment');
-  }
 
   let envelope: EncryptedVaultEnvelope;
   try {
-    envelope = typeof encryptedEnvelopeJson === 'string'
-      ? JSON.parse(encryptedEnvelopeJson)
-      : encryptedEnvelopeJson;
-  } catch (err) {
+    envelope =
+      typeof encryptedEnvelopeJson === 'string'
+        ? JSON.parse(encryptedEnvelopeJson)
+        : encryptedEnvelopeJson;
+  } catch {
     throw new Error('Corrupted encrypted backup file format');
   }
 
@@ -160,36 +177,46 @@ export const decryptVaultData = async (
   const salt = hexToBytes(envelope.salt);
   const iv = hexToBytes(envelope.iv);
   const ciphertextBytes = base64ToBytes(envelope.ciphertext);
-
-  const keyMaterial = await globalThis.crypto.subtle.importKey(
-    'raw',
-    enc.encode(password),
-    { name: 'PBKDF2' },
-    false,
-    ['deriveKey']
-  );
-
-  const key = await globalThis.crypto.subtle.deriveKey(
-    {
-      name: 'PBKDF2',
-      salt: salt as unknown as BufferSource,
-      iterations: envelope.iterations || PBKDF2_ITERATIONS,
-      hash: 'SHA-256',
-    },
-    keyMaterial,
-    { name: 'AES-GCM', length: 256 },
-    false,
-    ['decrypt']
-  );
+  const iterations = envelope.iterations || PBKDF2_ITERATIONS;
 
   try {
-    const decryptedBuffer = await globalThis.crypto.subtle.decrypt(
-      { name: 'AES-GCM', iv: iv as unknown as BufferSource },
-      key,
-      ciphertextBytes as unknown as BufferSource
-    );
-    return dec.decode(decryptedBuffer);
-  } catch (cryptoErr) {
+    if (hasWebCryptoSubtle()) {
+      const keyMaterial = await globalThis.crypto.subtle.importKey(
+        'raw',
+        enc.encode(password),
+        { name: 'PBKDF2' },
+        false,
+        ['deriveKey']
+      );
+
+      const key = await globalThis.crypto.subtle.deriveKey(
+        {
+          name: 'PBKDF2',
+          salt: salt as unknown as BufferSource,
+          iterations,
+          hash: 'SHA-256',
+        },
+        keyMaterial,
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['decrypt']
+      );
+
+      const decryptedBuffer = await globalThis.crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv: iv as unknown as BufferSource },
+        key,
+        ciphertextBytes as unknown as BufferSource
+      );
+      return dec.decode(decryptedBuffer);
+    }
+
+    const derivedKey = await pbkdf2Async(sha256, enc.encode(password), salt, {
+      c: iterations,
+      dkLen: 32,
+    });
+    const plainBytes = gcm(derivedKey, iv).decrypt(ciphertextBytes);
+    return dec.decode(plainBytes);
+  } catch {
     throw new Error('Incorrect Master Password. Decryption failed.');
   }
 };

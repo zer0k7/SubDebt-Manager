@@ -70,7 +70,7 @@ const extractProviderErrorMessage = (status: number, text: string): string => {
 export const assertOk = async (res: Response): Promise<void> => {
   if (res.ok) return;
   const text = await res.text();
-  throw new CloudBackupError(extractProviderErrorMessage(res.status, text));
+  throw new CloudBackupError(extractProviderErrorMessage(res.status, text), res.status);
 };
 
 export const fetchJson = async (url: string, init: RequestInit): Promise<any> => {
