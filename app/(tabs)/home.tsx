@@ -8,7 +8,7 @@ import {
   RefreshControl,
   TouchableOpacity,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { TabScreenContainer } from '../../components/TabScreenContainer';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { AmbientBackground } from '../../components/AmbientBackground';
 import { Ionicons } from '@expo/vector-icons';
@@ -242,7 +242,7 @@ export default function DashboardScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <TabScreenContainer style={styles.container}>
       <AmbientBackground />
 
       <FloatingTopHeader
@@ -779,7 +779,7 @@ export default function DashboardScreen() {
         visible={showWhatsNew}
         onDismiss={dismissWhatsNew}
       />
-    </SafeAreaView>
+    </TabScreenContainer>
   );
 }
 

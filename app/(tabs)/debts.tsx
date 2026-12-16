@@ -6,7 +6,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { TabScreenContainer } from '../../components/TabScreenContainer';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { DebtCard } from '../../components/DebtCard';
@@ -294,7 +294,7 @@ export default function DebtsScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <TabScreenContainer style={styles.container}>
       <AmbientBackground />
       <Confetti visible={showConfetti} onComplete={() => setShowConfetti(false)} />
 
@@ -406,7 +406,7 @@ export default function DebtsScreen() {
         item={shareItem?.item}
         type={shareItem?.type}
       />
-    </SafeAreaView>
+    </TabScreenContainer>
   );
 }
 

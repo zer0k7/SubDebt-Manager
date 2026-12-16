@@ -7,7 +7,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { TabScreenContainer } from '../../components/TabScreenContainer';
 
 import { SubscriptionCard } from '../../components/SubscriptionCard';
 import { EmptyState } from '../../components/EmptyState';
@@ -507,7 +507,7 @@ export default function SubscriptionsScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <TabScreenContainer style={styles.container}>
       <AmbientBackground />
       
       <FloatingTopHeader
@@ -674,7 +674,7 @@ export default function SubscriptionsScreen() {
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
+    </TabScreenContainer>
   );
 }
 

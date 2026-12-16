@@ -4,7 +4,7 @@ import { View, Text, StyleSheet, FlatList, TouchableOpacity, RefreshControl, Scr
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { TabScreenContainer } from '../../components/TabScreenContainer';
 import { CreditCard } from '../../components/CreditCard';
 import { EmptyState } from '../../components/EmptyState';
 import { SwipeableRow } from '../../components/SwipeableRow';
@@ -190,7 +190,7 @@ export default function CreditsScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <TabScreenContainer style={styles.container}>
       <AmbientBackground />
       <Confetti visible={showConfetti} onComplete={() => setShowConfetti(false)} />
 
@@ -270,7 +270,7 @@ export default function CreditsScreen() {
         selectedOptionId={sortBy}
         onSelect={setSortBy}
       />
-    </SafeAreaView>
+    </TabScreenContainer>
   );
 }
 

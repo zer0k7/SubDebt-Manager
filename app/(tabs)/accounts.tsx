@@ -8,7 +8,7 @@ import {
   TouchableOpacity,
   Dimensions,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { TabScreenContainer } from '../../components/TabScreenContainer';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -86,7 +86,7 @@ export default function AccountsScreen() {
   }, [transactions]);
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <TabScreenContainer style={styles.container}>
       <AmbientBackground />
 
       <FloatingTopHeader
@@ -497,7 +497,7 @@ export default function AccountsScreen() {
           )}
         </ScrollView>
       )}
-    </SafeAreaView>
+    </TabScreenContainer>
   );
 }
 

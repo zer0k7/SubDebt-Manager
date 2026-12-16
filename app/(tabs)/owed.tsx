@@ -6,7 +6,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { TabScreenContainer } from '../../components/TabScreenContainer';
 
 import { DebtCard } from '../../components/DebtCard';
 import { CreditCard } from '../../components/CreditCard';
@@ -338,7 +338,7 @@ export default function OwedScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <TabScreenContainer style={styles.container}>
       <AmbientBackground />
       <Confetti visible={showConfetti} onComplete={() => setShowConfetti(false)} />
       
@@ -440,7 +440,7 @@ export default function OwedScreen() {
         item={shareItem?.item}
         type={shareItem?.type}
       />
-    </SafeAreaView>
+    </TabScreenContainer>
   );
 }
 
