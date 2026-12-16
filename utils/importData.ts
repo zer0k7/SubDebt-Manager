@@ -5,6 +5,8 @@ import { storage } from '../storage/mmkv';
 import { STORAGE_KEYS } from '../storage/keys';
 import { rescheduleDailyReminder, checkAndTriggerBudgetAlerts } from './notificationHelpers';
 import { ensureReceiptDirectoryExists } from './receiptHelper';
+import { ensureWalletPhotoDirectoryExists, WALLET_PHOTOS_DIR } from './walletPhotos';
+import { sealWalletItems, unsealWalletItems } from './walletSecurity';
 import { isEncryptedVaultPayload, decryptVaultData } from './cryptoVault';
 import { emitVaultRestored } from './vaultEvents';
 
@@ -19,6 +21,7 @@ export interface ImportResult {
   incomeCount?: number;
   accountsCount?: number;
   accountTransactionsCount?: number;
+  walletItemsCount?: number;
   settingsRestored: boolean;
   isEncrypted?: boolean;
   encryptedContent?: string;
@@ -35,6 +38,7 @@ const emptyImportResult = (overrides: Partial<ImportResult> = {}): ImportResult 
   incomeCount: 0,
   accountsCount: 0,
   accountTransactionsCount: 0,
+  walletItemsCount: 0,
   settingsRestored: false,
   ...overrides,
 });
@@ -183,6 +187,41 @@ const sanitizeDailySpending = (items: any[]): any[] => {
   });
 };
 
+const restoreWalletImages = async (walletImagesMap?: Record<string, string>): Promise<void> => {
+  if (!walletImagesMap || typeof walletImagesMap !== 'object') return;
+  try {
+    await ensureWalletPhotoDirectoryExists();
+    for (const [rawName, base64Data] of Object.entries(walletImagesMap)) {
+      if (rawName && typeof base64Data === 'string') {
+        try {
+          const safeName = sanitizeFileName(rawName.split('/').pop() || rawName);
+          const targetUri = `${WALLET_PHOTOS_DIR}${safeName}`;
+          await FileSystem.writeAsStringAsync(targetUri, base64Data, {
+            encoding: FileSystem.EncodingType.Base64,
+          });
+        } catch {}
+      }
+    }
+  } catch {}
+};
+
+const sanitizeWalletItemUris = (items: any[]): any[] => {
+  return items.map((item) => {
+    if (!item || typeof item !== 'object') return item;
+    const nextItem = { ...item };
+    for (const key of ['frontImageUri', 'backImageUri']) {
+      const uri = nextItem[key];
+      if (uri && typeof uri === 'string') {
+        const rawName = uri.split('/').pop();
+        if (rawName) {
+          nextItem[key] = `${WALLET_PHOTOS_DIR}${sanitizeFileName(rawName)}`;
+        }
+      }
+    }
+    return nextItem;
+  });
+};
+
 export const importDataObj = async (
   data: any,
   mode: 'merge' | 'replace' = 'merge'
@@ -192,7 +231,10 @@ export const importDataObj = async (
       return emptyImportResult({ error: 'Invalid backup file format' });
     }
 
-    await restoreReceiptImages(data.receiptImages);
+    await Promise.all([
+      restoreReceiptImages(data.receiptImages),
+      restoreWalletImages(data.walletImages),
+    ]);
 
     const subscriptions = Array.isArray(data.subscriptions) ? data.subscriptions : [];
     const debts = Array.isArray(data.debts) ? data.debts : [];
@@ -203,6 +245,8 @@ export const importDataObj = async (
     const incomeEntries = Array.isArray(data.incomeEntries) ? data.incomeEntries : [];
     const accounts = Array.isArray(data.accounts) ? data.accounts : [];
     const accountTransactions = Array.isArray(data.accountTransactions) ? data.accountTransactions : [];
+    const rawWalletItems = Array.isArray(data.walletItems) ? data.walletItems : [];
+    const incomingWalletItems = sanitizeWalletItemUris(rawWalletItems);
     const monthlyBudget = data.monthlyBudget;
     const settings = data.settings || {};
 
@@ -214,9 +258,11 @@ export const importDataObj = async (
     let incomeCount = 0;
     let accCount = 0;
     let accTxCount = 0;
+    let walletItemsCount = 0;
     let settingsRestored = false;
 
     if (mode === 'replace') {
+      const sealedWallet = incomingWalletItems.length > 0 ? await sealWalletItems(incomingWalletItems) : [];
       await Promise.all([
         storage.set(STORAGE_KEYS.SUBSCRIPTIONS, JSON.stringify(subscriptions)),
         storage.set(STORAGE_KEYS.DEBTS, JSON.stringify(debts)),
@@ -226,6 +272,7 @@ export const importDataObj = async (
         storage.set(STORAGE_KEYS.INCOME_ENTRIES, JSON.stringify(incomeEntries)),
         storage.set(STORAGE_KEYS.ACCOUNTS, JSON.stringify(accounts)),
         storage.set(STORAGE_KEYS.ACCOUNT_TRANSACTIONS, JSON.stringify(accountTransactions)),
+        storage.set(STORAGE_KEYS.WALLET_ITEMS, JSON.stringify(sealedWallet)),
       ]);
 
       if (Array.isArray(data.accountCustomCategories)) {
@@ -254,6 +301,7 @@ export const importDataObj = async (
       incomeCount = incomeEntries.length;
       accCount = accounts.length;
       accTxCount = accountTransactions.length;
+      walletItemsCount = incomingWalletItems.length;
     } else {
       subCount = await mergeByIds(STORAGE_KEYS.SUBSCRIPTIONS, subscriptions);
       debtCount = await mergeByIds(STORAGE_KEYS.DEBTS, debts);
@@ -263,6 +311,26 @@ export const importDataObj = async (
       incomeCount = await mergeByIds(STORAGE_KEYS.INCOME_ENTRIES, incomeEntries);
       accCount = await mergeByIds(STORAGE_KEYS.ACCOUNTS, accounts);
       accTxCount = await mergeByIds(STORAGE_KEYS.ACCOUNT_TRANSACTIONS, accountTransactions);
+
+      if (incomingWalletItems.length > 0) {
+        const existingWalletRaw = await storage.getString(STORAGE_KEYS.WALLET_ITEMS);
+        const existingSealed = safeParseArray<any>(existingWalletRaw);
+        const existingUnsealed = existingSealed.length > 0 ? await unsealWalletItems(existingSealed) : [];
+        const existingIds = new Set(existingUnsealed.map(getItemIdentifier).filter(Boolean));
+        const addedItems: any[] = [];
+        for (const wItem of incomingWalletItems) {
+          if (!wItem || typeof wItem !== 'object') continue;
+          const identifier = getItemIdentifier(wItem);
+          if (identifier && existingIds.has(identifier)) continue;
+          const nextW = { ...wItem };
+          if (!nextW.id) nextW.id = Crypto.randomUUID();
+          existingIds.add(getItemIdentifier(nextW));
+          addedItems.push(nextW);
+        }
+        const mergedSealed = await sealWalletItems([...existingUnsealed, ...addedItems]);
+        await storage.set(STORAGE_KEYS.WALLET_ITEMS, JSON.stringify(mergedSealed));
+        walletItemsCount = addedItems.length;
+      }
 
       if (Array.isArray(data.accountCustomCategories) && data.accountCustomCategories.length > 0) {
         const existingRaw = await storage.getString(STORAGE_KEYS.ACCOUNT_CUSTOM_CATEGORIES);
@@ -340,6 +408,7 @@ export const importDataObj = async (
       incomeCount,
       accountsCount: accCount,
       accountTransactionsCount: accTxCount,
+      walletItemsCount,
       settingsRestored,
     };
   } catch (error) {

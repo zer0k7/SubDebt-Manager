@@ -30,6 +30,7 @@ export interface VaultSnapshotItem {
     incomeEntries?: number;
     accounts?: number;
     accountTransactions?: number;
+    walletItems?: number;
     triggerType: 'auto' | 'manual';
     schemaVersion: number;
   };
@@ -289,7 +290,8 @@ export const listVaultSnapshots = async (): Promise<VaultSnapshotItem[]> => {
           const income = !isEncrypted && Array.isArray(data.incomeEntries) ? data.incomeEntries.length : 0;
           const accounts = !isEncrypted && Array.isArray(data.accounts) ? data.accounts.length : 0;
           const accountTxs = !isEncrypted && Array.isArray(data.accountTransactions) ? data.accountTransactions.length : 0;
-          const totalRecords = subs + debts + credits + spending + customCats + income + accounts + accountTxs;
+          const walletItems = !isEncrypted && Array.isArray(data.walletItems) ? data.walletItems.length : 0;
+          const totalRecords = subs + debts + credits + spending + customCats + income + accounts + accountTxs + walletItems;
 
           const sizeBytes = fileInfo.size || content.length;
 
@@ -311,6 +313,7 @@ export const listVaultSnapshots = async (): Promise<VaultSnapshotItem[]> => {
               incomeEntries: income,
               accounts,
               accountTransactions: accountTxs,
+              walletItems,
               triggerType: (!isEncrypted && data.triggerType) || inferredAuto,
               schemaVersion: (!isEncrypted && data.schemaVersion) || 6,
             },

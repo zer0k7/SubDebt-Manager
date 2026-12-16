@@ -23,6 +23,7 @@ import { BankLogo } from '../../components/banks/BankLogo';
 import { SwipeableRow } from '../../components/SwipeableRow';
 import { BankTransactionCard } from '../../components/BankTransactionCard';
 import { AppPopup } from '../../components/AppPopup';
+import { useWallet } from '../../hooks/useWallet';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -32,6 +33,7 @@ export default function AccountsScreen() {
   const router = useRouter();
   const { currencyCode } = useCurrency();
   const { accounts, totalLiquidBalance, isLoaded, refresh, transactions, deleteTransaction } = useAccounts();
+  const { items: walletItems, refresh: refreshWallet } = useWallet();
 
   const [refreshing, setRefreshing] = useState(false);
   const [deleteTxId, setDeleteTxId] = useState<string | null>(null);
@@ -45,14 +47,15 @@ export default function AccountsScreen() {
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    await refresh();
+    await Promise.all([refresh(), refreshWallet()]);
     setRefreshing(false);
-  }, [refresh]);
+  }, [refresh, refreshWallet]);
 
   useFocusEffect(
     useCallback(() => {
       refresh();
-    }, [refresh])
+      refreshWallet();
+    }, [refresh, refreshWallet])
   );
 
   const activeAccounts = useMemo(() => accounts.filter((a) => !a.isArchived), [accounts]);
@@ -304,6 +307,31 @@ export default function AccountsScreen() {
             )}
           </View>
 
+          <TouchableOpacity
+            style={styles.walletEntryCard}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              router.push('/modals/wallet');
+            }}
+            activeOpacity={0.82}
+          >
+            <View style={styles.walletEntryIcon}>
+              <Ionicons name="card-outline" size={20} color="#0EA5E9" />
+            </View>
+            <View style={styles.walletEntryTextCol}>
+              <Text style={styles.walletEntryTitle}>Card & ID Wallet</Text>
+              <Text style={styles.walletEntrySub} numberOfLines={1}>
+                {walletItems.length > 0
+                  ? `${walletItems.length} encrypted ${walletItems.length === 1 ? 'card / ID' : 'cards & IDs'} stored`
+                  : 'Save Debit/Credit cards, CVV, ATM PINs & IDs offline'}
+              </Text>
+            </View>
+            <View style={styles.walletOpenPill}>
+              <Text style={styles.walletOpenText}>Open</Text>
+              <Ionicons name="chevron-forward" size={14} color="#0EA5E9" />
+            </View>
+          </TouchableOpacity>
+
           <View style={styles.sectionTitleRow}>
             <Text style={styles.sectionTitle}>YOUR ACCOUNTS</Text>
             <TouchableOpacity
@@ -415,7 +443,32 @@ export default function AccountsScreen() {
 
           {recentTransactions.length > 0 && (
             <View style={styles.timelineSection}>
-              <View style={styles.sectionTitleRow}>
+              <TouchableOpacity
+            style={styles.walletEntryCard}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              router.push('/modals/wallet');
+            }}
+            activeOpacity={0.82}
+          >
+            <View style={styles.walletEntryIcon}>
+              <Ionicons name="card-outline" size={20} color="#0EA5E9" />
+            </View>
+            <View style={styles.walletEntryTextCol}>
+              <Text style={styles.walletEntryTitle}>Card & ID Wallet</Text>
+              <Text style={styles.walletEntrySub} numberOfLines={1}>
+                {walletItems.length > 0
+                  ? `${walletItems.length} encrypted ${walletItems.length === 1 ? 'card / ID' : 'cards & IDs'} stored`
+                  : 'Save Debit/Credit cards, CVV, ATM PINs & IDs offline'}
+              </Text>
+            </View>
+            <View style={styles.walletOpenPill}>
+              <Text style={styles.walletOpenText}>Open</Text>
+              <Ionicons name="chevron-forward" size={14} color="#0EA5E9" />
+            </View>
+          </TouchableOpacity>
+
+          <View style={styles.sectionTitleRow}>
                 <Text style={styles.sectionTitle}>RECENT PASSBOOK ACTIVITY</Text>
                 <Text style={styles.sectionSubCount}>{recentTransactions.length} entries</Text>
               </View>
@@ -828,5 +881,55 @@ const getStyles = (colors: any, isDark: boolean) =>
     timelineSection: {
       marginTop: 6,
       gap: 8,
+    },
+    walletEntryCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      backgroundColor: colors.glass.card,
+      borderRadius: 18,
+      paddingHorizontal: 14,
+      paddingVertical: 13,
+      borderWidth: 1,
+      borderColor: 'rgba(14, 165, 233, 0.28)',
+    },
+    walletEntryIcon: {
+      width: 40,
+      height: 40,
+      borderRadius: 13,
+      backgroundColor: 'rgba(14, 165, 233, 0.14)',
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
+    },
+    walletEntryTextCol: {
+      flex: 1,
+      minWidth: 0,
+    },
+    walletEntryTitle: {
+      color: colors.text.primary,
+      fontSize: 14.5,
+      fontWeight: '800',
+    },
+    walletEntrySub: {
+      color: colors.text.muted,
+      fontSize: 11.5,
+      fontWeight: '500',
+      marginTop: 2,
+    },
+    walletOpenPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
+      backgroundColor: 'rgba(14, 165, 233, 0.14)',
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 10,
+      flexShrink: 0,
+    },
+    walletOpenText: {
+      color: '#0EA5E9',
+      fontSize: 12,
+      fontWeight: '700',
     },
   });

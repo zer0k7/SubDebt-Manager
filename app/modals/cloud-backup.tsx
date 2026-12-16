@@ -52,6 +52,7 @@ const formatRestoreSummary = (res: ImportResult): string => {
   const parts: string[] = [];
   if ((res.accountsCount || 0) > 0) parts.push(`Banks: ${res.accountsCount}`);
   if ((res.accountTransactionsCount || 0) > 0) parts.push(`Passbook Txs: ${res.accountTransactionsCount}`);
+  if ((res.walletItemsCount || 0) > 0) parts.push(`Wallet Cards: ${res.walletItemsCount}`);
   if (res.spendingCount > 0) parts.push(`Expenses: ${res.spendingCount}`);
   if (res.debtsCount > 0) parts.push(`Debts: ${res.debtsCount}`);
   if (res.creditsCount > 0) parts.push(`Credits: ${res.creditsCount}`);

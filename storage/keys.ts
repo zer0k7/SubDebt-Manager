@@ -54,4 +54,5 @@ export const STORAGE_KEYS = {
   MIDDAY_REMINDER_TIME: 'midday_reminder_time',
   DAILY_REMINDER_TIME: 'daily_reminder_time',
   SECURITY_PIN_CODE: 'security_pin_code',
+  WALLET_ITEMS: 'wallet_items_v1',
 } as const;

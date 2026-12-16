@@ -5,6 +5,7 @@ import { Platform } from 'react-native';
 import { storage } from '../storage/mmkv';
 import { STORAGE_KEYS } from '../storage/keys';
 import { encryptVaultData } from './cryptoVault';
+import { unsealWalletItems } from './walletSecurity';
 
 export interface ComprehensiveExportData {
   version: string;
@@ -20,7 +21,9 @@ export interface ComprehensiveExportData {
     totalIncomeEntries: number;
     totalAccounts: number;
     totalAccountTransactions: number;
+    totalWalletItems?: number;
     totalReceiptImages?: number;
+    totalWalletImages?: number;
   };
   subscriptions: any[];
   debts: any[];
@@ -33,7 +36,9 @@ export interface ComprehensiveExportData {
   accounts: any[];
   accountTransactions: any[];
   accountCustomCategories: string[];
+  walletItems?: any[];
   receiptImages?: Record<string, string>;
+  walletImages?: Record<string, string>;
   settings: {
     currency?: string;
     weekStartDay?: string;
@@ -112,6 +117,7 @@ export const buildComprehensiveExportData = async (
     accountsRaw,
     accountTxsRaw,
     accountCustomCategoriesRaw,
+    walletItemsRaw,
   ] = await Promise.all([
     storage.getString(STORAGE_KEYS.SUBSCRIPTIONS),
     storage.getString(STORAGE_KEYS.DEBTS),
@@ -124,6 +130,7 @@ export const buildComprehensiveExportData = async (
     storage.getString(STORAGE_KEYS.ACCOUNTS),
     storage.getString(STORAGE_KEYS.ACCOUNT_TRANSACTIONS),
     storage.getString(STORAGE_KEYS.ACCOUNT_CUSTOM_CATEGORIES),
+    storage.getString(STORAGE_KEYS.WALLET_ITEMS),
   ]);
 
   const [
@@ -201,6 +208,8 @@ export const buildComprehensiveExportData = async (
   const accounts = safeParseArray<any>(accountsRaw);
   const accountTransactions = safeParseArray<any>(accountTxsRaw);
   const accountCustomCategories = safeParseArray<string>(accountCustomCategoriesRaw);
+  const sealedWalletItems = safeParseArray<any>(walletItemsRaw);
+  const walletItems = sealedWalletItems.length > 0 ? await unsealWalletItems(sealedWalletItems) : [];
 
   const receiptImages: Record<string, string> = {};
   for (const item of dailySpending) {
@@ -221,12 +230,34 @@ export const buildComprehensiveExportData = async (
     }
   }
 
+  const walletImages: Record<string, string> = {};
+  for (const wItem of walletItems) {
+    for (const uri of [wItem?.frontImageUri, wItem?.backImageUri]) {
+      if (uri && typeof uri === 'string') {
+        try {
+          const fileInfo = await FileSystem.getInfoAsync(uri);
+          if (fileInfo.exists) {
+            const rawName = uri.split('/').pop();
+            if (rawName) {
+              const safeName = sanitizeFileName(rawName);
+              const base64 = await FileSystem.readAsStringAsync(uri, {
+                encoding: FileSystem.EncodingType.Base64,
+              });
+              walletImages[safeName] = base64;
+            }
+          }
+        } catch {}
+      }
+    }
+  }
+
   const receiptImagesCount = Object.keys(receiptImages).length;
+  const walletImagesCount = Object.keys(walletImages).length;
   const appVersion = Constants.expoConfig?.version || '2.21.0';
 
   return {
     version: appVersion,
-    schemaVersion: 6,
+    schemaVersion: 7,
     exportedAt: new Date().toISOString(),
     platform: Platform.OS,
     triggerType,
@@ -239,7 +270,9 @@ export const buildComprehensiveExportData = async (
       totalIncomeEntries: incomeEntries.length,
       totalAccounts: accounts.length,
       totalAccountTransactions: accountTransactions.length,
+      totalWalletItems: walletItems.length,
       totalReceiptImages: receiptImagesCount,
+      totalWalletImages: walletImagesCount,
     },
     subscriptions,
     debts,
@@ -252,7 +285,9 @@ export const buildComprehensiveExportData = async (
     accounts,
     accountTransactions,
     accountCustomCategories,
+    walletItems,
     receiptImages: receiptImagesCount > 0 ? receiptImages : undefined,
+    walletImages: walletImagesCount > 0 ? walletImages : undefined,
     settings: {
       currency: currency || undefined,
       weekStartDay: weekStartDay || undefined,

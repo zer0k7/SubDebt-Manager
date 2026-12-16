@@ -147,6 +147,9 @@ function AppLayout() {
       <Stack.Screen name="modals/add-account-transaction" options={{ presentation: 'transparentModal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="modals/account-statement" options={{ presentation: 'transparentModal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="modals/cloud-backup" options={{ presentation: 'transparentModal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="modals/wallet" options={{ animation: 'slide_from_right' }} />
+      <Stack.Screen name="modals/add-wallet-item" options={{ presentation: 'transparentModal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="modals/wallet-card-detail" options={{ animation: 'slide_from_right' }} />
     </Stack>
 
       {showLockOverlay && (

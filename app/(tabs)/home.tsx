@@ -743,6 +743,7 @@ export default function DashboardScreen() {
         <Text style={styles.sectionHeaderTitle}>FINANCIAL UTILITIES HUB</Text>
         <View style={[styles.toolsGrid, { gap: toolsGap }]}>
           {[
+            { id: 'card-wallet', title: 'Card Wallet', subtitle: 'Cards, IDs & PINs', icon: 'wallet-outline', color: '#0EA5E9', route: '/modals/wallet' },
             { id: 'snapshot', title: 'Snapshot Card', subtitle: 'Share Stats', icon: 'images-outline', color: '#0D9488', route: '/modals/financial-snapshot' },
             { id: 'fin-calendar', title: 'Calendar Grid', subtitle: 'Event Matrix', icon: 'calendar-number-outline', color: '#3B82F6', route: '/modals/tool-financial-calendar' },
             { id: 'emi-calc', title: 'EMI Calculator', subtitle: 'Loan Schedules', icon: 'calculator-outline', color: '#8B5CF6', route: '/modals/tool-emi-calculator' },
