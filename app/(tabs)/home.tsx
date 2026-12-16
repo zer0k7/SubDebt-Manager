@@ -7,6 +7,7 @@ import {
   ScrollView,
   RefreshControl,
   TouchableOpacity,
+  useWindowDimensions,
 } from 'react-native';
 import { TabScreenContainer } from '../../components/TabScreenContainer';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -38,6 +39,14 @@ export default function DashboardScreen() {
   const { colors, isDark } = useTheme();
   const styles = getStyles(colors, isDark);
   const router = useRouter();
+  const { width: windowWidth } = useWindowDimensions();
+  const isCompactWidth = windowWidth < 380;
+  const contentHorizontalPad = isCompactWidth ? 14 : 20;
+  const toolsGap = isCompactWidth ? 8 : 10;
+  const toolColumns = windowWidth >= 700 ? 3 : 2;
+  const toolCardWidth = Math.floor(
+    (windowWidth - contentHorizontalPad * 2 - toolsGap * (toolColumns - 1)) / toolColumns
+  );
 
   const { currencyCode, convertAmount, refresh: refreshCurrency } = useCurrency();
   const { formatCurrency, formatDate } = useSettings();
@@ -267,7 +276,7 @@ export default function DashboardScreen() {
       />
 
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingHorizontal: contentHorizontalPad }]}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={loadData} tintColor={colors.accent.purple} />}
       >
@@ -732,7 +741,7 @@ export default function DashboardScreen() {
         )}
 
         <Text style={styles.sectionHeaderTitle}>FINANCIAL UTILITIES HUB</Text>
-        <View style={styles.toolsGrid}>
+        <View style={[styles.toolsGrid, { gap: toolsGap }]}>
           {[
             { id: 'snapshot', title: 'Snapshot Card', subtitle: 'Share Stats', icon: 'images-outline', color: '#0D9488', route: '/modals/financial-snapshot' },
             { id: 'fin-calendar', title: 'Calendar Grid', subtitle: 'Event Matrix', icon: 'calendar-number-outline', color: '#3B82F6', route: '/modals/tool-financial-calendar' },
@@ -748,19 +757,46 @@ export default function DashboardScreen() {
           ].map((tool) => (
             <TouchableOpacity
               key={tool.id}
-              style={styles.toolCard}
+              style={[
+                styles.toolCard,
+                {
+                  width: toolCardWidth,
+                  padding: isCompactWidth ? 10 : 12,
+                  gap: isCompactWidth ? 8 : 10,
+                },
+              ]}
               onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 router.push(tool.route as any);
               }}
               activeOpacity={0.8}
             >
-              <View style={[styles.toolIconBox, { backgroundColor: `${tool.color}18`, borderColor: `${tool.color}40` }]}>
-                <Ionicons name={tool.icon as any} size={22} color={tool.color} />
+              <View
+                style={[
+                  styles.toolIconBox,
+                  {
+                    width: isCompactWidth ? 32 : 38,
+                    height: isCompactWidth ? 32 : 38,
+                    borderRadius: isCompactWidth ? 10 : 12,
+                    backgroundColor: `${tool.color}18`,
+                    borderColor: `${tool.color}40`,
+                  },
+                ]}
+              >
+                <Ionicons name={tool.icon as any} size={isCompactWidth ? 18 : 22} color={tool.color} />
               </View>
               <View style={styles.toolTextWrap}>
-                <Text style={styles.toolTitle}>{tool.title}</Text>
-                <Text style={styles.toolSubtitle}>{tool.subtitle}</Text>
+                <Text
+                  style={[styles.toolTitle, isCompactWidth && { fontSize: 12 }]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
+                >
+                  {tool.title}
+                </Text>
+                <Text style={[styles.toolSubtitle, isCompactWidth && { fontSize: 9.5 }]} numberOfLines={1}>
+                  {tool.subtitle}
+                </Text>
               </View>
             </TouchableOpacity>
           ))}
@@ -1195,28 +1231,23 @@ const getStyles = (colors: any, isDark: boolean) =>
     toolsGrid: {
       flexDirection: 'row',
       flexWrap: 'wrap',
-      gap: 10,
     },
     toolCard: {
-      width: '48.5%',
       flexDirection: 'row',
       alignItems: 'center',
-      padding: 12,
       borderRadius: 18,
       backgroundColor: colors.glass.card,
       borderWidth: 0.5,
       borderColor: colors.glass.cardBorder,
-      gap: 10,
+      overflow: 'hidden',
     },
     toolIconBox: {
-      width: 38,
-      height: 38,
-      borderRadius: 12,
+      flexShrink: 0,
       alignItems: 'center',
       justifyContent: 'center',
       borderWidth: 0.5,
     },
-    toolTextWrap: { flex: 1, gap: 2 },
+    toolTextWrap: { flex: 1, minWidth: 0, gap: 2 },
     toolTitle: {
       color: colors.text.primary,
       fontSize: 12.5,

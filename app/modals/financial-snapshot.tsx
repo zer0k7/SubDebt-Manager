@@ -1044,7 +1044,8 @@ const getStyles = (colors: any, isDark: boolean, theme: CardThemeConfig) =>
       marginBottom: 24,
     },
     themeChip: {
-      width: '48.5%',
+      flexBasis: '46%',
+      flexGrow: 1,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,

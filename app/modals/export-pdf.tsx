@@ -890,7 +890,8 @@ const getStyles = (colors: any, isDark: boolean) =>
       gap: 8,
     },
     sectionCard: {
-      width: '48.5%',
+      flexBasis: '46%',
+      flexGrow: 1,
       backgroundColor: isDark ? colors.glass.card : '#FFFFFF',
       borderColor: isDark ? colors.glass.cardBorder : '#E2E8F0',
       borderWidth: 1,
@@ -922,7 +923,8 @@ const getStyles = (colors: any, isDark: boolean) =>
       marginTop: 2,
     },
     rangeCard: {
-      width: '48.5%',
+      flexBasis: '46%',
+      flexGrow: 1,
       backgroundColor: isDark ? colors.glass.card : '#FFFFFF',
       borderColor: isDark ? colors.glass.cardBorder : '#E2E8F0',
       borderWidth: 1,
