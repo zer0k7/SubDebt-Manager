@@ -1,6 +1,7 @@
 import { useTheme } from '../../hooks/useTheme';
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, KeyboardAvoidingView, Platform, Alert } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Alert } from 'react-native';
+import { FormScrollView } from '../../components/FormScrollView';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { AppDatePicker } from '../../components/AppDatePicker';
@@ -181,8 +182,7 @@ export default function EditCreditModal() {
           <Ionicons name="trash-outline" size={22} color={colors.accent.red} />
         </TouchableOpacity>
       </View>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <FormScrollView contentContainerStyle={styles.content}>
           <View style={styles.statusRow}>
             <Text style={styles.fieldLabel}>Return Status</Text>
             <TouchableOpacity style={[styles.statusPill, isReturned && styles.statusActive]} onPress={() => setIsReturned(!isReturned)}>
@@ -295,8 +295,7 @@ export default function EditCreditModal() {
             <GlassButton title="Save Changes" onPress={handleSave} size="large" />
             <GlassButton title="Cancel" variant="ghost" onPress={() => router.back()} size="large" />
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+      </FormScrollView>
       <AppDatePicker visible={showLentPicker} date={lentDate} onConfirm={(d) => { setShowLentPicker(false); setLentDate(d); }} onCancel={() => setShowLentPicker(false)} />
       <AppDatePicker visible={showReturnPicker} date={expectedReturnDate || new Date()} minimumDate={lentDate} onConfirm={(d) => { setShowReturnPicker(false); setExpectedReturnDate(d); }} onCancel={() => setShowReturnPicker(false)} />
       <AppPopup

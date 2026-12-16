@@ -1,9 +1,9 @@
 import { useTheme } from '../../hooks/useTheme';
 import React, { useState } from 'react';
 import { 
-  View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  KeyboardAvoidingView, Platform,
+  View, Text, StyleSheet, TouchableOpacity,
 } from 'react-native';
+import { FormScrollView } from '../../components/FormScrollView';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { AppDatePicker } from '../../components/AppDatePicker';
@@ -70,8 +70,7 @@ export default function AddDebtModal() {
         <Text style={styles.title}>Add Debt</Text>
         <View style={{ width: 36 }} />
       </View>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <FormScrollView contentContainerStyle={styles.content}>
           <GlassInput label="Person Name" placeholder="Who do you need to pay?" value={personName} onChangeText={setPersonName} error={errors.personName} />
           <GlassInput label="Phone (Optional)" placeholder="Contact number" value={phoneNumber} onChangeText={setPhoneNumber} keyboardType="phone-pad" />
           <GlassInput label="Amount (₹)" placeholder="0.00" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" error={errors.amount} />
@@ -101,8 +100,7 @@ export default function AddDebtModal() {
             <GlassButton title="Save Debt" onPress={handleSave} size="large" />
             <GlassButton title="Cancel" variant="ghost" onPress={() => router.back()} size="large" />
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+      </FormScrollView>
       <AppDatePicker visible={showTakenPicker} date={takenDate} onConfirm={(d) => { setShowTakenPicker(false); setTakenDate(d); }} onCancel={() => setShowTakenPicker(false)} />
       <AppDatePicker visible={showDuePicker} date={dueDate || new Date()} minimumDate={takenDate} onConfirm={(d) => { setShowDuePicker(false); setDueDate(d); }} onCancel={() => setShowDuePicker(false)} />
       <CurrencyPicker

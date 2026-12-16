@@ -4,12 +4,10 @@ import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
   TouchableOpacity,
-  KeyboardAvoidingView,
-  Platform,
   Switch,
 } from 'react-native';
+import { FormScrollView } from '../../components/FormScrollView';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
@@ -84,15 +82,7 @@ export default function AddIncomeModal() {
         <View style={{ width: 36 }} />
       </View>
 
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={{ flex: 1 }}
-      >
-        <ScrollView
-          style={{ flex: 1 }}
-          contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled"
-        >
+      <FormScrollView contentContainerStyle={styles.content}>
           <GlassInput
             label="Income Source"
             placeholder="e.g. Monthly Salary, Freelance Client, Dividend"
@@ -206,8 +196,7 @@ export default function AddIncomeModal() {
               variant="primary"
             />
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+      </FormScrollView>
 
       <CurrencyPicker
         visible={showCurrencyPicker}

@@ -1,9 +1,9 @@
 import { useTheme } from '../../hooks/useTheme';
 import React, { useState, useEffect } from 'react';
 import { 
-  View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  KeyboardAvoidingView, Platform, Switch,
+  View, Text, StyleSheet, TouchableOpacity, Switch,
 } from 'react-native';
+import { FormScrollView } from '../../components/FormScrollView';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { AppDatePicker } from '../../components/AppDatePicker';
@@ -248,8 +248,7 @@ export default function EditSubscriptionModal() {
         </TouchableOpacity>
       </View>
 
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <FormScrollView contentContainerStyle={styles.content}>
           
           {/* Interactive Icon Preview & Picker Trigger */}
           <TouchableOpacity
@@ -515,8 +514,7 @@ export default function EditSubscriptionModal() {
             <GlassButton title="Duplicate Subscription" variant="secondary" onPress={handleDuplicate} size="large" />
             <GlassButton title="Cancel" variant="ghost" onPress={() => router.back()} size="large" />
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+      </FormScrollView>
 
       {subscription && (
         <CancelSubscriptionModal

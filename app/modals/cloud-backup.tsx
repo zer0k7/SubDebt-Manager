@@ -4,7 +4,6 @@ import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
   TouchableOpacity,
   ActivityIndicator,
   Switch,
@@ -14,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { AmbientBackground } from '../../components/AmbientBackground';
+import { FormScrollView } from '../../components/FormScrollView';
 import { GlassButton } from '../../components/GlassButton';
 import { AppPopup } from '../../components/AppPopup';
 import { MasterPasswordModal } from '../../components/MasterPasswordModal';
@@ -172,12 +172,7 @@ export default function CloudBackupScreen() {
         </View>
       </View>
 
-      <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
+      <FormScrollView contentContainerStyle={styles.content}>
         {error ? (
           <View style={styles.errorBanner}>
             <Ionicons name="alert-circle-outline" size={16} color={colors.accent.red} />
@@ -435,7 +430,7 @@ export default function CloudBackupScreen() {
           </View>
           <Ionicons name="chevron-forward" size={16} color={colors.text.muted} />
         </TouchableOpacity>
-      </ScrollView>
+      </FormScrollView>
 
       {isBusy && isBusy !== 'list' ? (
         <View style={styles.busyOverlay}>

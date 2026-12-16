@@ -6,9 +6,8 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  Platform,
-  KeyboardAvoidingView,
 } from 'react-native';
+import { FormScrollView } from '../../components/FormScrollView';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -207,16 +206,7 @@ export default function AddAccountTransactionModal() {
         <View style={{ width: 36 }} />
       </View>
 
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={{ flex: 1 }}
-      >
-        <ScrollView
-          style={{ flex: 1 }}
-          contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
+      <FormScrollView contentContainerStyle={styles.content}>
           {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
           <View style={styles.typeSegment}>
@@ -505,8 +495,7 @@ export default function AddAccountTransactionModal() {
               size="large"
             />
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+      </FormScrollView>
 
       <AppDatePicker
         visible={showDatePicker}

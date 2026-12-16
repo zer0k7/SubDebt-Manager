@@ -6,8 +6,6 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  KeyboardAvoidingView,
-  Platform,
   Image,
   TextInput,
   Switch,
@@ -18,6 +16,7 @@ import * as Haptics from 'expo-haptics';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { GlassInput } from '../../components/GlassInput';
 import { GlassButton } from '../../components/GlassButton';
+import { FormScrollView } from '../../components/FormScrollView';
 import { AmbientBackground } from '../../components/AmbientBackground';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { AppDatePicker } from '../../components/AppDatePicker';
@@ -264,8 +263,7 @@ export default function AddSpendingModal() {
         <Text style={styles.title}>Add Spending</Text>
         <View style={{ width: 36 }} />
       </View>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <FormScrollView contentContainerStyle={styles.content}>
           <GlassInput
             label="Spent On"
             placeholder="Tea, groceries, fuel, Uber..."
@@ -563,7 +561,14 @@ export default function AddSpendingModal() {
             onInspect={() => setShowReceiptVault(true)}
           />
 
-          <GlassInput label="Notes (Optional)" placeholder="Add any details..." value={notes} onChangeText={setNotes} />
+          <GlassInput
+            label="Notes (Optional)"
+            placeholder="Add any details..."
+            value={notes}
+            onChangeText={setNotes}
+            multiline
+            numberOfLines={2}
+          />
 
           <View style={styles.btns}>
             <GlassButton
@@ -572,8 +577,7 @@ export default function AddSpendingModal() {
               variant="primary"
             />
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+      </FormScrollView>
 
       <CurrencyPicker
         visible={showCurrencyPicker}

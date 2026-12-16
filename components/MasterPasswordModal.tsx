@@ -6,9 +6,8 @@ import {
   StyleSheet,
   TextInput,
   TouchableOpacity,
-  KeyboardAvoidingView,
-  Platform,
 } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '../hooks/useTheme';
@@ -83,7 +82,7 @@ export const MasterPasswordModal: React.FC<MasterPasswordModalProps> = ({
       onRequestClose={handleReset}
     >
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
         style={styles.backdrop}
       >
         <View style={[styles.card, { backgroundColor: colors.background.secondary, borderColor: colors.glass.cardBorder }]}>

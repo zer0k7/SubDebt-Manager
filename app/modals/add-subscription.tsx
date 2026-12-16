@@ -1,9 +1,9 @@
 import { useTheme } from '../../hooks/useTheme';
 import React, { useState } from 'react';
 import { 
-  View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  KeyboardAvoidingView, Platform, Switch,
+  View, Text, StyleSheet, ScrollView, TouchableOpacity, Switch,
 } from 'react-native';
+import { FormScrollView } from '../../components/FormScrollView';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
@@ -190,8 +190,7 @@ export default function AddSubscriptionModal() {
         <View style={{ width: 36 }} />
       </View>
 
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <FormScrollView contentContainerStyle={styles.content}>
           
           {/* Quick 1-Tap Popular Presets */}
           <Text style={styles.sectionLabel}>⚡ Popular Presets</Text>
@@ -441,8 +440,7 @@ export default function AddSubscriptionModal() {
             <GlassButton title="Save Subscription" onPress={handleSave} size="large" />
             <GlassButton title="Cancel" variant="ghost" onPress={() => router.back()} size="large" />
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+      </FormScrollView>
 
       <AppDatePicker
         visible={showStartPicker}

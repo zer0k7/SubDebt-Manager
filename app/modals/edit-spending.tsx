@@ -1,12 +1,13 @@
 import { useTheme } from '../../hooks/useTheme';
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, KeyboardAvoidingView, Platform, Image } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { GlassInput } from '../../components/GlassInput';
 import { GlassButton } from '../../components/GlassButton';
+import { FormScrollView } from '../../components/FormScrollView';
 import { AppPopup } from '../../components/AppPopup';
 import { AmbientBackground } from '../../components/AmbientBackground';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
@@ -123,8 +124,7 @@ export default function EditSpendingModal() {
           <Ionicons name="trash-outline" size={22} color={colors.accent.red} />
         </TouchableOpacity>
       </View>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <FormScrollView contentContainerStyle={styles.content}>
           <GlassInput label="Spent On" placeholder="Tea, groceries, fuel..." value={title} onChangeText={setTitle} error={errors.title} />
           <GlassInput label="Amount" placeholder="0.00" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" error={errors.amount} />
           <View style={styles.categoryHeaderRow}>
@@ -227,8 +227,7 @@ export default function EditSpendingModal() {
             <GlassButton title="Save Changes" onPress={handleSave} size="large" />
             <GlassButton title="Cancel" variant="ghost" onPress={() => router.back()} size="large" />
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+      </FormScrollView>
       <AppDatePicker
         visible={showDatePicker}
         date={spentAt}

@@ -4,7 +4,6 @@ import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
   TouchableOpacity,
   ActivityIndicator,
   TextInput,
@@ -18,6 +17,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AmbientBackground } from '../../components/AmbientBackground';
+import { FormScrollView } from '../../components/FormScrollView';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { AppPopup } from '../../components/AppPopup';
 import { useCurrency } from '../../hooks/useCurrency';
@@ -450,7 +450,7 @@ export default function SettingsModal() {
         <View style={{ width: 36 }} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <FormScrollView contentContainerStyle={styles.content}>
         {/* Subtitle Badge */}
         <View style={styles.topInfoBadge}>
           <Ionicons name="shield-checkmark-outline" size={16} color={colors.accent.purple} />
@@ -1027,7 +1027,7 @@ export default function SettingsModal() {
             activeOpacity={0.8}
           >
             <Ionicons name="newspaper-outline" size={16} color="#0D9488" />
-            <Text style={[styles.aboutCheckUpdateText, { color: '#0D9488' }]}>What's New in v2.14</Text>
+            <Text style={[styles.aboutCheckUpdateText, { color: '#0D9488' }]}>What's New in v{currentVersion}</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -1068,7 +1068,7 @@ export default function SettingsModal() {
             </Text>
           </TouchableOpacity>
         </View>
-      </ScrollView>
+      </FormScrollView>
 
       {/* Currency Picker Modal */}
       <CurrencyPicker

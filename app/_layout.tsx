@@ -184,6 +184,7 @@ import { CustomSplashScreen } from '../components/CustomSplashScreen';
 
 import { SettingsProvider } from '../context/SettingsContext';
 import { CategoryProvider } from '../context/CategoryContext';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 export default function RootLayout() {
   const [splashFinished, setSplashFinished] = useState(false);
@@ -197,22 +198,24 @@ export default function RootLayout() {
   };
 
   return (
-    <ThemeProvider>
-      <SettingsProvider>
-        <CategoryProvider>
-          <AuthLockProvider>
-            {!splashFinished ? (
-              <CustomSplashScreen
-                onReady={handleSplashReady}
-                onFinish={() => setSplashFinished(true)}
-              />
-            ) : (
-              <AppLayout />
-            )}
-          </AuthLockProvider>
-        </CategoryProvider>
-      </SettingsProvider>
-    </ThemeProvider>
+    <KeyboardProvider statusBarTranslucent navigationBarTranslucent>
+      <ThemeProvider>
+        <SettingsProvider>
+          <CategoryProvider>
+            <AuthLockProvider>
+              {!splashFinished ? (
+                <CustomSplashScreen
+                  onReady={handleSplashReady}
+                  onFinish={() => setSplashFinished(true)}
+                />
+              ) : (
+                <AppLayout />
+              )}
+            </AuthLockProvider>
+          </CategoryProvider>
+        </SettingsProvider>
+      </ThemeProvider>
+    </KeyboardProvider>
   );
 }
 

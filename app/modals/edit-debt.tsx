@@ -1,9 +1,9 @@
 import { useTheme } from '../../hooks/useTheme';
 import React, { useState, useEffect } from 'react';
 import { 
-  View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  KeyboardAvoidingView, Platform, Alert,
+  View, Text, StyleSheet, TouchableOpacity, Alert,
 } from 'react-native';
+import { FormScrollView } from '../../components/FormScrollView';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { AppDatePicker } from '../../components/AppDatePicker';
@@ -168,8 +168,7 @@ export default function EditDebtModal() {
           <Ionicons name="trash-outline" size={22} color={colors.accent.red} />
         </TouchableOpacity>
       </View>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <FormScrollView contentContainerStyle={styles.content}>
           <View style={styles.statusRow}>
             <Text style={styles.fieldLabel}>Payment Status</Text>
             <TouchableOpacity style={[styles.statusPill, isPaid && styles.statusActive]} onPress={() => setIsPaid(!isPaid)}>
@@ -282,8 +281,7 @@ export default function EditDebtModal() {
             <GlassButton title="Save Changes" onPress={handleSave} size="large" />
             <GlassButton title="Cancel" variant="ghost" onPress={() => router.back()} size="large" />
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+      </FormScrollView>
       <AppDatePicker visible={showTakenPicker} date={takenDate} onConfirm={(d) => { setShowTakenPicker(false); setTakenDate(d); }} onCancel={() => setShowTakenPicker(false)} />
       <AppDatePicker visible={showDuePicker} date={dueDate || new Date()} minimumDate={takenDate} onConfirm={(d) => { setShowDuePicker(false); setDueDate(d); }} onCancel={() => setShowDuePicker(false)} />
 
