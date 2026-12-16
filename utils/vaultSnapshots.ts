@@ -7,6 +7,7 @@ import { STORAGE_KEYS } from '../storage/keys';
 import { buildComprehensiveExportData } from './exportData';
 import { importDataObj, ImportResult } from './importData';
 import { encryptVaultData, decryptVaultData, isEncryptedVaultPayload } from './cryptoVault';
+import { runDailyCloudBackupIfDue } from '../services/cloudBackup';
 
 export const VAULT_BACKUPS_DIR = `${FileSystem.documentDirectory}vault_backups/`;
 const MAX_SNAPSHOT_RETENTION = 30;
@@ -18,6 +19,7 @@ export interface VaultSnapshotItem {
   createdAt: string;
   sizeBytes: number;
   sizeFormatted: string;
+  isEncrypted: boolean;
   metadata: {
     totalRecords: number;
     subscriptions: number;
@@ -50,6 +52,14 @@ const formatBytes = (bytes: number): string => {
   const sizes = ['B', 'KB', 'MB', 'GB'];
   const i = Math.floor(Math.log(bytes) / Math.log(k));
   return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
+};
+
+const parseSnapshotFileTimestamp = (fileName: string): string | null => {
+  const match = fileName.match(/(\d{4})-(\d{2})-(\d{2})_(\d{2})(\d{2})(\d{2})/);
+  if (!match) return null;
+  const [, yyyy, mm, dd, hh, min, ss] = match;
+  const parsed = new Date(`${yyyy}-${mm}-${dd}T${hh}:${min}:${ss}`);
+  return isNaN(parsed.getTime()) ? null : parsed.toISOString();
 };
 
 export const pickPublicBackupFolder = async (): Promise<{
@@ -126,7 +136,7 @@ export const exportSnapshotToPhoneFolder = async (
       }
 
       const fileContent = await FileSystem.readAsStringAsync(filePath);
-      const cleanFileName = fileName.replace('.json', '');
+      const cleanFileName = fileName.replace(/\.json$/i, '');
       const createdFileUri = await FileSystem.StorageAccessFramework.createFileAsync(
         folderUri,
         cleanFileName,
@@ -154,14 +164,21 @@ export const exportSnapshotToPhoneFolder = async (
     console.error('Failed to export snapshot to phone folder:', err);
     return {
       success: false,
-      error: err instanceof Error ? err.message : 'Could not export file.',
+      error: 'Could not write to linked folder. Please re-link your device folder.',
     };
   }
 };
 
 export const createVaultSnapshot = async (
   triggerType: 'auto' | 'manual' = 'manual'
-): Promise<{ success: boolean; filePath?: string; fileName?: string; publicSaved?: boolean; error?: string }> => {
+): Promise<{
+  success: boolean;
+  filePath?: string;
+  fileName?: string;
+  publicSaved?: boolean;
+  publicFolderError?: string;
+  error?: string;
+}> => {
   try {
     await ensureVaultDirectoryExists();
 
@@ -175,17 +192,16 @@ export const createVaultSnapshot = async (
     const min = String(now.getMinutes()).padStart(2, '0');
     const ss = String(now.getSeconds()).padStart(2, '0');
 
-    const fileName = `SubDebt_Snapshot_${yyyy}-${mm}-${dd}_${hh}${min}${ss}.json`;
+    const prefix = triggerType === 'auto' ? 'SubDebt_AutoSnapshot' : 'SubDebt_Snapshot';
+    const fileName = `${prefix}_${yyyy}-${mm}-${dd}_${hh}${min}${ss}.json`;
     const filePath = `${VAULT_BACKUPS_DIR}${fileName}`;
 
     const encEnabled = (await storage.getString(STORAGE_KEYS.ENCRYPTED_BACKUPS_ENABLED)) === 'true';
     const masterPassword = await storage.getString(STORAGE_KEYS.BACKUP_MASTER_PASSWORD);
 
     let jsonString = JSON.stringify(exportData, null, 2);
-    let isEncrypted = false;
     if (encEnabled && masterPassword) {
       jsonString = await encryptVaultData(jsonString, masterPassword);
-      isEncrypted = true;
     }
 
     await FileSystem.writeAsStringAsync(filePath, jsonString, {
@@ -193,11 +209,12 @@ export const createVaultSnapshot = async (
     });
 
     let publicSaved = false;
+    let publicFolderError: string | undefined;
     if (Platform.OS === 'android') {
-      try {
-        const publicFolderUri = await storage.getString(STORAGE_KEYS.CUSTOM_BACKUP_FOLDER_URI);
-        if (publicFolderUri) {
-          const cleanName = fileName.replace('.json', '');
+      const publicFolderUri = await storage.getString(STORAGE_KEYS.CUSTOM_BACKUP_FOLDER_URI);
+      if (publicFolderUri) {
+        try {
+          const cleanName = fileName.replace(/\.json$/i, '');
           const createdUri = await FileSystem.StorageAccessFramework.createFileAsync(
             publicFolderUri,
             cleanName,
@@ -207,9 +224,9 @@ export const createVaultSnapshot = async (
             encoding: FileSystem.EncodingType.UTF8,
           });
           publicSaved = true;
+        } catch (pubErr) {
+          publicFolderError = pubErr instanceof Error ? pubErr.message : 'Folder access revoked';
         }
-      } catch (pubErr) {
-        console.warn('Could not write snapshot to public folder:', pubErr);
       }
     }
 
@@ -226,6 +243,7 @@ export const createVaultSnapshot = async (
       filePath,
       fileName,
       publicSaved,
+      publicFolderError,
     };
   } catch (error) {
     console.error('Failed to create vault snapshot:', error);
@@ -240,7 +258,11 @@ export const listVaultSnapshots = async (): Promise<VaultSnapshotItem[]> => {
   try {
     await ensureVaultDirectoryExists();
     const files = await FileSystem.readDirectoryAsync(VAULT_BACKUPS_DIR);
-    const jsonFiles = files.filter((f) => f.startsWith('SubDebt_Snapshot_') && f.endsWith('.json'));
+    const jsonFiles = files.filter(
+      (f) =>
+        (f.startsWith('SubDebt_Snapshot_') || f.startsWith('SubDebt_AutoSnapshot_')) &&
+        f.endsWith('.json')
+    );
 
     const items: VaultSnapshotItem[] = [];
 
@@ -252,15 +274,21 @@ export const listVaultSnapshots = async (): Promise<VaultSnapshotItem[]> => {
         if (fileInfo.exists && !fileInfo.isDirectory) {
           const content = await FileSystem.readAsStringAsync(filePath);
           const data = JSON.parse(content);
+          const isEncrypted = isEncryptedVaultPayload(data);
+          const inferredAuto = fileName.startsWith('SubDebt_AutoSnapshot_') ? 'auto' : 'manual';
+          const fallbackIso = new Date(
+            fileInfo.modificationTime ? fileInfo.modificationTime * 1000 : Date.now()
+          ).toISOString();
+          const parsedFilenameIso = parseSnapshotFileTimestamp(fileName);
 
-          const subs = Array.isArray(data.subscriptions) ? data.subscriptions.length : 0;
-          const debts = Array.isArray(data.debts) ? data.debts.length : 0;
-          const credits = Array.isArray(data.credits) ? data.credits.length : 0;
-          const spending = Array.isArray(data.dailySpending) ? data.dailySpending.length : 0;
-          const customCats = Array.isArray(data.customCategories) ? data.customCategories.length : 0;
-          const income = Array.isArray(data.incomeEntries) ? data.incomeEntries.length : 0;
-          const accounts = Array.isArray(data.accounts) ? data.accounts.length : 0;
-          const accountTxs = Array.isArray(data.accountTransactions) ? data.accountTransactions.length : 0;
+          const subs = !isEncrypted && Array.isArray(data.subscriptions) ? data.subscriptions.length : 0;
+          const debts = !isEncrypted && Array.isArray(data.debts) ? data.debts.length : 0;
+          const credits = !isEncrypted && Array.isArray(data.credits) ? data.credits.length : 0;
+          const spending = !isEncrypted && Array.isArray(data.dailySpending) ? data.dailySpending.length : 0;
+          const customCats = !isEncrypted && Array.isArray(data.customCategories) ? data.customCategories.length : 0;
+          const income = !isEncrypted && Array.isArray(data.incomeEntries) ? data.incomeEntries.length : 0;
+          const accounts = !isEncrypted && Array.isArray(data.accounts) ? data.accounts.length : 0;
+          const accountTxs = !isEncrypted && Array.isArray(data.accountTransactions) ? data.accountTransactions.length : 0;
           const totalRecords = subs + debts + credits + spending + customCats + income + accounts + accountTxs;
 
           const sizeBytes = fileInfo.size || content.length;
@@ -269,9 +297,10 @@ export const listVaultSnapshots = async (): Promise<VaultSnapshotItem[]> => {
             id: fileName,
             fileName,
             filePath,
-            createdAt: data.exportedAt || new Date(fileInfo.modificationTime ? fileInfo.modificationTime * 1000 : Date.now()).toISOString(),
+            createdAt: (!isEncrypted && data.exportedAt) || parsedFilenameIso || fallbackIso,
             sizeBytes,
             sizeFormatted: formatBytes(sizeBytes),
+            isEncrypted,
             metadata: {
               totalRecords,
               subscriptions: subs,
@@ -282,8 +311,8 @@ export const listVaultSnapshots = async (): Promise<VaultSnapshotItem[]> => {
               incomeEntries: income,
               accounts,
               accountTransactions: accountTxs,
-              triggerType: data.triggerType || 'manual',
-              schemaVersion: data.schemaVersion || 1,
+              triggerType: (!isEncrypted && data.triggerType) || inferredAuto,
+              schemaVersion: (!isEncrypted && data.schemaVersion) || 6,
             },
           });
         }
@@ -309,7 +338,9 @@ export const restoreVaultSnapshot = async (
     let data = JSON.parse(content);
 
     if (isEncryptedVaultPayload(data)) {
-      if (!password) {
+      const storedPass = await storage.getString(STORAGE_KEYS.BACKUP_MASTER_PASSWORD);
+      const candidatePass = password || storedPass;
+      if (!candidatePass) {
         return {
           success: false,
           subscriptionsCount: 0,
@@ -326,8 +357,26 @@ export const restoreVaultSnapshot = async (
           error: 'ENCRYPTED_VAULT_PASSWORD_REQUIRED',
         };
       }
-      content = await decryptVaultData(content, password);
-      data = JSON.parse(content);
+      try {
+        content = await decryptVaultData(content, candidatePass);
+        data = JSON.parse(content);
+      } catch {
+        return {
+          success: false,
+          subscriptionsCount: 0,
+          debtsCount: 0,
+          creditsCount: 0,
+          spendingCount: 0,
+          categoriesCount: 0,
+          incomeCount: 0,
+          accountsCount: 0,
+          accountTransactionsCount: 0,
+          settingsRestored: false,
+          isEncrypted: true,
+          encryptedContent: content,
+          error: 'ENCRYPTED_VAULT_PASSWORD_REQUIRED',
+        };
+      }
     }
 
     return await importDataObj(data, mode);
@@ -394,7 +443,6 @@ export const checkAndRunScheduledSnapshot = async (): Promise<boolean> => {
   try {
     const enabledRaw = await storage.getString(STORAGE_KEYS.AUTO_SNAPSHOT_ENABLED);
     const isEnabled = enabledRaw === null ? true : enabledRaw === 'true';
-    if (!isEnabled) return false;
 
     const now = new Date();
     const yyyy = now.getFullYear();
@@ -403,47 +451,51 @@ export const checkAndRunScheduledSnapshot = async (): Promise<boolean> => {
     const todayStr = `${yyyy}-${mm}-${dd}`;
 
     const lastDate = await storage.getString(STORAGE_KEYS.LAST_AUTO_SNAPSHOT_DATE);
-
-    if (lastDate === todayStr) {
-      return false;
-    }
-
     const currentHour = now.getHours();
     const isPastNightTime = currentHour >= 22;
     const isMissedPreviousDay = !lastDate || lastDate < todayStr;
+    const isDueToday = lastDate !== todayStr && (isPastNightTime || isMissedPreviousDay);
 
-    if (isPastNightTime || isMissedPreviousDay) {
-      const publicFolderUri = await storage.getString(STORAGE_KEYS.CUSTOM_BACKUP_FOLDER_URI);
-      const publicFolderName = await storage.getString(STORAGE_KEYS.CUSTOM_BACKUP_FOLDER_NAME);
+    let localDidRun = false;
+    let publicSaved = false;
+    let publicFolderName: string | null = null;
 
+    if (isEnabled && isDueToday) {
+      publicFolderName = await storage.getString(STORAGE_KEYS.CUSTOM_BACKUP_FOLDER_NAME);
       const result = await createVaultSnapshot('auto');
       if (result.success) {
-        try {
-          if (publicFolderUri && result.publicSaved) {
-            await Notifications.scheduleNotificationAsync({
-              content: {
-                title: 'Cloud Snapshot Secured',
-                body: `Daily backup saved to ${publicFolderName || 'linked cloud folder'}.`,
-                sound: false,
-              },
-              trigger: null,
-            });
-          } else if (!publicFolderUri) {
-            await Notifications.scheduleNotificationAsync({
-              content: {
-                title: 'Link Cloud / Device Folder',
-                body: 'Link Google Drive or a device folder in Settings to save daily offline backups.',
-                sound: false,
-              },
-              trigger: null,
-            });
-          }
-        } catch {}
-        return true;
+        localDidRun = true;
+        publicSaved = !!result.publicSaved;
       }
     }
 
-    return false;
+    const cloudRes = await runDailyCloudBackupIfDue();
+
+    if (cloudRes.uploaded) {
+      try {
+        await Notifications.scheduleNotificationAsync({
+          content: {
+            title: 'Cloud Backup Complete',
+            body: `Daily backup synced to ${cloudRes.providerName || 'your cloud account'}.`,
+            sound: false,
+          },
+          trigger: null,
+        });
+      } catch {}
+    } else if (localDidRun && publicSaved) {
+      try {
+        await Notifications.scheduleNotificationAsync({
+          content: {
+            title: 'Device Folder Backup Saved',
+            body: `Daily snapshot saved to ${publicFolderName || 'linked device folder'}.`,
+            sound: false,
+          },
+          trigger: null,
+        });
+      } catch {}
+    }
+
+    return localDidRun || cloudRes.uploaded;
   } catch (error) {
     console.error('Error during scheduled snapshot check:', error);
     return false;

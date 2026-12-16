@@ -28,40 +28,28 @@ export const WhatsNewModal: React.FC<WhatsNewModalProps> = ({ visible, onDismiss
 
   const features = [
     {
-      icon: 'shield-checkmark-outline',
+      icon: 'logo-google',
+      color: '#38BDF8',
+      title: 'Google Drive Cloud Backup',
+      desc: 'Sign in natively with your Google account to sync encrypted backups inside a private Google Drive app vault.',
+    },
+    {
+      icon: 'server-outline',
+      color: '#6366F1',
+      title: 'WebDAV Server Sync',
+      desc: 'Connect Nextcloud, pCloud, or self-hosted WebDAV servers for automatic off-device vault mirroring.',
+    },
+    {
+      icon: 'layers-outline',
       color: '#10B981',
-      title: 'Startup & Build Hotfix',
-      desc: 'Resolved launch crash and restored optimized runtime stability across all Android devices.',
+      title: 'Complete Backup & Restore',
+      desc: 'Backs up accounts, passbooks, debts, credits, spending, receipt photos, PINs, themes, and all app settings.',
     },
     {
       icon: 'lock-closed-outline',
       color: '#0D9488',
-      title: 'AES-256 Vault Encryption',
-      desc: 'Password-protect your exports and snapshots with PBKDF2 (100,000 rounds) + AES-256-GCM authenticated encryption.',
-    },
-    {
-      icon: 'cloud-outline',
-      color: '#38BDF8',
-      title: 'Google Drive & Cloud Sync',
-      desc: 'Connect your Google Drive folder using Android SAF for automatic off-device backup mirroring.',
-    },
-    {
-      icon: 'download-outline',
-      color: '#A855F7',
-      title: 'One-Tap Cloud Restore',
-      desc: 'Restore encrypted and standard ledger snapshots directly from Google Drive on clean installs or device transfers.',
-    },
-    {
-      icon: 'eye-off-outline',
-      color: '#F59E0B',
-      title: 'Recent Apps Privacy Shield',
-      desc: 'Automatically obscure sensitive account balances and ledger entries when switching apps or viewing recent tasks.',
-    },
-    {
-      icon: 'stats-chart-outline',
-      color: '#EC4899',
-      title: 'Spending CSV Exporter',
-      desc: 'Export your daily expense ledger directly to CSV spreadsheets compatible with Google Sheets and Microsoft Excel.',
+      title: 'AES-256 Local Vault',
+      desc: 'Accurate encrypted snapshot inspection, device folder mirror via Android SAF, and merge or replace restore.',
     },
   ];
 
@@ -78,11 +66,11 @@ export const WhatsNewModal: React.FC<WhatsNewModalProps> = ({ visible, onDismiss
               />
             </View>
             <View style={styles.versionBadge}>
-              <Text style={styles.versionBadgeText}>WHAT IS NEW IN v2.20.1</Text>
+              <Text style={styles.versionBadgeText}>WHAT IS NEW IN v2.21.0</Text>
             </View>
-            <Text style={styles.heroTitle}>Cloud Vault & Privacy</Text>
+            <Text style={styles.heroTitle}>Cloud Sync & Vault</Text>
             <Text style={styles.heroSubtitle}>
-              AES-256 encrypted backups, Google Drive cloud sync, and recent apps privacy shield.
+              Native Google Drive backup, WebDAV sync, and complete settings and ledger recovery.
             </Text>
           </View>
 

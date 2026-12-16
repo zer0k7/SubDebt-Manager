@@ -1,5 +1,6 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
+import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { storage } from '../storage/mmkv';
 import { STORAGE_KEYS } from '../storage/keys';
@@ -40,20 +41,29 @@ export interface ComprehensiveExportData {
     dateFormat?: string;
     cardDensityMode?: string;
     defaultPaymentMethod?: string;
-    autoArchiveSettled?: boolean;
+    autoArchiveSettled?: string;
     themeMode?: string;
     accentColor?: string;
     defaultLaunchTab?: string;
     privacyModeEnabled?: boolean;
+    privacyScreenEnabled?: boolean;
     dailyRemindersEnabled?: boolean;
     notifDebtsEnabled?: boolean;
     notifSubscriptionsEnabled?: boolean;
     notifSpendingEnabled?: boolean;
     notifCreditsEnabled?: boolean;
+    notifAccountsEnabled?: boolean;
+    notifSmartTimingEnabled?: boolean;
     morningReminderTime?: string;
     middayReminderTime?: string;
+    dailyReminderTime?: string;
     autoSnapshotEnabled?: boolean;
+    autoSnapshotFrequency?: string;
+    autoSnapshotTime?: string;
+    encryptedBackupsEnabled?: boolean;
+    cloudAutoBackupEnabled?: boolean;
     biometricAuthEnabled?: boolean;
+    securityPinCode?: string;
     hasSeenOnboarding?: boolean;
   };
 }
@@ -78,42 +88,107 @@ const safeParseObject = <T>(raw: string | null | undefined): T | null => {
   }
 };
 
+const sanitizeFileName = (rawName: string): string =>
+  rawName.replace(/[^a-zA-Z0-9._-]/g, '_');
+
+const parseOptionalBool = (raw: string | null | undefined): boolean | undefined => {
+  if (raw === 'true') return true;
+  if (raw === 'false') return false;
+  return undefined;
+};
+
 export const buildComprehensiveExportData = async (
   triggerType: string = 'manual'
 ): Promise<ComprehensiveExportData & { triggerType?: string }> => {
-  const subscriptionsRaw = await storage.getString(STORAGE_KEYS.SUBSCRIPTIONS);
-  const debtsRaw = await storage.getString(STORAGE_KEYS.DEBTS);
-  const creditsRaw = await storage.getString(STORAGE_KEYS.CREDITS);
-  const dailySpendingRaw = await storage.getString(STORAGE_KEYS.DAILY_SPENDING);
-  const monthlyBudgetRaw = await storage.getString(STORAGE_KEYS.MONTHLY_BUDGET);
-  const customCategoriesRaw = await storage.getString(STORAGE_KEYS.CUSTOM_CATEGORIES);
-  const customizedCategoriesRaw = await storage.getString(STORAGE_KEYS.CATEGORIES_CUSTOMIZED);
-  const incomeEntriesRaw = await storage.getString(STORAGE_KEYS.INCOME_ENTRIES);
-  const accountsRaw = await storage.getString(STORAGE_KEYS.ACCOUNTS);
-  const accountTxsRaw = await storage.getString(STORAGE_KEYS.ACCOUNT_TRANSACTIONS);
-  const accountCustomCategoriesRaw = await storage.getString(STORAGE_KEYS.ACCOUNT_CUSTOM_CATEGORIES);
+  const [
+    subscriptionsRaw,
+    debtsRaw,
+    creditsRaw,
+    dailySpendingRaw,
+    monthlyBudgetRaw,
+    customCategoriesRaw,
+    customizedCategoriesRaw,
+    incomeEntriesRaw,
+    accountsRaw,
+    accountTxsRaw,
+    accountCustomCategoriesRaw,
+  ] = await Promise.all([
+    storage.getString(STORAGE_KEYS.SUBSCRIPTIONS),
+    storage.getString(STORAGE_KEYS.DEBTS),
+    storage.getString(STORAGE_KEYS.CREDITS),
+    storage.getString(STORAGE_KEYS.DAILY_SPENDING),
+    storage.getString(STORAGE_KEYS.MONTHLY_BUDGET),
+    storage.getString(STORAGE_KEYS.CUSTOM_CATEGORIES),
+    storage.getString(STORAGE_KEYS.CATEGORIES_CUSTOMIZED),
+    storage.getString(STORAGE_KEYS.INCOME_ENTRIES),
+    storage.getString(STORAGE_KEYS.ACCOUNTS),
+    storage.getString(STORAGE_KEYS.ACCOUNT_TRANSACTIONS),
+    storage.getString(STORAGE_KEYS.ACCOUNT_CUSTOM_CATEGORIES),
+  ]);
 
-  const currency = await storage.getString(STORAGE_KEYS.CURRENCY);
-  const weekStartDay = await storage.getString(STORAGE_KEYS.WEEK_START_DAY);
-  const numberFormat = await storage.getString(STORAGE_KEYS.NUMBER_FORMAT);
-  const dateFormat = await storage.getString(STORAGE_KEYS.DATE_FORMAT);
-  const cardDensityMode = await storage.getString(STORAGE_KEYS.CARD_DENSITY_MODE);
-  const defaultPaymentMethod = await storage.getString(STORAGE_KEYS.DEFAULT_PAYMENT_METHOD);
-  const autoArchiveSettledRaw = await storage.getString(STORAGE_KEYS.AUTO_ARCHIVE_SETTLED);
-  const themeMode = await storage.getString('app_theme');
-  const accentColor = await storage.getString('app_accent_color');
-  const defaultLaunchTab = await storage.getString('default_launch_tab');
-  const privacyModeRaw = await storage.getString('privacy_mode_enabled');
-  const dailyReminderRaw = await storage.getString('daily_reminder_enabled');
-  const notifDebtsRaw = await storage.getString(STORAGE_KEYS.NOTIF_DEBTS_ENABLED);
-  const notifSubsRaw = await storage.getString(STORAGE_KEYS.NOTIF_SUBSCRIPTIONS_ENABLED);
-  const notifSpendingRaw = await storage.getString(STORAGE_KEYS.NOTIF_SPENDING_ENABLED);
-  const notifCreditsRaw = await storage.getString(STORAGE_KEYS.NOTIF_CREDITS_ENABLED);
-  const morningTime = await storage.getString('morning_reminder_time');
-  const middayTime = await storage.getString('midday_reminder_time');
-  const autoSnapshotRaw = await storage.getString(STORAGE_KEYS.AUTO_SNAPSHOT_ENABLED);
-  const biometricRaw = await storage.getString(STORAGE_KEYS.IS_BIOMETRIC_AUTH_ENABLED);
-  const hasSeenOnboardingRaw = await storage.getString(STORAGE_KEYS.HAS_SEEN_ONBOARDING);
+  const [
+    currency,
+    weekStartDay,
+    numberFormat,
+    dateFormat,
+    cardDensityMode,
+    defaultPaymentMethod,
+    autoArchiveSettledRaw,
+    themeMode,
+    accentColor,
+    defaultLaunchTab,
+    privacyModeRaw,
+    privacyScreenRaw,
+    dailyReminderRaw,
+    notifDebtsRaw,
+    notifSubsRaw,
+    notifSpendingRaw,
+    notifCreditsRaw,
+    notifAccountsRaw,
+    notifSmartTimingRaw,
+    morningTime,
+    middayTime,
+    dailyTime,
+    autoSnapshotRaw,
+    autoSnapshotFrequency,
+    autoSnapshotTime,
+    encryptedBackupsRaw,
+    cloudAutoBackupRaw,
+    biometricRaw,
+    securityPinCode,
+    hasSeenOnboardingRaw,
+  ] = await Promise.all([
+    storage.getString(STORAGE_KEYS.CURRENCY),
+    storage.getString(STORAGE_KEYS.WEEK_START_DAY),
+    storage.getString(STORAGE_KEYS.NUMBER_FORMAT),
+    storage.getString(STORAGE_KEYS.DATE_FORMAT),
+    storage.getString(STORAGE_KEYS.CARD_DENSITY_MODE),
+    storage.getString(STORAGE_KEYS.DEFAULT_PAYMENT_METHOD),
+    storage.getString(STORAGE_KEYS.AUTO_ARCHIVE_SETTLED),
+    storage.getString(STORAGE_KEYS.APP_THEME),
+    storage.getString(STORAGE_KEYS.APP_ACCENT_COLOR),
+    storage.getString(STORAGE_KEYS.DEFAULT_LAUNCH_TAB),
+    storage.getString(STORAGE_KEYS.PRIVACY_MODE_ENABLED),
+    storage.getString(STORAGE_KEYS.PRIVACY_SCREEN_ENABLED),
+    storage.getString(STORAGE_KEYS.DAILY_REMINDER_ENABLED),
+    storage.getString(STORAGE_KEYS.NOTIF_DEBTS_ENABLED),
+    storage.getString(STORAGE_KEYS.NOTIF_SUBSCRIPTIONS_ENABLED),
+    storage.getString(STORAGE_KEYS.NOTIF_SPENDING_ENABLED),
+    storage.getString(STORAGE_KEYS.NOTIF_CREDITS_ENABLED),
+    storage.getString(STORAGE_KEYS.NOTIF_ACCOUNTS_ENABLED),
+    storage.getString(STORAGE_KEYS.NOTIF_SMART_TIMING_ENABLED),
+    storage.getString(STORAGE_KEYS.MORNING_REMINDER_TIME),
+    storage.getString(STORAGE_KEYS.MIDDAY_REMINDER_TIME),
+    storage.getString(STORAGE_KEYS.DAILY_REMINDER_TIME),
+    storage.getString(STORAGE_KEYS.AUTO_SNAPSHOT_ENABLED),
+    storage.getString(STORAGE_KEYS.AUTO_SNAPSHOT_FREQUENCY),
+    storage.getString(STORAGE_KEYS.AUTO_SNAPSHOT_TIME),
+    storage.getString(STORAGE_KEYS.ENCRYPTED_BACKUPS_ENABLED),
+    storage.getString(STORAGE_KEYS.CLOUD_AUTO_BACKUP_ENABLED),
+    storage.getString(STORAGE_KEYS.IS_BIOMETRIC_AUTH_ENABLED),
+    storage.getString(STORAGE_KEYS.SECURITY_PIN_CODE),
+    storage.getString(STORAGE_KEYS.HAS_SEEN_ONBOARDING),
+  ]);
 
   const subscriptions = safeParseArray<any>(subscriptionsRaw);
   const debts = safeParseArray<any>(debtsRaw);
@@ -133,12 +208,13 @@ export const buildComprehensiveExportData = async (
       try {
         const fileInfo = await FileSystem.getInfoAsync(item.receiptImage);
         if (fileInfo.exists) {
-          const fileName = item.receiptImage.split('/').pop();
-          if (fileName) {
+          const rawName = item.receiptImage.split('/').pop();
+          if (rawName) {
+            const safeName = sanitizeFileName(rawName);
             const base64 = await FileSystem.readAsStringAsync(item.receiptImage, {
               encoding: FileSystem.EncodingType.Base64,
             });
-            receiptImages[fileName] = base64;
+            receiptImages[safeName] = base64;
           }
         }
       } catch {}
@@ -146,10 +222,11 @@ export const buildComprehensiveExportData = async (
   }
 
   const receiptImagesCount = Object.keys(receiptImages).length;
+  const appVersion = Constants.expoConfig?.version || '2.21.0';
 
   return {
-    version: '2.19.0',
-    schemaVersion: 5,
+    version: appVersion,
+    schemaVersion: 6,
     exportedAt: new Date().toISOString(),
     platform: Platform.OS,
     triggerType,
@@ -183,21 +260,30 @@ export const buildComprehensiveExportData = async (
       dateFormat: dateFormat || undefined,
       cardDensityMode: cardDensityMode || undefined,
       defaultPaymentMethod: defaultPaymentMethod || undefined,
-      autoArchiveSettled: autoArchiveSettledRaw ? autoArchiveSettledRaw === 'true' : undefined,
+      autoArchiveSettled: autoArchiveSettledRaw || undefined,
       themeMode: themeMode || undefined,
       accentColor: accentColor || undefined,
       defaultLaunchTab: defaultLaunchTab || undefined,
-      privacyModeEnabled: privacyModeRaw ? privacyModeRaw === 'true' : undefined,
-      dailyRemindersEnabled: dailyReminderRaw ? dailyReminderRaw === 'true' : undefined,
-      notifDebtsEnabled: notifDebtsRaw ? notifDebtsRaw === 'true' : undefined,
-      notifSubscriptionsEnabled: notifSubsRaw ? notifSubsRaw === 'true' : undefined,
-      notifSpendingEnabled: notifSpendingRaw ? notifSpendingRaw === 'true' : undefined,
-      notifCreditsEnabled: notifCreditsRaw ? notifCreditsRaw === 'true' : undefined,
+      privacyModeEnabled: parseOptionalBool(privacyModeRaw),
+      privacyScreenEnabled: parseOptionalBool(privacyScreenRaw),
+      dailyRemindersEnabled: parseOptionalBool(dailyReminderRaw),
+      notifDebtsEnabled: parseOptionalBool(notifDebtsRaw),
+      notifSubscriptionsEnabled: parseOptionalBool(notifSubsRaw),
+      notifSpendingEnabled: parseOptionalBool(notifSpendingRaw),
+      notifCreditsEnabled: parseOptionalBool(notifCreditsRaw),
+      notifAccountsEnabled: parseOptionalBool(notifAccountsRaw),
+      notifSmartTimingEnabled: parseOptionalBool(notifSmartTimingRaw),
       morningReminderTime: morningTime || undefined,
       middayReminderTime: middayTime || undefined,
-      autoSnapshotEnabled: autoSnapshotRaw ? autoSnapshotRaw === 'true' : undefined,
-      biometricAuthEnabled: biometricRaw ? biometricRaw === 'true' : undefined,
-      hasSeenOnboarding: hasSeenOnboardingRaw ? hasSeenOnboardingRaw === 'true' : undefined,
+      dailyReminderTime: dailyTime || undefined,
+      autoSnapshotEnabled: parseOptionalBool(autoSnapshotRaw),
+      autoSnapshotFrequency: autoSnapshotFrequency || undefined,
+      autoSnapshotTime: autoSnapshotTime || undefined,
+      encryptedBackupsEnabled: parseOptionalBool(encryptedBackupsRaw),
+      cloudAutoBackupEnabled: parseOptionalBool(cloudAutoBackupRaw),
+      biometricAuthEnabled: parseOptionalBool(biometricRaw),
+      securityPinCode: securityPinCode || undefined,
+      hasSeenOnboarding: parseOptionalBool(hasSeenOnboardingRaw),
     },
   };
 };
@@ -211,7 +297,8 @@ export const exportAllData = async (password?: string): Promise<boolean> => {
     const timeStr = now.toTimeString().split(' ')[0].replace(/:/g, '');
 
     const encEnabled = (await storage.getString(STORAGE_KEYS.ENCRYPTED_BACKUPS_ENABLED)) === 'true';
-    const masterPassword = password || (encEnabled ? await storage.getString(STORAGE_KEYS.BACKUP_MASTER_PASSWORD) : null);
+    const masterPassword =
+      password || (encEnabled ? await storage.getString(STORAGE_KEYS.BACKUP_MASTER_PASSWORD) : null);
 
     let content = JSON.stringify(exportData, null, 2);
     let fileName = `SubDebt_FullBackup_${dateStr}_${timeStr}.json`;
@@ -222,17 +309,15 @@ export const exportAllData = async (password?: string): Promise<boolean> => {
     }
 
     const filePath = `${FileSystem.cacheDirectory}${fileName}`;
-    await FileSystem.writeAsStringAsync(
-      filePath,
-      content,
-      { encoding: FileSystem.EncodingType.UTF8 }
-    );
+    await FileSystem.writeAsStringAsync(filePath, content, {
+      encoding: FileSystem.EncodingType.UTF8,
+    });
 
     const isAvailable = await Sharing.isAvailableAsync();
     if (isAvailable) {
       await Sharing.shareAsync(filePath, {
         mimeType: 'application/json',
-        dialogTitle: masterPassword ? 'Export SubDebt Encrypted Vault Backup' : 'Export SubDebt Complete Vault Backup',
+        dialogTitle: masterPassword ? 'Export SubDebt Encrypted Vault Backup' : 'Export SubDebt Full Backup',
         UTI: 'public.json',
       });
       return true;

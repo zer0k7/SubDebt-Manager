@@ -6,6 +6,7 @@ import {
   DEFAULT_SPENDING_CATEGORIES,
   updateCategoriesCache,
 } from '../constants/categories';
+import { subscribeVaultRestored } from '../utils/vaultEvents';
 
 export interface CategoryContextType {
   categories: CategoryDefinition[];
@@ -84,6 +85,9 @@ export const CategoryProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   useEffect(() => {
     loadCategories();
+    return subscribeVaultRestored(() => {
+      loadCategories();
+    });
   }, [loadCategories]);
 
   const persistCategories = useCallback(async (list: CategoryDefinition[]) => {

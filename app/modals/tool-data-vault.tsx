@@ -9,6 +9,8 @@ import { AmbientBackground } from '../../components/AmbientBackground';
 import { exportDatabaseBackup, importDatabaseBackup, importEncryptedPayload, exportSpendingCSV } from '../../utils/backupRestore';
 import { ImportResult } from '../../utils/importData';
 import { MasterPasswordModal } from '../../components/MasterPasswordModal';
+import { BackupFileRow } from '../../components/backup/BackupFileRow';
+import { RestoreModePopup } from '../../components/backup/RestoreModePopup';
 import {
   createVaultSnapshot,
   listVaultSnapshots,
@@ -24,6 +26,20 @@ import {
 import { storage } from '../../storage/mmkv';
 import { STORAGE_KEYS } from '../../storage/keys';
 import { AppPopup } from '../../components/AppPopup';
+
+const formatRestoreCounts = (res: ImportResult): string => {
+  const parts: string[] = [];
+  if ((res.accountsCount || 0) > 0) parts.push(`Banks: ${res.accountsCount}`);
+  if ((res.accountTransactionsCount || 0) > 0) parts.push(`Passbook Txs: ${res.accountTransactionsCount}`);
+  if (res.spendingCount > 0) parts.push(`Expenses: ${res.spendingCount}`);
+  if (res.debtsCount > 0) parts.push(`Debts: ${res.debtsCount}`);
+  if (res.creditsCount > 0) parts.push(`Credits: ${res.creditsCount}`);
+  if (res.subscriptionsCount > 0) parts.push(`Subscriptions: ${res.subscriptionsCount}`);
+  if ((res.incomeCount || 0) > 0) parts.push(`Income: ${res.incomeCount}`);
+  if (res.categoriesCount > 0) parts.push(`Categories: ${res.categoriesCount}`);
+  if (res.settingsRestored) parts.push('App Settings Restored');
+  return parts.length > 0 ? parts.join(' · ') : 'All data is already up to date.';
+};
 
 export default function DataVaultToolScreen() {
   const { colors, isDark } = useTheme();
@@ -45,6 +61,7 @@ export default function DataVaultToolScreen() {
     pathOrContent: string;
     mode: 'merge' | 'replace';
   } | null>(null);
+  const [restoreTargetSnapshot, setRestoreTargetSnapshot] = useState<VaultSnapshotItem | null>(null);
 
   const [popupConfig, setPopupConfig] = useState<any>(null);
   const showPopup = (config: any) => setPopupConfig(config);
@@ -84,8 +101,8 @@ export default function DataVaultToolScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     if (Platform.OS !== 'android') {
       showPopup({
-        title: 'File Manager Storage',
-        message: 'On iOS, backup files can be saved directly via the Share button into the Files app or iCloud.',
+        title: 'Device Folder Export',
+        message: 'On iOS, backup files can be saved directly via the Share button into the Files app.',
         icon: 'information-circle-outline',
         iconColor: colors.accent.blue,
         confirmText: 'OK',
@@ -99,8 +116,8 @@ export default function DataVaultToolScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       await loadVaultData();
       showPopup({
-        title: 'Backup Folder Linked',
-        message: `Linked folder: "${result.folderName}". All future snapshots will be saved directly into this folder so they appear in your phone's File Manager.`,
+        title: 'Device Folder Linked',
+        message: `Linked folder: "${result.folderName}". Future snapshots will also copy into this folder on your phone storage.`,
         icon: 'folder-outline',
         iconColor: colors.accent.green,
         confirmText: 'Done',
@@ -134,15 +151,17 @@ export default function DataVaultToolScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       await loadVaultData();
       const folderNote = result.publicSaved
-        ? `\n\nAlso saved directly to your phone's linked folder: ${publicFolder.name || 'File Manager'}.`
-        : `\n\nSaved to offline vault. (Tip: Link a File Manager folder below to save public copies automatically).`;
+        ? `\n\nAlso copied to linked device folder: ${publicFolder.name || 'Phone Storage'}.`
+        : result.publicFolderError
+        ? `\n\nSaved to app vault. Linked device folder permission expired; please re-link if needed.`
+        : `\n\nSaved in on-device app vault.`;
 
       showPopup({
-        title: 'Snapshot Created',
-        message: `Your ledger snapshot was safely encrypted and saved.\n\nFile: ${result.fileName}${folderNote}`,
+        title: 'Local Snapshot Created',
+        message: `Snapshot saved safely.\n\nFile: ${result.fileName}${folderNote}`,
         icon: 'checkmark-circle-outline',
         iconColor: colors.accent.green,
-        confirmText: 'Great',
+        confirmText: 'Done',
         onConfirm: closePopup,
       });
     } else {
@@ -168,8 +187,8 @@ export default function DataVaultToolScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       await loadVaultData();
       showPopup({
-        title: 'Saved to Phone Storage',
-        message: `Snapshot "${snapshot.fileName}" is now available in your phone's File Manager.`,
+        title: 'Saved to Device Folder',
+        message: `"${snapshot.fileName}" is now saved in your selected phone folder.`,
         icon: 'checkmark-circle-outline',
         iconColor: colors.accent.green,
         confirmText: 'Done',
@@ -203,10 +222,10 @@ export default function DataVaultToolScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showPopup({
         title: 'Export Complete',
-        message: `Successfully copied ${savedCount} snapshot(s) to your phone's storage folder.`,
+        message: `Saved ${savedCount} snapshot(s) to your linked device folder.`,
         icon: 'checkmark-circle-outline',
         iconColor: colors.accent.green,
-        confirmText: 'Great',
+        confirmText: 'Done',
         onConfirm: closePopup,
       });
     }
@@ -232,8 +251,8 @@ export default function DataVaultToolScreen() {
     setShowPasswordModal(false);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     showPopup({
-      title: 'Master Password Active',
-      message: 'AES-256-GCM encryption is now enabled. All new vault snapshots and shared backups will be encrypted with your password.',
+      title: 'AES-256 Encryption Active',
+      message: 'All new local snapshots, JSON exports, and cloud backups will now be encrypted with your master password.',
       icon: 'shield-checkmark-outline',
       iconColor: colors.accent.green,
       confirmText: 'Done',
@@ -260,9 +279,17 @@ export default function DataVaultToolScreen() {
     setLoading(true);
     let result: ImportResult;
     if (pendingDecryptTarget.type === 'snapshot') {
-      result = await restoreVaultSnapshot(pendingDecryptTarget.pathOrContent, pendingDecryptTarget.mode, password);
+      result = await restoreVaultSnapshot(
+        pendingDecryptTarget.pathOrContent,
+        pendingDecryptTarget.mode,
+        password
+      );
     } else {
-      result = await importEncryptedPayload(pendingDecryptTarget.pathOrContent, password, pendingDecryptTarget.mode);
+      result = await importEncryptedPayload(
+        pendingDecryptTarget.pathOrContent,
+        password,
+        pendingDecryptTarget.mode
+      );
     }
     setLoading(false);
 
@@ -271,18 +298,9 @@ export default function DataVaultToolScreen() {
       setPendingDecryptTarget(null);
       setPasswordModalError('');
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      const total =
-        result.subscriptionsCount +
-        result.debtsCount +
-        result.creditsCount +
-        result.spendingCount +
-        result.categoriesCount +
-        (result.incomeCount || 0) +
-        (result.accountsCount || 0) +
-        (result.accountTransactionsCount || 0);
       showPopup({
-        title: 'Vault Restored Successfully',
-        message: `Decrypted and restored ${total} records across all tabs.`,
+        title: 'Vault Restored',
+        message: formatRestoreCounts(result),
         icon: 'checkmark-circle-outline',
         iconColor: colors.accent.green,
         confirmText: 'Done',
@@ -290,66 +308,49 @@ export default function DataVaultToolScreen() {
       });
       await loadVaultData();
     } else {
-      setPasswordModalError(result.error || 'Decryption failed. Please check password.');
+      setPasswordModalError('Incorrect password or corrupted payload. Please try again.');
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     }
   };
 
-  const handleRestoreSnapshot = (snapshot: VaultSnapshotItem) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    showPopup({
-      title: 'Restore Vault Snapshot?',
-      message: `Restore data from snapshot (${snapshot.metadata.totalRecords} records)?\n\nChoose 'Merge' to combine with current ledger records, or 'Cancel' to exit.`,
-      icon: 'download-outline',
-      iconColor: colors.accent.blue,
-      confirmText: 'Merge Records',
-      cancelText: 'Cancel',
-      onCancel: closePopup,
-      onConfirm: async () => {
-        closePopup();
-        setLoading(true);
-        const result = await restoreVaultSnapshot(snapshot.filePath, 'merge');
-        setLoading(false);
+  const handleExecuteSnapshotRestore = async (mode: 'merge' | 'replace') => {
+    const snapshot = restoreTargetSnapshot;
+    setRestoreTargetSnapshot(null);
+    if (!snapshot) return;
 
-        if (result.isEncrypted && result.error === 'ENCRYPTED_VAULT_PASSWORD_REQUIRED') {
-          setPendingDecryptTarget({ type: 'snapshot', pathOrContent: snapshot.filePath, mode: 'merge' });
-          setPasswordModalMode('decrypt');
-          setPasswordModalError('');
-          setShowPasswordModal(true);
-          return;
-        }
+    setLoading(true);
+    const result = await restoreVaultSnapshot(snapshot.filePath, mode);
+    setLoading(false);
 
-        if (result.success) {
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-          const total =
-            result.subscriptionsCount +
-            result.debtsCount +
-            result.creditsCount +
-            result.spendingCount +
-            result.categoriesCount +
-            (result.incomeCount || 0) +
-            (result.accountsCount || 0) +
-            (result.accountTransactionsCount || 0);
-          showPopup({
-            title: 'Vault Restored Successfully',
-            message: `Restored ${total} entries and app preferences from snapshot ${snapshot.fileName}.`,
-            icon: 'checkmark-circle-outline',
-            iconColor: colors.accent.green,
-            confirmText: 'Done',
-            onConfirm: closePopup,
-          });
-        } else {
-          showPopup({
-            title: 'Restore Failed',
-            message: result.error || 'Could not restore snapshot data.',
-            icon: 'alert-circle-outline',
-            iconColor: colors.accent.red,
-            confirmText: 'OK',
-            onConfirm: closePopup,
-          });
-        }
-      },
-    });
+    if (result.isEncrypted && result.error === 'ENCRYPTED_VAULT_PASSWORD_REQUIRED') {
+      setPendingDecryptTarget({ type: 'snapshot', pathOrContent: snapshot.filePath, mode });
+      setPasswordModalMode('decrypt');
+      setPasswordModalError('');
+      setShowPasswordModal(true);
+      return;
+    }
+
+    if (result.success) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showPopup({
+        title: 'Vault Restored',
+        message: formatRestoreCounts(result),
+        icon: 'checkmark-circle-outline',
+        iconColor: colors.accent.green,
+        confirmText: 'Done',
+        onConfirm: closePopup,
+      });
+      await loadVaultData();
+    } else {
+      showPopup({
+        title: 'Restore Failed',
+        message: result.error || 'Could not restore snapshot data.',
+        icon: 'alert-circle-outline',
+        iconColor: colors.accent.red,
+        confirmText: 'OK',
+        onConfirm: closePopup,
+      });
+    }
   };
 
   const handleShareSnapshot = async (snapshot: VaultSnapshotItem) => {
@@ -360,8 +361,8 @@ export default function DataVaultToolScreen() {
   const handleDeleteSnapshot = (snapshot: VaultSnapshotItem) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     showPopup({
-      title: 'Delete Snapshot?',
-      message: `Are you sure you want to permanently delete this snapshot (${snapshot.fileName})?`,
+      title: 'Delete Local Snapshot?',
+      message: `Permanently delete ${snapshot.fileName} from app storage?`,
       icon: 'trash-outline',
       iconColor: colors.accent.red,
       cancelText: 'Cancel',
@@ -401,62 +402,40 @@ export default function DataVaultToolScreen() {
   };
 
   const handleImportExternalJSON = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-    showPopup({
-      title: 'Import External Backup?',
-      message: 'Select a JSON backup file (from Google Drive, Downloads, or local files) to restore your offline ledger data.',
-      icon: 'download-outline',
-      iconColor: colors.accent.blue,
-      confirmText: 'Choose File',
-      cancelText: 'Cancel',
-      isDestructive: false,
-      onCancel: closePopup,
-      onConfirm: async () => {
-        closePopup();
-        setLoading(true);
-        const result = await importDatabaseBackup('merge');
-        setLoading(false);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setLoading(true);
+    const result = await importDatabaseBackup('merge');
+    setLoading(false);
 
-        if (result.isEncrypted && result.encryptedContent) {
-          setPendingDecryptTarget({ type: 'external', pathOrContent: result.encryptedContent, mode: 'merge' });
-          setPasswordModalMode('decrypt');
-          setPasswordModalError('');
-          setShowPasswordModal(true);
-          return;
-        }
+    if (result.isEncrypted && result.encryptedContent) {
+      setPendingDecryptTarget({ type: 'external', pathOrContent: result.encryptedContent, mode: 'merge' });
+      setPasswordModalMode('decrypt');
+      setPasswordModalError('');
+      setShowPasswordModal(true);
+      return;
+    }
 
-        if (result.success) {
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-          const totalRecords =
-            result.subscriptionsCount +
-            result.debtsCount +
-            result.creditsCount +
-            result.spendingCount +
-            result.categoriesCount +
-            (result.incomeCount || 0) +
-            (result.accountsCount || 0) +
-            (result.accountTransactionsCount || 0);
-          showPopup({
-            title: 'Vault Restored',
-            message: `Successfully imported ${totalRecords} records across all tabs and restored your settings.`,
-            icon: 'checkmark-circle-outline',
-            iconColor: colors.accent.green,
-            confirmText: 'Done',
-            onConfirm: closePopup,
-          });
-          await loadVaultData();
-        } else if (!result.cancelled && result.error) {
-          showPopup({
-            title: 'Import Failed',
-            message: result.error,
-            icon: 'alert-circle-outline',
-            iconColor: colors.accent.red,
-            confirmText: 'OK',
-            onConfirm: closePopup,
-          });
-        }
-      },
-    });
+    if (result.success) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showPopup({
+        title: 'Backup Imported',
+        message: formatRestoreCounts(result),
+        icon: 'checkmark-circle-outline',
+        iconColor: colors.accent.green,
+        confirmText: 'Done',
+        onConfirm: closePopup,
+      });
+      await loadVaultData();
+    } else if (!result.cancelled && result.error) {
+      showPopup({
+        title: 'Import Failed',
+        message: result.error,
+        icon: 'alert-circle-outline',
+        iconColor: colors.accent.red,
+        confirmText: 'OK',
+        onConfirm: closePopup,
+      });
+    }
   };
 
   const handleExportCSV = async () => {
@@ -470,7 +449,7 @@ export default function DataVaultToolScreen() {
       if (rawSpending) entries = JSON.parse(rawSpending);
       const savedCurrency = await storage.getString(STORAGE_KEYS.CURRENCY);
       if (savedCurrency) currencyCode = savedCurrency;
-    } catch (err) {}
+    } catch {}
 
     const success = await exportSpendingCSV(entries, currencyCode);
     setLoading(false);
@@ -493,6 +472,7 @@ export default function DataVaultToolScreen() {
   const formatSnapshotDate = (isoStr: string) => {
     try {
       const d = new Date(isoStr);
+      if (isNaN(d.getTime())) return isoStr;
       return d.toLocaleString('en-IN', {
         day: '2-digit',
         month: 'short',
@@ -501,7 +481,7 @@ export default function DataVaultToolScreen() {
         minute: '2-digit',
         hour12: true,
       });
-    } catch (e) {
+    } catch {
       return isoStr;
     }
   };
@@ -512,23 +492,15 @@ export default function DataVaultToolScreen() {
 
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.closeBtn}>
-          <Ionicons name="arrow-back" size={24} color={colors.text.secondary} />
+          <Ionicons name="arrow-back" size={22} color={colors.text.secondary} />
         </TouchableOpacity>
-        <Text style={styles.title}>Data Vault & Backup</Text>
-        <View style={{ width: 36 }} />
+        <View style={styles.titleWrap}>
+          <Text style={styles.title}>Local Data Vault</Text>
+          <Text style={styles.subtitle}>On-device snapshots, device folder & AES-256 encryption</Text>
+        </View>
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={styles.heroBox}>
-          <View style={styles.heroIconBox}>
-            <Ionicons name="shield-checkmark" size={32} color={colors.accent.blue} />
-          </View>
-          <Text style={styles.heroTitle}>Offline Data Vault</Text>
-          <Text style={styles.heroSubtitle}>
-            Offline financial ledger snapshots with optional AES-256 PBKDF2 encryption and Google Drive / cloud storage sync.
-          </Text>
-        </View>
-
         {loading && (
           <View style={styles.loadingBox}>
             <ActivityIndicator size="small" color={colors.accent.blue} />
@@ -536,63 +508,36 @@ export default function DataVaultToolScreen() {
           </View>
         )}
 
-        <Text style={styles.sectionLabel}>GOOGLE DRIVE & CLOUD SYNC</Text>
-        <View style={styles.scheduledCard}>
-          <View style={styles.scheduledHeader}>
-            <View style={[styles.scheduledIconBox, { backgroundColor: 'rgba(59, 130, 246, 0.15)' }]}>
-              <Ionicons name="cloud-outline" size={22} color={colors.accent.blue} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.scheduledTitle}>Google Drive & Storage Sync</Text>
-              <Text style={styles.scheduledDesc}>
-                Link a Google Drive folder or device folder. Auto-snapshots sync directly so you can restore your data across devices.
-              </Text>
-            </View>
+        <TouchableOpacity
+          style={styles.cloudShortcutCard}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            router.replace('/modals/cloud-backup');
+          }}
+          activeOpacity={0.8}
+        >
+          <View style={[styles.scheduledIconBox, { backgroundColor: 'rgba(59, 130, 246, 0.14)' }]}>
+            <Ionicons name="logo-google" size={20} color={colors.accent.blue} />
           </View>
-
-          <View style={[styles.statusBadge, { backgroundColor: publicFolder.name ? 'rgba(16, 185, 129, 0.15)' : 'rgba(245, 158, 11, 0.15)' }]}>
-            <Ionicons
-              name={publicFolder.name ? 'checkmark-circle' : 'alert-circle'}
-              size={13}
-              color={publicFolder.name ? colors.accent.green : colors.accent.amber}
-            />
-            <Text style={[styles.statusBadgeText, { color: publicFolder.name ? colors.accent.green : colors.accent.amber }]}>
-              {publicFolder.name ? `Linked Folder: ${publicFolder.name}` : 'Not Linked (Sandbox Only)'}
+          <View style={{ flex: 1 }}>
+            <Text style={styles.scheduledTitle}>Google Drive & Cloud Backup</Text>
+            <Text style={styles.scheduledDesc}>
+              Sync encrypted backups directly to your Google Drive or WebDAV account
             </Text>
           </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.text.muted} />
+        </TouchableOpacity>
 
-          <View style={styles.folderBtnRow}>
-            <TouchableOpacity style={styles.folderPickerBtn} onPress={handlePickFolder} activeOpacity={0.8}>
-              <Ionicons name="folder-open-outline" size={16} color={colors.accent.blue} />
-              <Text style={styles.folderPickerBtnText}>
-                {publicFolder.name ? 'Change Folder' : 'Link Google Drive / Folder'}
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity style={styles.cloudRestoreBtn} onPress={handleImportExternalJSON} activeOpacity={0.8}>
-              <Ionicons name="download-outline" size={16} color={colors.accent.green} />
-              <Text style={styles.cloudRestoreBtnText}>Restore from Drive</Text>
-            </TouchableOpacity>
-
-            {publicFolder.name && (
-              <TouchableOpacity style={styles.clearFolderBtn} onPress={handleClearFolder} activeOpacity={0.8}>
-                <Ionicons name="close-circle-outline" size={16} color={colors.text.muted} />
-                <Text style={styles.clearFolderBtnText}>Reset</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-        </View>
-
-        <Text style={styles.sectionLabel}>ENCRYPTED CLOUD VAULT</Text>
+        <Text style={styles.sectionLabel}>ENCRYPTED BACKUP VAULT</Text>
         <View style={styles.scheduledCard}>
           <View style={styles.scheduledHeader}>
-            <View style={[styles.scheduledIconBox, { backgroundColor: 'rgba(16, 185, 129, 0.15)' }]}>
-              <Ionicons name="lock-closed-outline" size={22} color={colors.accent.green} />
+            <View style={[styles.scheduledIconBox, { backgroundColor: 'rgba(16, 185, 129, 0.14)' }]}>
+              <Ionicons name="lock-closed-outline" size={20} color={colors.accent.green} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.scheduledTitle}>AES-256 Vault Encryption</Text>
+              <Text style={styles.scheduledTitle}>AES-256-GCM Master Password</Text>
               <Text style={styles.scheduledDesc}>
-                Password-protect all exports and auto-snapshots with PBKDF2 (100,000 rounds) + AES-256-GCM.
+                Encrypts all local snapshots, exported JSON files, and cloud backups with PBKDF2 (100,000 rounds).
               </Text>
             </View>
             <Switch
@@ -603,14 +548,30 @@ export default function DataVaultToolScreen() {
             />
           </View>
 
-          <View style={[styles.statusBadge, { backgroundColor: encryptedBackupsEnabled ? 'rgba(16, 185, 129, 0.15)' : (isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)') }]}>
+          <View
+            style={[
+              styles.statusBadge,
+              {
+                backgroundColor: encryptedBackupsEnabled
+                  ? 'rgba(16, 185, 129, 0.14)'
+                  : isDark
+                  ? 'rgba(255,255,255,0.06)'
+                  : 'rgba(0,0,0,0.04)',
+              },
+            ]}
+          >
             <Ionicons
               name={encryptedBackupsEnabled ? 'shield-checkmark' : 'shield-outline'}
               size={13}
               color={encryptedBackupsEnabled ? colors.accent.green : colors.text.muted}
             />
-            <Text style={[styles.statusBadgeText, { color: encryptedBackupsEnabled ? colors.accent.green : colors.text.muted }]}>
-              {encryptedBackupsEnabled ? 'Vault Encryption Active' : 'Unencrypted Standard Backups'}
+            <Text
+              style={[
+                styles.statusBadgeText,
+                { color: encryptedBackupsEnabled ? colors.accent.green : colors.text.muted },
+              ]}
+            >
+              {encryptedBackupsEnabled ? 'AES-256 Encryption Active' : 'Unencrypted Standard JSON'}
             </Text>
           </View>
 
@@ -630,16 +591,79 @@ export default function DataVaultToolScreen() {
           </TouchableOpacity>
         </View>
 
-        <Text style={styles.sectionLabel}>AUTOMATED VAULT SNAPSHOTS</Text>
+        <Text style={styles.sectionLabel}>DEVICE FOLDER MIRROR (ANDROID SAF)</Text>
+        <View style={styles.scheduledCard}>
+          <View style={styles.scheduledHeader}>
+            <View style={[styles.scheduledIconBox, { backgroundColor: 'rgba(59, 130, 246, 0.14)' }]}>
+              <Ionicons name="folder-open-outline" size={20} color={colors.accent.blue} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.scheduledTitle}>Device Folder Copy</Text>
+              <Text style={styles.scheduledDesc}>
+                Optionally mirror local snapshots to a chosen phone folder in Files so backups remain accessible outside the app.
+              </Text>
+            </View>
+          </View>
+
+          <View
+            style={[
+              styles.statusBadge,
+              {
+                backgroundColor: publicFolder.name
+                  ? 'rgba(16, 185, 129, 0.14)'
+                  : isDark
+                  ? 'rgba(255,255,255,0.06)'
+                  : 'rgba(0,0,0,0.04)',
+              },
+            ]}
+          >
+            <Ionicons
+              name={publicFolder.name ? 'checkmark-circle' : 'folder-outline'}
+              size={13}
+              color={publicFolder.name ? colors.accent.green : colors.text.muted}
+            />
+            <Text
+              style={[
+                styles.statusBadgeText,
+                { color: publicFolder.name ? colors.accent.green : colors.text.muted },
+              ]}
+            >
+              {publicFolder.name ? `Linked Folder: ${publicFolder.name}` : 'App Vault Storage Only'}
+            </Text>
+          </View>
+
+          <View style={styles.folderBtnRow}>
+            <TouchableOpacity style={styles.folderPickerBtn} onPress={handlePickFolder} activeOpacity={0.8}>
+              <Ionicons name="folder-open-outline" size={15} color={colors.accent.blue} />
+              <Text style={styles.folderPickerBtnText}>
+                {publicFolder.name ? 'Change Folder' : 'Select Device Folder'}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity style={styles.importFileBtn} onPress={handleImportExternalJSON} activeOpacity={0.8}>
+              <Ionicons name="download-outline" size={15} color={colors.accent.green} />
+              <Text style={styles.importFileBtnText}>Import JSON</Text>
+            </TouchableOpacity>
+
+            {publicFolder.name ? (
+              <TouchableOpacity style={styles.clearFolderBtn} onPress={handleClearFolder} activeOpacity={0.8}>
+                <Ionicons name="close-circle-outline" size={15} color={colors.text.muted} />
+                <Text style={styles.clearFolderBtnText}>Reset</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        </View>
+
+        <Text style={styles.sectionLabel}>DAILY LOCAL SNAPSHOTS</Text>
         <View style={styles.scheduledCard}>
           <View style={styles.scheduledHeader}>
             <View style={styles.scheduledIconBox}>
-              <Ionicons name="timer-outline" size={22} color={colors.accent.purple} />
+              <Ionicons name="timer-outline" size={20} color={colors.accent.purple} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.scheduledTitle}>Daily Auto-Snapshot</Text>
+              <Text style={styles.scheduledTitle}>Auto-Snapshot Schedule</Text>
               <Text style={styles.scheduledDesc}>
-                Automatically backs up all subscriptions, debts, credits & spending logs daily at 10:00 PM IST (with missed catch-up upon opening).
+                Backs up all accounts, passbooks, debts, credits, spending, receipts, and settings daily at 10:00 PM IST.
               </Text>
             </View>
             <Switch
@@ -650,160 +674,116 @@ export default function DataVaultToolScreen() {
             />
           </View>
 
-          <View style={styles.scheduleDivider} />
-
-          <View style={styles.scheduleInfoRow}>
-            <View style={styles.schedulePill}>
-              <Ionicons name="time" size={13} color={colors.accent.purple} />
-              <Text style={styles.schedulePillText}>Schedule: Daily @ 10:00 PM IST</Text>
-            </View>
-            <View style={styles.schedulePill}>
-              <Ionicons name="folder" size={13} color={colors.accent.blue} />
-              <Text style={styles.schedulePillText} numberOfLines={1}>
-                {publicFolder.name ? `Folder: ${publicFolder.name}` : 'Storage: App Sandbox (Hidden by Android)'}
-              </Text>
-            </View>
-          </View>
-
           <TouchableOpacity
             style={styles.snapshotNowBtn}
             onPress={handleCreateSnapshotNow}
             disabled={loading}
             activeOpacity={0.8}
           >
-            <Ionicons name="camera-outline" size={18} color="#FFFFFF" />
-            <Text style={styles.snapshotNowText}>Take Vault Snapshot Now</Text>
+            <Ionicons name="save-outline" size={17} color="#FFFFFF" />
+            <Text style={styles.snapshotNowText}>Create Local Snapshot Now</Text>
           </TouchableOpacity>
         </View>
 
         <View style={styles.historyHeaderRow}>
-          <Text style={styles.sectionLabel}>SAVED VAULT SNAPSHOTS ({snapshots.length})</Text>
+          <Text style={styles.sectionLabel}>SAVED LOCAL SNAPSHOTS ({snapshots.length})</Text>
           {snapshots.length > 0 && (
             <TouchableOpacity onPress={handleSaveAllToPhone} activeOpacity={0.7}>
-              <Text style={styles.exportAllLink}>Export All to Storage</Text>
+              <Text style={styles.exportAllLink}>Copy All to Folder</Text>
             </TouchableOpacity>
           )}
         </View>
 
         {snapshots.length === 0 ? (
           <View style={styles.emptySnapshotCard}>
-            <Ionicons name="archive-outline" size={32} color={colors.text.muted} />
-            <Text style={styles.emptySnapshotTitle}>No Snapshots Created Yet</Text>
+            <Ionicons name="archive-outline" size={30} color={colors.text.muted} />
+            <Text style={styles.emptySnapshotTitle}>No Local Snapshots Yet</Text>
             <Text style={styles.emptySnapshotDesc}>
-              Tap "Take Vault Snapshot Now" or let SubDebt auto-backup your data every night at 10:00 PM.
+              Tap "Create Local Snapshot Now" to save an offline backup inside your vault.
             </Text>
           </View>
         ) : (
           <View style={styles.snapshotList}>
-            {snapshots.map((item) => (
-              <View key={item.id} style={styles.snapshotItemCard}>
-                <View style={styles.snapshotItemTop}>
-                  <View style={styles.snapshotDateRow}>
-                    <Ionicons
-                      name={item.metadata.triggerType === 'auto' ? 'alarm-outline' : 'shield-checkmark-outline'}
-                      size={16}
-                      color={item.metadata.triggerType === 'auto' ? colors.accent.purple : colors.accent.blue}
-                    />
-                    <Text style={styles.snapshotDateText}>{formatSnapshotDate(item.createdAt)}</Text>
-                    <View style={[styles.triggerBadge, { backgroundColor: item.metadata.triggerType === 'auto' ? 'rgba(168, 85, 247, 0.15)' : 'rgba(59, 130, 246, 0.15)' }]}>
-                      <Text style={[styles.triggerBadgeText, { color: item.metadata.triggerType === 'auto' ? colors.accent.purple : colors.accent.blue }]}>
-                        {item.metadata.triggerType === 'auto' ? 'Auto 10PM' : 'Manual'}
-                      </Text>
-                    </View>
-                  </View>
-                  <Text style={styles.snapshotSizeText}>{item.sizeFormatted}</Text>
-                </View>
+            {snapshots.map((item) => {
+              const subtitle = item.isEncrypted
+                ? `${item.fileName} · ${item.sizeFormatted}`
+                : `${item.metadata.totalRecords} records (${item.metadata.dailySpending} expenses · ${item.metadata.debts + item.metadata.credits} debts · ${item.metadata.subscriptions} subs) · ${item.sizeFormatted}`;
 
-                <View style={styles.snapshotStatsRow}>
-                  <Text style={styles.snapshotMetaText}>
-                    {item.metadata.totalRecords} records ({item.metadata.dailySpending} expenses · {item.metadata.debts + item.metadata.credits} debts · {item.metadata.subscriptions} subs)
-                  </Text>
-                </View>
-
-                <View style={styles.snapshotActionsRow}>
-                  <TouchableOpacity
-                    style={styles.snapshotActionBtn}
-                    onPress={() => handleRestoreSnapshot(item)}
-                    activeOpacity={0.7}
-                  >
-                    <Ionicons name="refresh-outline" size={14} color={colors.accent.blue} />
-                    <Text style={[styles.snapshotActionText, { color: colors.accent.blue }]}>Restore</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={styles.snapshotActionBtn}
-                    onPress={() => handleSaveSnapshotToPhone(item)}
-                    activeOpacity={0.7}
-                  >
-                    <Ionicons name="save-outline" size={14} color={colors.accent.green} />
-                    <Text style={[styles.snapshotActionText, { color: colors.accent.green }]}>Save to Phone</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={styles.snapshotActionBtn}
-                    onPress={() => handleShareSnapshot(item)}
-                    activeOpacity={0.7}
-                  >
-                    <Ionicons name="share-outline" size={14} color={colors.text.secondary} />
-                    <Text style={[styles.snapshotActionText, { color: colors.text.secondary }]}>Share</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={styles.snapshotActionBtn}
-                    onPress={() => handleDeleteSnapshot(item)}
-                    activeOpacity={0.7}
-                  >
-                    <Ionicons name="trash-outline" size={14} color={colors.accent.red} />
-                    <Text style={[styles.snapshotActionText, { color: colors.accent.red }]}>Delete</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            ))}
+              return (
+                <BackupFileRow
+                  key={item.id}
+                  title={formatSnapshotDate(item.createdAt)}
+                  subtitle={subtitle}
+                  badgeText={item.metadata.triggerType === 'auto' ? 'Auto' : 'Manual'}
+                  badgeColor={
+                    item.metadata.triggerType === 'auto' ? colors.accent.purple : colors.accent.blue
+                  }
+                  isEncrypted={item.isEncrypted}
+                  isAuto={item.metadata.triggerType === 'auto'}
+                  disabled={loading}
+                  onRestore={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    setRestoreTargetSnapshot(item);
+                  }}
+                  onSaveToPhone={() => handleSaveSnapshotToPhone(item)}
+                  onShare={() => handleShareSnapshot(item)}
+                  onDelete={() => handleDeleteSnapshot(item)}
+                />
+              );
+            })}
           </View>
         )}
 
-        <Text style={[styles.sectionLabel, { marginTop: 24 }]}>EXTERNAL ACTIONS</Text>
+        <Text style={[styles.sectionLabel, { marginTop: 18 }]}>MANUAL PORTABILITY</Text>
 
         <TouchableOpacity style={styles.actionCard} onPress={handleExportJSON} activeOpacity={0.8} disabled={loading}>
-          <View style={[styles.actionIconBox, { backgroundColor: colors.accent.alpha ? colors.accent.alpha(0.15) : 'rgba(79, 195, 247, 0.15)' }]}>
-            <Ionicons name="cloud-upload-outline" size={22} color={colors.accent.blue} />
+          <View style={[styles.actionIconBox, { backgroundColor: 'rgba(59, 130, 246, 0.14)' }]}>
+            <Ionicons name="share-outline" size={20} color={colors.accent.blue} />
           </View>
           <View style={styles.actionMeta}>
-            <Text style={styles.actionTitle}>Share Full Backup File</Text>
-            <Text style={styles.actionDesc}>Export JSON backup file to WhatsApp, Drive, email, or device storage.</Text>
+            <Text style={styles.actionTitle}>Export Full Backup (.json)</Text>
+            <Text style={styles.actionDesc}>Share or save complete database including receipt images and settings.</Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.text.muted} />
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.actionCard} onPress={handleImportExternalJSON} activeOpacity={0.8} disabled={loading}>
-          <View style={[styles.actionIconBox, { backgroundColor: 'rgba(102, 187, 106, 0.15)' }]}>
-            <Ionicons name="cloud-download-outline" size={22} color={colors.accent.green} />
+          <View style={[styles.actionIconBox, { backgroundColor: 'rgba(16, 185, 129, 0.14)' }]}>
+            <Ionicons name="document-outline" size={20} color={colors.accent.green} />
           </View>
           <View style={styles.actionMeta}>
-            <Text style={styles.actionTitle}>Import External Backup</Text>
-            <Text style={styles.actionDesc}>Select a `.json` backup file from Files / Drive to restore records.</Text>
+            <Text style={styles.actionTitle}>Import Backup File (.json)</Text>
+            <Text style={styles.actionDesc}>Select an exported standard or AES-256 encrypted JSON backup file.</Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.text.muted} />
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.actionCard} onPress={handleExportCSV} activeOpacity={0.8} disabled={loading}>
-          <View style={[styles.actionIconBox, { backgroundColor: 'rgba(255, 183, 77, 0.15)' }]}>
-            <Ionicons name="stats-chart-outline" size={22} color={colors.accent.amber} />
+          <View style={[styles.actionIconBox, { backgroundColor: 'rgba(245, 158, 11, 0.14)' }]}>
+            <Ionicons name="stats-chart-outline" size={20} color={colors.accent.amber} />
           </View>
           <View style={styles.actionMeta}>
-            <Text style={styles.actionTitle}>Export Spending CSV</Text>
-            <Text style={styles.actionDesc}>Generate an Excel/Sheets-compatible CSV spreadsheet of daily expenses.</Text>
+            <Text style={styles.actionTitle}>Export Spending Spreadsheet (.csv)</Text>
+            <Text style={styles.actionDesc}>Generate spreadsheet file for Excel or LibreOffice Calc.</Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.text.muted} />
         </TouchableOpacity>
 
         <View style={styles.privacyCard}>
-          <Ionicons name="lock-closed-outline" size={18} color={colors.accent.blue} />
+          <Ionicons name="lock-closed-outline" size={17} color={colors.accent.blue} />
           <Text style={styles.privacyText}>
-            SubDebt Manager runs 100% offline. All snapshots are stored locally on your device without any cloud dependency.
+            Local vault snapshots remain strictly on your device unless you explicitly enable Cloud Backup or export a file.
           </Text>
         </View>
       </ScrollView>
+
+      <RestoreModePopup
+        visible={!!restoreTargetSnapshot}
+        fileName={restoreTargetSnapshot?.fileName || ''}
+        onMerge={() => handleExecuteSnapshotRestore('merge')}
+        onReplace={() => handleExecuteSnapshotRestore('replace')}
+        onCancel={() => setRestoreTargetSnapshot(null)}
+      />
 
       <AppPopup
         visible={!!popupConfig}
@@ -821,15 +801,15 @@ export default function DataVaultToolScreen() {
       <MasterPasswordModal
         visible={showPasswordModal}
         mode={passwordModalMode}
+        hasExistingPassword={hasMasterPassword}
+        error={passwordModalError}
         onClose={() => {
           setShowPasswordModal(false);
           setPendingDecryptTarget(null);
           setPasswordModalError('');
         }}
         onSubmit={handlePasswordSubmit}
-        onDisable={handleDisableMasterPassword}
-        error={passwordModalError}
-        hasExistingPassword={hasMasterPassword}
+        onDisable={passwordModalMode === 'setup' ? handleDisableMasterPassword : undefined}
       />
     </SafeAreaView>
   );
@@ -841,380 +821,199 @@ const getStyles = (colors: any, isDark: boolean) =>
     header: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: 20,
-      paddingVertical: 12,
-      borderBottomWidth: 0.5,
-      borderBottomColor: colors.glass.cardBorder,
+      gap: 12,
+      paddingHorizontal: 16,
+      paddingTop: 8,
+      paddingBottom: 10,
     },
     closeBtn: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
+      width: 38,
+      height: 38,
+      borderRadius: 19,
       backgroundColor: colors.glass.card,
-      alignItems: 'center',
       justifyContent: 'center',
-    },
-    title: { fontSize: 18, fontWeight: '700', color: colors.text.primary },
-    content: { padding: 20, paddingBottom: 40 },
-    heroBox: {
       alignItems: 'center',
-      backgroundColor: colors.glass.card,
-      borderRadius: 20,
-      padding: 22,
-      borderWidth: 0.5,
-      borderColor: colors.glass.cardBorder,
-      marginBottom: 20,
     },
-    heroIconBox: {
-      width: 58,
-      height: 58,
-      borderRadius: 29,
-      backgroundColor: 'rgba(79, 195, 247, 0.15)',
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginBottom: 10,
-    },
-    heroTitle: { fontSize: 19, fontWeight: '800', color: colors.text.primary, marginBottom: 5 },
-    heroSubtitle: { fontSize: 12.5, color: colors.text.secondary, textAlign: 'center', lineHeight: 18 },
+    titleWrap: { flex: 1 },
+    title: { color: colors.text.primary, fontSize: 19, fontWeight: '800', letterSpacing: -0.3 },
+    subtitle: { color: colors.text.muted, fontSize: 11, fontWeight: '500', marginTop: 1 },
+    content: { padding: 16, paddingBottom: 44 },
     loadingBox: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'center',
       gap: 10,
+      backgroundColor: isDark ? 'rgba(59, 130, 246, 0.12)' : 'rgba(59, 130, 246, 0.08)',
       padding: 12,
-      backgroundColor: colors.glass.card,
-      borderRadius: 14,
-      marginBottom: 16,
+      borderRadius: 12,
+      marginBottom: 14,
     },
-    loadingText: { fontSize: 13, fontWeight: '600', color: colors.accent.blue },
+    loadingText: { color: colors.accent.blue, fontSize: 13, fontWeight: '600' },
     sectionLabel: {
+      color: colors.text.secondary,
       fontSize: 11,
       fontWeight: '800',
-      color: colors.text.muted,
-      letterSpacing: 0.8,
+      letterSpacing: 0.9,
       marginBottom: 10,
-      marginLeft: 4,
+      marginTop: 4,
+    },
+    cloudShortcutCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      backgroundColor: isDark ? colors.glass.card : '#FFFFFF',
+      borderWidth: 1,
+      borderColor: isDark ? 'rgba(59, 130, 246, 0.35)' : 'rgba(2, 132, 199, 0.25)',
+      borderRadius: 16,
+      padding: 14,
+      marginBottom: 18,
     },
     scheduledCard: {
-      backgroundColor: colors.glass.card,
+      backgroundColor: isDark ? colors.glass.card : '#FFFFFF',
+      borderWidth: 1,
+      borderColor: isDark ? colors.glass.cardBorder : '#E2E8F0',
       borderRadius: 18,
-      padding: 16,
-      borderWidth: 0.5,
-      borderColor: colors.glass.cardBorder,
-      marginBottom: 20,
-      gap: 12,
+      padding: 15,
+      marginBottom: 18,
     },
     scheduledHeader: {
       flexDirection: 'row',
-      alignItems: 'center',
+      alignItems: 'flex-start',
       gap: 12,
     },
     scheduledIconBox: {
-      width: 42,
-      height: 42,
+      width: 40,
+      height: 40,
       borderRadius: 12,
-      backgroundColor: 'rgba(168, 85, 247, 0.15)',
-      alignItems: 'center',
+      backgroundColor: 'rgba(168, 85, 247, 0.14)',
       justifyContent: 'center',
-    },
-    scheduledTitle: {
-      fontSize: 15,
-      fontWeight: '700',
-      color: colors.text.primary,
-      marginBottom: 2,
-    },
-    scheduledDesc: {
-      fontSize: 12,
-      color: colors.text.secondary,
-      lineHeight: 16,
-    },
-    scheduleDivider: {
-      height: 0.5,
-      backgroundColor: colors.glass.cardBorder,
-      marginVertical: 2,
-    },
-    scheduleInfoRow: {
-      gap: 6,
-    },
-    schedulePill: {
-      flexDirection: 'row',
       alignItems: 'center',
-      gap: 6,
-      paddingHorizontal: 10,
-      paddingVertical: 6,
-      borderRadius: 8,
-      backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.03)',
     },
-    schedulePillText: {
-      fontSize: 11.5,
-      fontWeight: '600',
-      color: colors.text.secondary,
-    },
-    folderPickerCard: {
-      backgroundColor: isDark ? 'rgba(59, 130, 246, 0.08)' : 'rgba(59, 130, 246, 0.05)',
-      borderRadius: 12,
-      padding: 12,
-      borderWidth: 1,
-      borderColor: isDark ? 'rgba(59, 130, 246, 0.2)' : 'rgba(59, 130, 246, 0.15)',
-      gap: 6,
-    },
-    folderPickerHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-    },
-    folderPickerTitle: {
-      fontSize: 12.5,
-      fontWeight: '700',
-      color: colors.text.primary,
-    },
-    folderPickerDesc: {
-      fontSize: 11.5,
-      color: colors.text.secondary,
-      lineHeight: 16,
-    },
-    folderBtnRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-      marginTop: 4,
-    },
-    folderPickerBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      backgroundColor: isDark ? 'rgba(59, 130, 246, 0.2)' : 'rgba(59, 130, 246, 0.12)',
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      borderRadius: 8,
-      borderWidth: 0.5,
-      borderColor: colors.accent.blue,
-    },
-    folderPickerBtnText: {
-      fontSize: 12,
-      fontWeight: '700',
-      color: colors.accent.blue,
-    },
-    cloudRestoreBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      backgroundColor: isDark ? 'rgba(16, 185, 129, 0.2)' : 'rgba(16, 185, 129, 0.12)',
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      borderRadius: 8,
-      borderWidth: 0.5,
-      borderColor: colors.accent.green,
-    },
-    cloudRestoreBtnText: {
-      fontSize: 12,
-      fontWeight: '700',
-      color: colors.accent.green,
-    },
+    scheduledTitle: { color: colors.text.primary, fontSize: 15, fontWeight: '700' },
+    scheduledDesc: { color: colors.text.muted, fontSize: 12, lineHeight: 17, marginTop: 2 },
     statusBadge: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 5,
-      paddingHorizontal: 8,
-      paddingVertical: 4,
-      borderRadius: 6,
       alignSelf: 'flex-start',
+      gap: 6,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 8,
+      marginTop: 12,
     },
-    statusBadgeText: {
-      fontSize: 11,
-      fontWeight: '700',
-    },
+    statusBadgeText: { fontSize: 11, fontWeight: '700' },
     configPasswordBtn: {
       flexDirection: 'row',
       alignItems: 'center',
+      justifyContent: 'center',
       gap: 6,
-      backgroundColor: isDark ? 'rgba(59, 130, 246, 0.2)' : 'rgba(59, 130, 246, 0.12)',
+      marginTop: 12,
+      paddingVertical: 10,
+      borderRadius: 11,
+      borderWidth: 1,
+      borderColor: isDark ? 'rgba(56, 189, 248, 0.3)' : 'rgba(2, 132, 199, 0.25)',
+    },
+    configPasswordBtnText: { color: colors.accent.blue, fontSize: 12, fontWeight: '700' },
+    folderBtnRow: {
+      flexDirection: 'row',
+      gap: 8,
+      marginTop: 12,
+      flexWrap: 'wrap',
+    },
+    folderPickerBtn: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingVertical: 10,
       paddingHorizontal: 12,
-      paddingVertical: 8,
-      borderRadius: 8,
-      borderWidth: 0.5,
-      borderColor: colors.accent.blue,
-      alignSelf: 'flex-start',
-      marginTop: 4,
+      borderRadius: 11,
+      backgroundColor: isDark ? 'rgba(56, 189, 248, 0.12)' : 'rgba(2, 132, 199, 0.08)',
     },
-    configPasswordBtnText: {
-      fontSize: 12,
-      fontWeight: '700',
-      color: colors.accent.blue,
+    folderPickerBtnText: { color: colors.accent.blue, fontSize: 12, fontWeight: '700' },
+    importFileBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingVertical: 10,
+      paddingHorizontal: 14,
+      borderRadius: 11,
+      backgroundColor: isDark ? 'rgba(16, 185, 129, 0.12)' : 'rgba(16, 185, 129, 0.08)',
     },
+    importFileBtnText: { color: colors.accent.green, fontSize: 12, fontWeight: '700' },
     clearFolderBtn: {
       flexDirection: 'row',
       alignItems: 'center',
+      justifyContent: 'center',
       gap: 4,
-      paddingHorizontal: 10,
-      paddingVertical: 8,
+      paddingVertical: 10,
+      paddingHorizontal: 11,
+      borderRadius: 11,
+      backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#F1F5F9',
     },
-    clearFolderBtnText: {
-      fontSize: 12,
-      fontWeight: '600',
-      color: colors.text.muted,
-    },
+    clearFolderBtnText: { color: colors.text.muted, fontSize: 12, fontWeight: '700' },
     snapshotNowBtn: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
       gap: 8,
-      backgroundColor: colors.accent.purple,
-      paddingVertical: 12,
+      backgroundColor: colors.accent.blue,
       borderRadius: 12,
-      marginTop: 4,
+      paddingVertical: 13,
+      marginTop: 14,
     },
-    snapshotNowText: {
-      color: '#FFFFFF',
-      fontSize: 13.5,
-      fontWeight: '700',
-    },
+    snapshotNowText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
     historyHeaderRow: {
       flexDirection: 'row',
-      justifyContent: 'space-between',
       alignItems: 'center',
-      marginBottom: 6,
-      paddingRight: 4,
+      justifyContent: 'space-between',
+      marginBottom: 10,
     },
-    exportAllLink: {
-      fontSize: 11.5,
-      color: colors.accent.blue,
-      fontWeight: '700',
-    },
+    exportAllLink: { color: colors.accent.blue, fontSize: 12, fontWeight: '700', marginBottom: 8 },
     emptySnapshotCard: {
       alignItems: 'center',
-      padding: 24,
+      gap: 6,
+      paddingVertical: 26,
+      paddingHorizontal: 20,
+      backgroundColor: isDark ? colors.glass.card : '#FFFFFF',
+      borderWidth: 1,
+      borderColor: isDark ? colors.glass.cardBorder : '#E2E8F0',
       borderRadius: 16,
-      backgroundColor: colors.glass.card,
-      borderWidth: 0.5,
-      borderColor: colors.glass.cardBorder,
-      gap: 6,
-      marginBottom: 16,
+      marginBottom: 12,
     },
-    emptySnapshotTitle: {
-      fontSize: 14,
-      fontWeight: '700',
-      color: colors.text.secondary,
-      marginTop: 4,
-    },
-    emptySnapshotDesc: {
-      fontSize: 12,
-      color: colors.text.muted,
-      textAlign: 'center',
-      lineHeight: 16,
-    },
-    snapshotList: {
-      gap: 10,
-      marginBottom: 16,
-    },
-    snapshotItemCard: {
-      backgroundColor: colors.glass.card,
-      borderRadius: 16,
-      padding: 14,
-      borderWidth: 0.5,
-      borderColor: colors.glass.cardBorder,
-      gap: 8,
-    },
-    snapshotItemTop: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-    },
-    snapshotDateRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-    },
-    snapshotDateText: {
-      fontSize: 13,
-      fontWeight: '700',
-      color: colors.text.primary,
-    },
-    triggerBadge: {
-      paddingHorizontal: 6,
-      paddingVertical: 2,
-      borderRadius: 6,
-    },
-    triggerBadgeText: {
-      fontSize: 9.5,
-      fontWeight: '800',
-    },
-    snapshotSizeText: {
-      fontSize: 11.5,
-      fontWeight: '600',
-      color: colors.text.muted,
-    },
-    snapshotStatsRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-    },
-    snapshotMetaText: {
-      fontSize: 11.5,
-      color: colors.text.secondary,
-    },
-    snapshotActionsRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      marginTop: 2,
-      paddingTop: 8,
-      borderTopWidth: 0.5,
-      borderTopColor: colors.glass.cardBorder,
-      flexWrap: 'wrap',
-    },
-    snapshotActionBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-      paddingHorizontal: 8,
-      paddingVertical: 5,
-      borderRadius: 8,
-      backgroundColor: isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.04)',
-    },
-    snapshotActionText: {
-      fontSize: 11,
-      fontWeight: '700',
-    },
+    emptySnapshotTitle: { color: colors.text.primary, fontSize: 14, fontWeight: '700', marginTop: 4 },
+    emptySnapshotDesc: { color: colors.text.muted, fontSize: 12, textAlign: 'center', lineHeight: 17 },
+    snapshotList: { marginBottom: 4 },
     actionCard: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: colors.glass.card,
-      borderRadius: 16,
-      padding: 15,
-      borderWidth: 0.5,
-      borderColor: colors.glass.cardBorder,
-      marginBottom: 10,
       gap: 12,
+      backgroundColor: isDark ? colors.glass.card : '#FFFFFF',
+      borderWidth: 1,
+      borderColor: isDark ? colors.glass.cardBorder : '#E2E8F0',
+      borderRadius: 16,
+      padding: 14,
+      marginBottom: 10,
     },
     actionIconBox: {
-      width: 42,
-      height: 42,
+      width: 40,
+      height: 40,
       borderRadius: 12,
-      alignItems: 'center',
       justifyContent: 'center',
+      alignItems: 'center',
     },
     actionMeta: { flex: 1 },
-    actionTitle: { fontSize: 14.5, fontWeight: '700', color: colors.text.primary, marginBottom: 2 },
-    actionDesc: { fontSize: 11.5, color: colors.text.secondary, lineHeight: 15 },
+    actionTitle: { color: colors.text.primary, fontSize: 14, fontWeight: '700' },
+    actionDesc: { color: colors.text.muted, fontSize: 11, fontWeight: '500', marginTop: 2, lineHeight: 15 },
     privacyCard: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 10,
-      backgroundColor: colors.accent.alpha
-        ? colors.accent.alpha(isDark ? 0.08 : 0.06)
-        : isDark
-        ? 'rgba(79, 195, 247, 0.08)'
-        : 'rgba(2, 132, 199, 0.06)',
+      backgroundColor: isDark ? 'rgba(56, 189, 248, 0.08)' : 'rgba(56, 189, 248, 0.06)',
       borderRadius: 14,
-      padding: 14,
+      padding: 13,
       marginTop: 8,
-      borderWidth: 0.5,
-      borderColor: colors.accent.alpha
-        ? colors.accent.alpha(isDark ? 0.2 : 0.15)
-        : isDark
-        ? 'rgba(79, 195, 247, 0.2)'
-        : 'rgba(2, 132, 199, 0.15)',
     },
-    privacyText: { flex: 1, fontSize: 11.5, color: colors.text.secondary, lineHeight: 16 },
+    privacyText: { flex: 1, color: colors.text.secondary, fontSize: 11, fontWeight: '500', lineHeight: 16 },
   });

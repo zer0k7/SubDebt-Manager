@@ -14,7 +14,7 @@ export default function TabsLayout() {
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.background.primary }}>
       <Tabs
         initialRouteName="home"
-        screenOptions={{ headerShown: false }}
+        screenOptions={{ headerShown: false, lazy: false }}
         tabBar={(props) => (
           <FloatingNavBar
             {...props}

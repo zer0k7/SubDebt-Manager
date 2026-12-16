@@ -6,6 +6,7 @@ import { STORAGE_KEYS } from '../storage/keys';
 import { rescheduleDailyReminder, checkAndTriggerBudgetAlerts } from './notificationHelpers';
 import { ensureReceiptDirectoryExists } from './receiptHelper';
 import { isEncryptedVaultPayload, decryptVaultData } from './cryptoVault';
+import { emitVaultRestored } from './vaultEvents';
 
 export interface ImportResult {
   success: boolean;
@@ -24,6 +25,20 @@ export interface ImportResult {
   error?: string;
 }
 
+const emptyImportResult = (overrides: Partial<ImportResult> = {}): ImportResult => ({
+  success: false,
+  subscriptionsCount: 0,
+  debtsCount: 0,
+  creditsCount: 0,
+  spendingCount: 0,
+  categoriesCount: 0,
+  incomeCount: 0,
+  accountsCount: 0,
+  accountTransactionsCount: 0,
+  settingsRestored: false,
+  ...overrides,
+});
+
 const safeParseArray = <T>(raw: string | null | undefined): T[] => {
   if (!raw) return [];
   try {
@@ -38,6 +53,9 @@ const getItemIdentifier = (item: any): string => {
   if (!item || typeof item !== 'object') return '';
   return String(item.id || item._id || item.uuid || item.name || '');
 };
+
+const sanitizeFileName = (rawName: string): string =>
+  rawName.replace(/[^a-zA-Z0-9._-]/g, '_');
 
 const mergeByIds = async (storageKey: string, incoming: any[]): Promise<number> => {
   if (!incoming || incoming.length === 0) return 0;
@@ -76,20 +94,10 @@ export const pickAndImportData = async (
     });
 
     if (result.canceled || !result.assets || result.assets.length === 0) {
-      return {
-        success: false,
+      return emptyImportResult({
         cancelled: true,
-        subscriptionsCount: 0,
-        debtsCount: 0,
-        creditsCount: 0,
-        spendingCount: 0,
-        categoriesCount: 0,
-        incomeCount: 0,
-        accountsCount: 0,
-        accountTransactionsCount: 0,
-        settingsRestored: false,
         error: 'User cancelled file selection',
-      };
+      });
     }
 
     const file = result.assets[0];
@@ -99,38 +107,18 @@ export const pickAndImportData = async (
     try {
       data = JSON.parse(fileContent);
     } catch {
-      return {
-        success: false,
-        subscriptionsCount: 0,
-        debtsCount: 0,
-        creditsCount: 0,
-        spendingCount: 0,
-        categoriesCount: 0,
-        incomeCount: 0,
-        accountsCount: 0,
-        accountTransactionsCount: 0,
-        settingsRestored: false,
+      return emptyImportResult({
         error: 'Selected file is not valid JSON data',
-      };
+      });
     }
 
     if (isEncryptedVaultPayload(data)) {
       if (!password) {
-        return {
-          success: false,
-          subscriptionsCount: 0,
-          debtsCount: 0,
-          creditsCount: 0,
-          spendingCount: 0,
-          categoriesCount: 0,
-          incomeCount: 0,
-          accountsCount: 0,
-          accountTransactionsCount: 0,
-          settingsRestored: false,
+        return emptyImportResult({
           isEncrypted: true,
           encryptedContent: fileContent,
           error: 'ENCRYPTED_VAULT_PASSWORD_REQUIRED',
-        };
+        });
       }
       const decryptedStr = await decryptVaultData(fileContent, password);
       data = JSON.parse(decryptedStr);
@@ -138,19 +126,9 @@ export const pickAndImportData = async (
 
     return await importDataObj(data, mode);
   } catch (error) {
-    return {
-      success: false,
-      subscriptionsCount: 0,
-      debtsCount: 0,
-      creditsCount: 0,
-      spendingCount: 0,
-      categoriesCount: 0,
-      incomeCount: 0,
-      accountsCount: 0,
-      accountTransactionsCount: 0,
-      settingsRestored: false,
+    return emptyImportResult({
       error: error instanceof Error ? error.message : 'Import failed',
-    };
+    });
   }
 };
 
@@ -164,19 +142,9 @@ export const importEncryptedPayload = async (
     const data = JSON.parse(decryptedJson);
     return await importDataObj(data, mode);
   } catch (error) {
-    return {
-      success: false,
-      subscriptionsCount: 0,
-      debtsCount: 0,
-      creditsCount: 0,
-      spendingCount: 0,
-      categoriesCount: 0,
-      incomeCount: 0,
-      accountsCount: 0,
-      accountTransactionsCount: 0,
-      settingsRestored: false,
+    return emptyImportResult({
       error: error instanceof Error ? error.message : 'Decryption failed',
-    };
+    });
   }
 };
 
@@ -185,12 +153,15 @@ const restoreReceiptImages = async (receiptImagesMap?: Record<string, string>): 
   try {
     await ensureReceiptDirectoryExists();
     const entries = Object.entries(receiptImagesMap);
-    for (const [fileName, base64Data] of entries) {
-      if (fileName && typeof base64Data === 'string') {
-        const targetUri = `${FileSystem.documentDirectory}receipts/${fileName}`;
-        await FileSystem.writeAsStringAsync(targetUri, base64Data, {
-          encoding: FileSystem.EncodingType.Base64,
-        });
+    for (const [rawName, base64Data] of entries) {
+      if (rawName && typeof base64Data === 'string') {
+        try {
+          const safeName = sanitizeFileName(rawName.split('/').pop() || rawName);
+          const targetUri = `${FileSystem.documentDirectory}receipts/${safeName}`;
+          await FileSystem.writeAsStringAsync(targetUri, base64Data, {
+            encoding: FileSystem.EncodingType.Base64,
+          });
+        } catch {}
       }
     }
   } catch {}
@@ -200,11 +171,11 @@ const sanitizeDailySpending = (items: any[]): any[] => {
   const receiptsDir = `${FileSystem.documentDirectory}receipts/`;
   return items.map((item) => {
     if (item && item.receiptImage && typeof item.receiptImage === 'string') {
-      const fileName = item.receiptImage.split('/').pop();
-      if (fileName) {
+      const rawName = item.receiptImage.split('/').pop();
+      if (rawName) {
         return {
           ...item,
-          receiptImage: `${receiptsDir}${fileName}`,
+          receiptImage: `${receiptsDir}${sanitizeFileName(rawName)}`,
         };
       }
     }
@@ -212,22 +183,13 @@ const sanitizeDailySpending = (items: any[]): any[] => {
   });
 };
 
-export const importDataObj = async (data: any, mode: 'merge' | 'replace' = 'merge'): Promise<ImportResult> => {
+export const importDataObj = async (
+  data: any,
+  mode: 'merge' | 'replace' = 'merge'
+): Promise<ImportResult> => {
   try {
     if (!data || typeof data !== 'object') {
-      return {
-        success: false,
-        subscriptionsCount: 0,
-        debtsCount: 0,
-        creditsCount: 0,
-        spendingCount: 0,
-        categoriesCount: 0,
-        incomeCount: 0,
-        accountsCount: 0,
-        accountTransactionsCount: 0,
-        settingsRestored: false,
-        error: 'Invalid backup file format',
-      };
+      return emptyImportResult({ error: 'Invalid backup file format' });
     }
 
     await restoreReceiptImages(data.receiptImages);
@@ -255,25 +217,33 @@ export const importDataObj = async (data: any, mode: 'merge' | 'replace' = 'merg
     let settingsRestored = false;
 
     if (mode === 'replace') {
-      await storage.set(STORAGE_KEYS.SUBSCRIPTIONS, JSON.stringify(subscriptions));
-      await storage.set(STORAGE_KEYS.DEBTS, JSON.stringify(debts));
-      await storage.set(STORAGE_KEYS.CREDITS, JSON.stringify(credits));
-      await storage.set(STORAGE_KEYS.DAILY_SPENDING, JSON.stringify(dailySpending));
-      await storage.set(STORAGE_KEYS.CUSTOM_CATEGORIES, JSON.stringify(customCategories));
-      await storage.set(STORAGE_KEYS.INCOME_ENTRIES, JSON.stringify(incomeEntries));
-      await storage.set(STORAGE_KEYS.ACCOUNTS, JSON.stringify(accounts));
-      await storage.set(STORAGE_KEYS.ACCOUNT_TRANSACTIONS, JSON.stringify(accountTransactions));
+      await Promise.all([
+        storage.set(STORAGE_KEYS.SUBSCRIPTIONS, JSON.stringify(subscriptions)),
+        storage.set(STORAGE_KEYS.DEBTS, JSON.stringify(debts)),
+        storage.set(STORAGE_KEYS.CREDITS, JSON.stringify(credits)),
+        storage.set(STORAGE_KEYS.DAILY_SPENDING, JSON.stringify(dailySpending)),
+        storage.set(STORAGE_KEYS.CUSTOM_CATEGORIES, JSON.stringify(customCategories)),
+        storage.set(STORAGE_KEYS.INCOME_ENTRIES, JSON.stringify(incomeEntries)),
+        storage.set(STORAGE_KEYS.ACCOUNTS, JSON.stringify(accounts)),
+        storage.set(STORAGE_KEYS.ACCOUNT_TRANSACTIONS, JSON.stringify(accountTransactions)),
+      ]);
 
       if (Array.isArray(data.accountCustomCategories)) {
         await storage.set(STORAGE_KEYS.ACCOUNT_CUSTOM_CATEGORIES, JSON.stringify(data.accountCustomCategories));
+      } else {
+        await storage.delete(STORAGE_KEYS.ACCOUNT_CUSTOM_CATEGORIES);
       }
 
       if (Array.isArray(data.customizedCategories) && data.customizedCategories.length > 0) {
         await storage.set(STORAGE_KEYS.CATEGORIES_CUSTOMIZED, JSON.stringify(data.customizedCategories));
+      } else {
+        await storage.delete(STORAGE_KEYS.CATEGORIES_CUSTOMIZED);
       }
 
       if (monthlyBudget) {
         await storage.set(STORAGE_KEYS.MONTHLY_BUDGET, JSON.stringify(monthlyBudget));
+      } else {
+        await storage.delete(STORAGE_KEYS.MONTHLY_BUDGET);
       }
 
       subCount = subscriptions.length;
@@ -330,25 +300,35 @@ export const importDataObj = async (data: any, mode: 'merge' | 'replace' = 'merg
       if (settings.cardDensityMode) await storage.set(STORAGE_KEYS.CARD_DENSITY_MODE, settings.cardDensityMode);
       if (settings.defaultPaymentMethod) await storage.set(STORAGE_KEYS.DEFAULT_PAYMENT_METHOD, settings.defaultPaymentMethod);
       if (settings.autoArchiveSettled !== undefined) await storage.set(STORAGE_KEYS.AUTO_ARCHIVE_SETTLED, String(settings.autoArchiveSettled));
-      if (settings.themeMode) await storage.set('app_theme', settings.themeMode);
-      if (settings.accentColor) await storage.set('app_accent_color', settings.accentColor);
-      if (settings.defaultLaunchTab) await storage.set('default_launch_tab', settings.defaultLaunchTab);
-      if (settings.privacyModeEnabled !== undefined) await storage.set('privacy_mode_enabled', String(settings.privacyModeEnabled));
-      if (settings.dailyRemindersEnabled !== undefined) await storage.set('daily_reminder_enabled', String(settings.dailyRemindersEnabled));
+      if (settings.themeMode) await storage.set(STORAGE_KEYS.APP_THEME, settings.themeMode);
+      if (settings.accentColor) await storage.set(STORAGE_KEYS.APP_ACCENT_COLOR, settings.accentColor);
+      if (settings.defaultLaunchTab) await storage.set(STORAGE_KEYS.DEFAULT_LAUNCH_TAB, settings.defaultLaunchTab);
+      if (settings.privacyModeEnabled !== undefined) await storage.set(STORAGE_KEYS.PRIVACY_MODE_ENABLED, String(settings.privacyModeEnabled));
+      if (settings.privacyScreenEnabled !== undefined) await storage.set(STORAGE_KEYS.PRIVACY_SCREEN_ENABLED, String(settings.privacyScreenEnabled));
+      if (settings.dailyRemindersEnabled !== undefined) await storage.set(STORAGE_KEYS.DAILY_REMINDER_ENABLED, String(settings.dailyRemindersEnabled));
       if (settings.notifDebtsEnabled !== undefined) await storage.set(STORAGE_KEYS.NOTIF_DEBTS_ENABLED, String(settings.notifDebtsEnabled));
       if (settings.notifSubscriptionsEnabled !== undefined) await storage.set(STORAGE_KEYS.NOTIF_SUBSCRIPTIONS_ENABLED, String(settings.notifSubscriptionsEnabled));
       if (settings.notifSpendingEnabled !== undefined) await storage.set(STORAGE_KEYS.NOTIF_SPENDING_ENABLED, String(settings.notifSpendingEnabled));
       if (settings.notifCreditsEnabled !== undefined) await storage.set(STORAGE_KEYS.NOTIF_CREDITS_ENABLED, String(settings.notifCreditsEnabled));
-      if (settings.morningReminderTime) await storage.set('morning_reminder_time', settings.morningReminderTime);
-      if (settings.middayReminderTime) await storage.set('midday_reminder_time', settings.middayReminderTime);
+      if (settings.notifAccountsEnabled !== undefined) await storage.set(STORAGE_KEYS.NOTIF_ACCOUNTS_ENABLED, String(settings.notifAccountsEnabled));
+      if (settings.notifSmartTimingEnabled !== undefined) await storage.set(STORAGE_KEYS.NOTIF_SMART_TIMING_ENABLED, String(settings.notifSmartTimingEnabled));
+      if (settings.morningReminderTime) await storage.set(STORAGE_KEYS.MORNING_REMINDER_TIME, settings.morningReminderTime);
+      if (settings.middayReminderTime) await storage.set(STORAGE_KEYS.MIDDAY_REMINDER_TIME, settings.middayReminderTime);
+      if (settings.dailyReminderTime) await storage.set(STORAGE_KEYS.DAILY_REMINDER_TIME, settings.dailyReminderTime);
       if (settings.autoSnapshotEnabled !== undefined) await storage.set(STORAGE_KEYS.AUTO_SNAPSHOT_ENABLED, String(settings.autoSnapshotEnabled));
+      if (settings.autoSnapshotFrequency) await storage.set(STORAGE_KEYS.AUTO_SNAPSHOT_FREQUENCY, settings.autoSnapshotFrequency);
+      if (settings.autoSnapshotTime) await storage.set(STORAGE_KEYS.AUTO_SNAPSHOT_TIME, settings.autoSnapshotTime);
+      if (settings.encryptedBackupsEnabled !== undefined) await storage.set(STORAGE_KEYS.ENCRYPTED_BACKUPS_ENABLED, String(settings.encryptedBackupsEnabled));
+      if (settings.cloudAutoBackupEnabled !== undefined) await storage.set(STORAGE_KEYS.CLOUD_AUTO_BACKUP_ENABLED, String(settings.cloudAutoBackupEnabled));
       if (settings.biometricAuthEnabled !== undefined) await storage.set(STORAGE_KEYS.IS_BIOMETRIC_AUTH_ENABLED, String(settings.biometricAuthEnabled));
+      if (settings.securityPinCode) await storage.set(STORAGE_KEYS.SECURITY_PIN_CODE, settings.securityPinCode);
       if (settings.hasSeenOnboarding !== undefined) await storage.set(STORAGE_KEYS.HAS_SEEN_ONBOARDING, String(settings.hasSeenOnboarding));
       settingsRestored = true;
     }
 
     await rescheduleDailyReminder().catch(() => {});
     await checkAndTriggerBudgetAlerts().catch(() => {});
+    emitVaultRestored();
 
     return {
       success: true,
@@ -363,18 +343,8 @@ export const importDataObj = async (data: any, mode: 'merge' | 'replace' = 'merg
       settingsRestored,
     };
   } catch (error) {
-    return {
-      success: false,
-      subscriptionsCount: 0,
-      debtsCount: 0,
-      creditsCount: 0,
-      spendingCount: 0,
-      categoriesCount: 0,
-      incomeCount: 0,
-      accountsCount: 0,
-      accountTransactionsCount: 0,
-      settingsRestored: false,
+    return emptyImportResult({
       error: error instanceof Error ? error.message : 'Import failed',
-    };
+    });
   }
 };

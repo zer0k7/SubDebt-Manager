@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { storage } from '../storage/mmkv';
 import { STORAGE_KEYS } from '../storage/keys';
 import { getCurrencyByCode } from '../constants/currencies';
+import { subscribeVaultRestored } from '../utils/vaultEvents';
 
 export type NumberFormatType = 'standard' | 'european' | 'space';
 export type DateFormatType = 'DD/MM/YYYY' | 'MM/DD/YYYY' | 'YYYY-MM-DD';
@@ -63,6 +64,9 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   useEffect(() => {
     loadSettings();
+    return subscribeVaultRestored(() => {
+      loadSettings();
+    });
   }, [loadSettings]);
 
   const setNumberFormat = useCallback((val: NumberFormatType) => {

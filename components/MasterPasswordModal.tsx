@@ -105,7 +105,7 @@ export const MasterPasswordModal: React.FC<MasterPasswordModalProps> = ({
               </Text>
               <Text style={[styles.subtitle, { color: colors.text.muted }]}>
                 {mode === 'setup'
-                  ? 'Protects your cloud backups with AES-256-GCM encryption.'
+                  ? 'Encrypts local snapshots and cloud backups with AES-256-GCM.'
                   : 'Enter password to decrypt and restore this backup file.'}
               </Text>
             </View>

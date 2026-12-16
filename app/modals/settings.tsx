@@ -1,5 +1,5 @@
 import { useTheme, ACCENT_PALETTE, AccentColor } from '../../hooks/useTheme';
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -14,7 +14,7 @@ import {
   Linking,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AmbientBackground } from '../../components/AmbientBackground';
@@ -92,7 +92,7 @@ export default function SettingsModal() {
   const [hasMasterPassword, setHasMasterPassword] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [passwordModalError, setPasswordModalError] = useState('');
-  const [publicFolderName, setPublicFolderName] = useState('');
+  const [cloudConnection, setCloudConnection] = useState<{ providerName: string; accountLabel: string; lastBackupAt: string } | null>(null);
 
   const [popupVisible, setPopupVisible] = useState(false);
   const [popupConfig, setPopupConfig] = useState<any>({});
@@ -103,7 +103,41 @@ export default function SettingsModal() {
   };
   const closePopup = () => setPopupVisible(false);
 
-  // Load Settings Data
+  const refreshBackupStatus = useCallback(async () => {
+    try {
+      const masterPass = await storage.getString(STORAGE_KEYS.BACKUP_MASTER_PASSWORD);
+      setHasMasterPassword(!!masterPass);
+
+      const cloudRaw = await storage.getString(STORAGE_KEYS.CLOUD_BACKUP_CONNECTION);
+      if (cloudRaw) {
+        try {
+          const parsed = JSON.parse(cloudRaw);
+          if (parsed && parsed.providerId) {
+            const names: Record<string, string> = {
+              googleDrive: 'Google Drive',
+              dropbox: 'Dropbox',
+              oneDrive: 'OneDrive',
+              webdav: 'WebDAV Server',
+            };
+            setCloudConnection({
+              providerName: names[parsed.providerId] || parsed.providerId,
+              accountLabel: parsed.accountLabel || '',
+              lastBackupAt: parsed.lastBackupAt || '',
+            });
+            return;
+          }
+        } catch {}
+      }
+      setCloudConnection(null);
+    } catch {}
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      refreshBackupStatus();
+    }, [refreshBackupStatus])
+  );
+
   useEffect(() => {
     async function loadData() {
       try {
@@ -113,10 +147,10 @@ export default function SettingsModal() {
         const bioVal = await storage.getString(STORAGE_KEYS.IS_BIOMETRIC_AUTH_ENABLED);
         setBiometricEnabled(bioVal === 'true');
 
-        const savedPin = await storage.getString('security_pin_code');
+        const savedPin = await storage.getString(STORAGE_KEYS.SECURITY_PIN_CODE);
         if (savedPin) setPinCode(savedPin);
 
-        const notiVal = await storage.getString('daily_reminder_enabled');
+        const notiVal = await storage.getString(STORAGE_KEYS.DAILY_REMINDER_ENABLED);
         setDailyRemindersEnabled(notiVal !== 'false');
 
         const dNotif = await storage.getString(STORAGE_KEYS.NOTIF_DEBTS_ENABLED);
@@ -137,20 +171,16 @@ export default function SettingsModal() {
         const stNotif = await storage.getString(STORAGE_KEYS.NOTIF_SMART_TIMING_ENABLED);
         setSmartTimingEnabled(stNotif !== 'false');
 
-        const mTime = await storage.getString('morning_reminder_time');
+        const mTime = await storage.getString(STORAGE_KEYS.MORNING_REMINDER_TIME);
         if (mTime) setMorningTime(mTime);
 
-        const dTime = await storage.getString('midday_reminder_time');
+        const dTime = await storage.getString(STORAGE_KEYS.MIDDAY_REMINDER_TIME);
         if (dTime) setMiddayTime(dTime);
 
         const privVal = await storage.getString(STORAGE_KEYS.PRIVACY_SCREEN_ENABLED);
         setPrivacyScreenEnabled(privVal === 'true');
 
-        const masterPass = await storage.getString(STORAGE_KEYS.BACKUP_MASTER_PASSWORD);
-        setHasMasterPassword(!!masterPass);
-
-        const folderName = await storage.getString(STORAGE_KEYS.CUSTOM_BACKUP_FOLDER_NAME);
-        if (folderName) setPublicFolderName(folderName);
+        await refreshBackupStatus();
 
         if (budget.amount > 0) {
           setBudgetInput(budget.amount.toString());
@@ -168,7 +198,7 @@ export default function SettingsModal() {
       } catch {}
     }
     loadData();
-  }, [budget]);
+  }, [budget, refreshBackupStatus]);
 
   // Handlers
   const handleToggleBiometrics = async () => {
@@ -681,7 +711,7 @@ export default function SettingsModal() {
                 </View>
               </View>
               <Text style={styles.settingSub}>
-                {hasMasterPassword ? 'Exported vault files and auto-snapshots encrypted with AES-256-GCM' : 'Set a master password to encrypt backups stored on cloud/Drive'}
+                {hasMasterPassword ? 'Local exports, snapshots, and cloud backups encrypted with AES-256-GCM' : 'Set a master password to encrypt local and cloud backups'}
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.text.muted} />
@@ -880,12 +910,12 @@ export default function SettingsModal() {
           >
             <View style={styles.settingMeta}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Text style={styles.settingTitle}>Data Vault & Auto-Snapshots</Text>
+                <Text style={styles.settingTitle}>Local Data Vault & Snapshots</Text>
                 <View style={{ backgroundColor: 'rgba(168, 85, 247, 0.15)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
                   <Text style={{ color: colors.accent.purple, fontSize: 10, fontWeight: '800' }}>10PM Auto</Text>
                 </View>
               </View>
-              <Text style={styles.settingSub}>Scheduled daily offline snapshots & restore management</Text>
+              <Text style={styles.settingSub}>On-device snapshots, device folder mirror & CSV export</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.text.muted} />
           </TouchableOpacity>
@@ -894,21 +924,23 @@ export default function SettingsModal() {
             style={styles.settingRow}
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              router.push('/modals/tool-data-vault');
+              router.push('/modals/cloud-backup');
             }}
             activeOpacity={0.8}
           >
             <View style={styles.settingMeta}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Text style={styles.settingTitle}>Google Drive & Cloud Sync</Text>
-                <View style={{ backgroundColor: publicFolderName ? 'rgba(16, 185, 129, 0.15)' : 'rgba(245, 158, 11, 0.15)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
-                  <Text style={{ color: publicFolderName ? colors.accent.green : colors.accent.amber, fontSize: 10, fontWeight: '800' }}>
-                    {publicFolderName ? 'Linked' : 'Not Linked'}
+                <Text style={styles.settingTitle}>Cloud Backup & Sync</Text>
+                <View style={{ backgroundColor: cloudConnection ? 'rgba(16, 185, 129, 0.15)' : 'rgba(245, 158, 11, 0.15)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
+                  <Text style={{ color: cloudConnection ? colors.accent.green : colors.accent.amber, fontSize: 10, fontWeight: '800' }}>
+                    {cloudConnection ? 'Connected' : 'Not Connected'}
                   </Text>
                 </View>
               </View>
               <Text style={styles.settingSub}>
-                {publicFolderName ? `Auto-syncing snapshots to "${publicFolderName}"` : 'Link a Google Drive / device folder for cloud snapshots'}
+                {cloudConnection
+                  ? `${cloudConnection.providerName} · ${cloudConnection.accountLabel}`
+                  : 'Sync encrypted vault backups with Google Drive or WebDAV'}
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.text.muted} />

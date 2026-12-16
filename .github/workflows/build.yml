@@ -57,12 +57,18 @@ jobs:
         run: |
           echo "EXPO_PUBLIC_APTABASE_APP_KEY=${{ secrets.EXPO_PUBLIC_APTABASE_APP_KEY }}" >> .env
           echo "EXPO_PUBLIC_EXCHANGE_RATE_API_KEY=${{ secrets.EXPO_PUBLIC_EXCHANGE_RATE_API_KEY }}" >> .env
+          echo "EXPO_PUBLIC_GOOGLE_CLIENT_ID=${{ secrets.EXPO_PUBLIC_GOOGLE_CLIENT_ID }}" >> .env
+          echo "EXPO_PUBLIC_DROPBOX_APP_KEY=${{ secrets.EXPO_PUBLIC_DROPBOX_APP_KEY }}" >> .env
+          echo "EXPO_PUBLIC_ONEDRIVE_CLIENT_ID=${{ secrets.EXPO_PUBLIC_ONEDRIVE_CLIENT_ID }}" >> .env
 
       - name: Prebuild Expo Android
         run: npx expo prebuild --platform android --clean
         env:
           EXPO_PUBLIC_APTABASE_APP_KEY: ${{ secrets.EXPO_PUBLIC_APTABASE_APP_KEY }}
           EXPO_PUBLIC_EXCHANGE_RATE_API_KEY: ${{ secrets.EXPO_PUBLIC_EXCHANGE_RATE_API_KEY }}
+          EXPO_PUBLIC_GOOGLE_CLIENT_ID: ${{ secrets.EXPO_PUBLIC_GOOGLE_CLIENT_ID }}
+          EXPO_PUBLIC_DROPBOX_APP_KEY: ${{ secrets.EXPO_PUBLIC_DROPBOX_APP_KEY }}
+          EXPO_PUBLIC_ONEDRIVE_CLIENT_ID: ${{ secrets.EXPO_PUBLIC_ONEDRIVE_CLIENT_ID }}
 
       - name: Configure Proguard Rules & ARM64 ABI
         run: |
@@ -129,6 +135,9 @@ jobs:
         env:
           EXPO_PUBLIC_APTABASE_APP_KEY: ${{ secrets.EXPO_PUBLIC_APTABASE_APP_KEY }}
           EXPO_PUBLIC_EXCHANGE_RATE_API_KEY: ${{ secrets.EXPO_PUBLIC_EXCHANGE_RATE_API_KEY }}
+          EXPO_PUBLIC_GOOGLE_CLIENT_ID: ${{ secrets.EXPO_PUBLIC_GOOGLE_CLIENT_ID }}
+          EXPO_PUBLIC_DROPBOX_APP_KEY: ${{ secrets.EXPO_PUBLIC_DROPBOX_APP_KEY }}
+          EXPO_PUBLIC_ONEDRIVE_CLIENT_ID: ${{ secrets.EXPO_PUBLIC_ONEDRIVE_CLIENT_ID }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}

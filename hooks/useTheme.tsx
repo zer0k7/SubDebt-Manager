@@ -1,7 +1,9 @@
-import React, { createContext, useContext, useEffect, useState, useMemo } from 'react';
+import React, { createContext, useContext, useEffect, useState, useMemo, useCallback } from 'react';
 import { useColorScheme, LayoutAnimation, Platform, UIManager } from 'react-native';
 import { storage } from '../storage/mmkv';
+import { STORAGE_KEYS } from '../storage/keys';
 import { lightColors, darkColors, ThemeColors } from '../constants/colors';
+import { subscribeVaultRestored } from '../utils/vaultEvents';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -85,39 +87,43 @@ export const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
   const [accentColor, setAccentColorState] = useState<AccentColor>('blue');
   const [isReady, setIsReady] = useState(false);
 
-  useEffect(() => {
-    async function loadTheme() {
-      try {
-        const savedMode = await storage.getString('app_theme');
-        if (savedMode === 'light' || savedMode === 'dark' || savedMode === 'system') {
-          setModeState(savedMode as ThemeMode);
-        } else {
-          setModeState('light');
-        }
-
-        const savedAccent = await storage.getString('app_accent_color');
-        if (savedAccent && ['blue', 'green', 'purple', 'amber', 'red'].includes(savedAccent)) {
-          setAccentColorState(savedAccent as AccentColor);
-        }
-      } catch (e) {
+  const loadTheme = useCallback(async () => {
+    try {
+      const savedMode = await storage.getString(STORAGE_KEYS.APP_THEME);
+      if (savedMode === 'light' || savedMode === 'dark' || savedMode === 'system') {
+        setModeState(savedMode as ThemeMode);
+      } else {
         setModeState('light');
-      } finally {
-        setIsReady(true);
       }
+
+      const savedAccent = await storage.getString(STORAGE_KEYS.APP_ACCENT_COLOR);
+      if (savedAccent && ['blue', 'green', 'purple', 'amber', 'red'].includes(savedAccent)) {
+        setAccentColorState(savedAccent as AccentColor);
+      }
+    } catch {
+      setModeState('light');
+    } finally {
+      setIsReady(true);
     }
-    loadTheme();
   }, []);
+
+  useEffect(() => {
+    loadTheme();
+    return subscribeVaultRestored(() => {
+      loadTheme();
+    });
+  }, [loadTheme]);
 
   const setMode = async (newMode: ThemeMode) => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setModeState(newMode);
-    await storage.set('app_theme', newMode);
+    await storage.set(STORAGE_KEYS.APP_THEME, newMode);
   };
 
   const setAccentColor = async (newAccent: AccentColor) => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setAccentColorState(newAccent);
-    await storage.set('app_accent_color', newAccent);
+    await storage.set(STORAGE_KEYS.APP_ACCENT_COLOR, newAccent);
   };
 
   const isDark = useMemo(() => {

@@ -3,6 +3,7 @@ import { AppState, AppStateStatus } from 'react-native';
 import { storage } from '../storage/mmkv';
 import { STORAGE_KEYS } from '../storage/keys';
 import { SecurityLockOverlay } from '../components/SecurityLockOverlay';
+import { subscribeVaultRestored } from '../utils/vaultEvents';
 
 interface AuthLockContextType {
   isLockEnabled: boolean;
@@ -40,6 +41,9 @@ export const AuthLockProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   useEffect(() => {
     loadLockSettings();
+    return subscribeVaultRestored(() => {
+      loadLockSettings();
+    });
   }, [loadLockSettings]);
 
   // AppState Listener (Background to Foreground Lock)
