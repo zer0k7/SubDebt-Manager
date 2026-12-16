@@ -20,6 +20,8 @@ import { exportAccountStatementToPDF } from '../../utils/accountStatementExporte
 import { exportAccountPassbookToCSV } from '../../utils/csvExporter';
 import { AppPopup } from '../../components/AppPopup';
 import { BankLogo } from '../../components/banks/BankLogo';
+import { SwipeableRow } from '../../components/SwipeableRow';
+import { BankTransactionCard } from '../../components/BankTransactionCard';
 
 export default function AccountStatementModal() {
   const { colors, isDark } = useTheme();
@@ -507,117 +509,49 @@ export default function AccountStatementModal() {
               ) : null}
             </View>
           }
-          renderItem={({ item }) => {
-            const isDeposit = item.type === 'deposit';
-            const isTransferIn = item.type === 'transfer' && item.toAccountId === account.id;
-            const fromAccount = isTransferIn ? accounts.find((a) => a.id === item.accountId) : null;
-            const toAccount =
-              item.type === 'transfer' && item.accountId === account.id && item.toAccountId
-                ? accounts.find((a) => a.id === item.toAccountId)
-                : null;
-
-            const runningBalance = isTransferIn
-              ? (item.toAccountBalanceAfter ?? item.balanceAfter)
-              : item.balanceAfter;
-
-            const txDate = new Date(item.date).toLocaleDateString('en-IN', {
-              day: '2-digit',
-              month: 'short',
-              year: 'numeric',
-            });
-
-            const displayTitle = isTransferIn
-              ? `Transfer from ${fromAccount?.name || 'Account'}`
-              : item.type === 'transfer' && toAccount
-              ? `Transfer to ${toAccount.name}`
-              : item.category;
-
-            return (
-              <View style={styles.txItem}>
-                <View
-                  style={[
-                    styles.txIconBox,
-                    {
-                      backgroundColor:
-                        isDeposit || isTransferIn
-                          ? 'rgba(16, 185, 129, 0.12)'
-                          : 'rgba(239, 68, 68, 0.12)',
+          renderItem={({ item }) => (
+            <SwipeableRow
+              actionsContainerStyle={{ marginRight: 0 }}
+              onEdit={() => {
+                router.push({
+                  pathname: '/modals/add-account-transaction',
+                  params: {
+                    transactionId: item.id,
+                    initialAccountId: item.accountId,
+                  },
+                });
+              }}
+              onDelete={() => setDeleteTxId(item.id)}
+            >
+              <BankTransactionCard
+                transaction={item}
+                accounts={accounts}
+                fallbackCurrency={account.currency}
+                statementAccountId={account.id}
+                showInlineActions={true}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  router.push({
+                    pathname: '/modals/add-account-transaction',
+                    params: {
+                      transactionId: item.id,
+                      initialAccountId: item.accountId,
                     },
-                  ]}
-                >
-                  <Ionicons
-                    name={
-                      isDeposit
-                        ? 'arrow-down-outline'
-                        : isTransferIn
-                        ? 'swap-horizontal-outline'
-                        : item.type === 'transfer'
-                        ? 'swap-horizontal-outline'
-                        : 'arrow-up-outline'
-                    }
-                    size={16}
-                    color={isDeposit || isTransferIn ? colors.accent.green : colors.accent.red}
-                  />
-                </View>
-
-                <View style={styles.txInfo}>
-                  <Text style={styles.txCat} numberOfLines={1}>
-                    {displayTitle}
-                  </Text>
-                  {item.reasonNotes ? (
-                    <Text style={styles.txReason} numberOfLines={1}>
-                      {item.reasonNotes}
-                    </Text>
-                  ) : null}
-                  <Text style={styles.txMeta}>
-                    {txDate} · Balance: {formatCurrency(runningBalance, account.currency)}
-                  </Text>
-                </View>
-
-                <View style={styles.txRight}>
-                  <Text
-                    style={[
-                      styles.txAmount,
-                      { color: isDeposit || isTransferIn ? colors.accent.green : colors.accent.red },
-                    ]}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.8}
-                  >
-                    {isDeposit || isTransferIn ? '+' : '-'}
-                    {formatCurrency(item.amount, account.currency)}
-                  </Text>
-
-                  <View style={styles.txRowActions}>
-                    <TouchableOpacity
-                      style={styles.txActionBtn}
-                      onPress={() => {
-                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                        router.push({
-                          pathname: '/modals/add-account-transaction',
-                          params: {
-                            transactionId: item.id,
-                            initialAccountId: item.accountId,
-                          },
-                        });
-                      }}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    >
-                      <Ionicons name="pencil-outline" size={14} color={colors.accent.blue} />
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                      style={styles.txActionBtn}
-                      onPress={() => setDeleteTxId(item.id)}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    >
-                      <Ionicons name="trash-outline" size={14} color={colors.accent.red} />
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              </View>
-            );
-          }}
+                  });
+                }}
+                onEdit={() => {
+                  router.push({
+                    pathname: '/modals/add-account-transaction',
+                    params: {
+                      transactionId: item.id,
+                      initialAccountId: item.accountId,
+                    },
+                  });
+                }}
+                onDelete={() => setDeleteTxId(item.id)}
+              />
+            </SwipeableRow>
+          )}
         />
       </View>
 
@@ -992,65 +926,6 @@ const getStyles = (colors: any, isDark: boolean) =>
     listContent: {
       paddingBottom: 20,
       gap: 8,
-    },
-    txItem: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      backgroundColor: colors.glass.card,
-      borderRadius: 14,
-      padding: 12,
-      borderWidth: 1,
-      borderColor: colors.glass.cardBorder,
-      gap: 10,
-    },
-    txIconBox: {
-      width: 34,
-      height: 34,
-      borderRadius: 12,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    txInfo: {
-      flex: 1,
-      minWidth: 0,
-    },
-    txCat: {
-      color: colors.text.primary,
-      fontSize: 13,
-      fontWeight: '700',
-    },
-    txReason: {
-      color: colors.text.secondary,
-      fontSize: 11,
-      marginTop: 1,
-    },
-    txMeta: {
-      color: colors.text.muted,
-      fontSize: 10,
-      fontWeight: '500',
-      marginTop: 2,
-    },
-    txRight: {
-      alignItems: 'flex-end',
-      justifyContent: 'center',
-      flexShrink: 0,
-      paddingRight: 2,
-      gap: 4,
-    },
-    txAmount: {
-      fontSize: 14,
-      fontWeight: '800',
-      paddingRight: 3,
-      letterSpacing: -0.2,
-    },
-    txRowActions: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 10,
-      marginTop: 2,
-    },
-    txActionBtn: {
-      padding: 4,
     },
     emptyWrap: {
       alignItems: 'center',

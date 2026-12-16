@@ -20,6 +20,9 @@ import { useCurrency } from '../../hooks/useCurrency';
 import { formatCurrency } from '../../utils/dateHelpers';
 import { SkeletonLoader } from '../../components/SkeletonLoader';
 import { BankLogo } from '../../components/banks/BankLogo';
+import { SwipeableRow } from '../../components/SwipeableRow';
+import { BankTransactionCard } from '../../components/BankTransactionCard';
+import { AppPopup } from '../../components/AppPopup';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -28,9 +31,17 @@ export default function AccountsScreen() {
   const styles = getStyles(colors, isDark);
   const router = useRouter();
   const { currencyCode } = useCurrency();
-  const { accounts, totalLiquidBalance, isLoaded, refresh, transactions } = useAccounts();
+  const { accounts, totalLiquidBalance, isLoaded, refresh, transactions, deleteTransaction } = useAccounts();
 
   const [refreshing, setRefreshing] = useState(false);
+  const [deleteTxId, setDeleteTxId] = useState<string | null>(null);
+
+  const handleDeleteTxConfirm = async () => {
+    if (!deleteTxId) return;
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    await deleteTransaction(deleteTxId);
+    setDeleteTxId(null);
+  };
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -409,22 +420,25 @@ export default function AccountsScreen() {
                 <Text style={styles.sectionSubCount}>{recentTransactions.length} entries</Text>
               </View>
 
-              {recentTransactions.map((tx) => {
-                const acc = accounts.find((a) => a.id === tx.accountId);
-                const toAcc = tx.toAccountId ? accounts.find((a) => a.id === tx.toAccountId) : null;
-                const isDeposit = tx.type === 'deposit';
-                const isTransfer = tx.type === 'transfer';
-
-                const txDate = new Date(tx.date).toLocaleDateString('en-IN', {
-                  day: '2-digit',
-                  month: 'short',
-                });
-
-                return (
-                  <TouchableOpacity
-                    key={tx.id}
-                    style={styles.txRow}
-                    activeOpacity={0.7}
+              {recentTransactions.map((tx) => (
+                <SwipeableRow
+                  key={tx.id}
+                  actionsContainerStyle={{ marginRight: 0 }}
+                  onEdit={() => {
+                    router.push({
+                      pathname: '/modals/add-account-transaction',
+                      params: {
+                        transactionId: tx.id,
+                        initialAccountId: tx.accountId,
+                      },
+                    });
+                  }}
+                  onDelete={() => setDeleteTxId(tx.id)}
+                >
+                  <BankTransactionCard
+                    transaction={tx}
+                    accounts={accounts}
+                    fallbackCurrency={currencyCode}
                     onPress={() => {
                       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                       router.push({
@@ -435,68 +449,26 @@ export default function AccountsScreen() {
                         },
                       });
                     }}
-                  >
-                    <View
-                      style={[
-                        styles.txIconWrap,
-                        {
-                          backgroundColor: isDeposit
-                            ? 'rgba(16, 185, 129, 0.12)'
-                            : isTransfer
-                            ? `${colors.accent.blue}18`
-                            : 'rgba(239, 68, 68, 0.12)',
-                        },
-                      ]}
-                    >
-                      <Ionicons
-                        name={
-                          isDeposit
-                            ? 'arrow-down-outline'
-                            : isTransfer
-                            ? 'swap-horizontal-outline'
-                            : 'arrow-up-outline'
-                        }
-                        size={16}
-                        color={isDeposit ? colors.accent.green : isTransfer ? colors.accent.blue : colors.accent.red}
-                      />
-                    </View>
-
-                    <View style={styles.txMeta}>
-                      <Text style={styles.txTitle} numberOfLines={1}>
-                        {tx.category}
-                      </Text>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
-                        <BankLogo name={acc?.name} fallbackColor={acc?.color} size={14} />
-                        <Text style={styles.txAccountContext} numberOfLines={1}>
-                          {acc?.name || 'Account'}
-                          {isTransfer && toAcc ? ` → ${toAcc.name}` : ''}
-                          {tx.reasonNotes ? ` · ${tx.reasonNotes}` : ''}
-                        </Text>
-                      </View>
-                    </View>
-
-                    <View style={styles.txRight}>
-                      <Text
-                        style={[
-                          styles.txAmountText,
-                          { color: isDeposit ? colors.accent.green : isTransfer ? colors.accent.blue : colors.text.primary },
-                        ]}
-                        numberOfLines={1}
-                        adjustsFontSizeToFit
-                        minimumFontScale={0.8}
-                      >
-                        {isDeposit ? '+' : isTransfer ? '⇄ ' : '-'}
-                        {formatCurrency(tx.amount, acc?.currency || currencyCode)}
-                      </Text>
-                      <Text style={styles.txDateText} numberOfLines={1}>{txDate}</Text>
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
+                  />
+                </SwipeableRow>
+              ))}
             </View>
           )}
         </ScrollView>
       )}
+
+      <AppPopup
+        visible={!!deleteTxId}
+        title="Delete Transaction"
+        message="Are you sure you want to permanently delete this passbook entry? Account balance will be updated."
+        icon="trash-outline"
+        iconColor={colors.accent.red}
+        cancelText="Cancel"
+        confirmText="Delete"
+        isDestructive={true}
+        onCancel={() => setDeleteTxId(null)}
+        onConfirm={handleDeleteTxConfirm}
+      />
     </TabScreenContainer>
   );
 }
@@ -856,56 +828,5 @@ const getStyles = (colors: any, isDark: boolean) =>
     timelineSection: {
       marginTop: 6,
       gap: 8,
-    },
-    txRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      backgroundColor: colors.glass.card,
-      paddingHorizontal: 14,
-      paddingVertical: 12,
-      borderRadius: 14,
-      borderWidth: 1,
-      borderColor: colors.glass.cardBorder,
-      gap: 10,
-    },
-    txIconWrap: {
-      width: 34,
-      height: 34,
-      borderRadius: 12,
-      alignItems: 'center',
-      justifyContent: 'center',
-      flexShrink: 0,
-    },
-    txMeta: {
-      flex: 1,
-      minWidth: 0,
-    },
-    txTitle: {
-      color: colors.text.primary,
-      fontSize: 13,
-      fontWeight: '700',
-    },
-    txAccountContext: {
-      color: colors.text.muted,
-      fontSize: 11,
-      marginTop: 2,
-    },
-    txRight: {
-      alignItems: 'flex-end',
-      justifyContent: 'center',
-      flexShrink: 0,
-      paddingRight: 2,
-      gap: 2,
-    },
-    txAmountText: {
-      fontSize: 13.5,
-      fontWeight: '800',
-      paddingRight: 3,
-      letterSpacing: -0.2,
-    },
-    txDateText: {
-      color: colors.text.muted,
-      fontSize: 10,
-      paddingRight: 3,
     },
   });

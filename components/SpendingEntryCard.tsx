@@ -29,65 +29,78 @@ export const SpendingEntryCard: React.FC<SpendingEntryCardProps> = ({ entry, onP
   return (
     <>
       <TouchableOpacity onPress={() => onPress?.(entry.id)} activeOpacity={0.85} style={styles.card}>
-        <View style={[styles.iconWrap, { backgroundColor: `${color}18`, borderColor: `${color}35` }]}>
-          <Ionicons name={icon as any} size={isCompact ? 16 : 22} color={color} />
-        </View>
-        <View style={styles.info}>
-          <View style={styles.titleRow}>
-            <Text style={styles.title} numberOfLines={1}>{entry.title}</Text>
-            {entry.receiptImage && (
+        <View style={styles.topRow}>
+          <View style={[styles.iconWrap, { backgroundColor: `${color}18`, borderColor: `${color}35` }]}>
+            <Ionicons name={icon as any} size={isCompact ? 16 : 22} color={color} />
+          </View>
+          <View style={styles.info}>
+            <View style={styles.titleRow}>
+              <Text style={styles.title} numberOfLines={1}>{entry.title}</Text>
+              {entry.receiptImage && (
+                <TouchableOpacity
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    setShowPhotoVault(true);
+                  }}
+                  style={styles.receiptBadge}
+                  hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                >
+                  <Ionicons name="image" size={10} color={colors.accent.blue} />
+                  <Text style={styles.receiptBadgeText}>PHOTO</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+            <Text style={styles.meta} numberOfLines={1}>{entry.category} • {formatDate(entry.spentAt)}</Text>
+          </View>
+          <View style={styles.amountWrap}>
+            <Text
+              style={[styles.amount, { color }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.7}
+            >
+              {formatCurrency(entry.amount, entry.currency)}
+            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <TouchableOpacity
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  setShowPhotoVault(true);
-                }}
-                style={styles.receiptBadge}
-                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-              >
-                <Ionicons name="image" size={10} color={colors.accent.blue} />
-                <Text style={styles.receiptBadgeText}>PHOTO</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-          <Text style={styles.meta} numberOfLines={1}>{entry.category} • {formatDate(entry.spentAt)}</Text>
-          {!isCompact && entry.notes && <Text style={styles.notes} numberOfLines={1}>{entry.notes}</Text>}
-        </View>
-        <View style={styles.amountWrap}>
-          <Text
-            style={[styles.amount, { color }]}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.7}
-          >
-            {formatCurrency(entry.amount, entry.currency)}
-          </Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <TouchableOpacity
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                setShowReceipt(true);
-              }}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            >
-              <Ionicons
-                name="receipt-outline"
-                size={isCompact ? 14 : 16}
-                color={colors.text.secondary}
-              />
-            </TouchableOpacity>
-            {onDelete && (
-              <TouchableOpacity
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                  onDelete();
+                  setShowReceipt(true);
                 }}
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               >
-                <Ionicons name="trash-outline" size={isCompact ? 14 : 16} color={colors.accent.red} />
+                <Ionicons
+                  name="receipt-outline"
+                  size={isCompact ? 14 : 16}
+                  color={colors.text.secondary}
+                />
               </TouchableOpacity>
-            )}
+              {onDelete && (
+                <TouchableOpacity
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                    onDelete();
+                  }}
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                >
+                  <Ionicons name="trash-outline" size={isCompact ? 14 : 16} color={colors.accent.red} />
+                </TouchableOpacity>
+              )}
+            </View>
           </View>
         </View>
+
+        {entry.notes ? (
+          <View style={styles.notesContainer}>
+            <Ionicons
+              name="document-text-outline"
+              size={12}
+              color={isDark ? colors.text.muted : '#64748B'}
+              style={styles.notesIcon}
+            />
+            <Text style={styles.notes}>{entry.notes}</Text>
+          </View>
+        ) : null}
       </TouchableOpacity>
 
       <DigitalReceiptModal
@@ -120,15 +133,17 @@ export const SpendingEntryCard: React.FC<SpendingEntryCardProps> = ({ entry, onP
 
 const getStyles = (colors: any, isCompact: boolean = false, isDark: boolean = true) => StyleSheet.create({
   card: {
-    flexDirection: 'row',
-    alignItems: 'center',
     marginHorizontal: 20,
     marginBottom: isCompact ? 6 : 12,
-    padding: isCompact ? 9 : 14,
+    padding: isCompact ? 10 : 14,
     borderRadius: isCompact ? 14 : 18,
     backgroundColor: colors.glass.card,
     borderWidth: 0.5,
     borderColor: colors.glass.cardBorder,
+  },
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   iconWrap: {
     width: isCompact ? 34 : 44,
@@ -166,7 +181,29 @@ const getStyles = (colors: any, isCompact: boolean = false, isDark: boolean = tr
     letterSpacing: 0.4,
   },
   meta: { color: colors.text.secondary, fontSize: isCompact ? 11 : 12, marginTop: isCompact ? 1 : 3 },
-  notes: { color: colors.text.muted, fontSize: 12, marginTop: 3, fontStyle: 'italic' },
+  notesContainer: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 6,
+    marginTop: isCompact ? 7 : 10,
+    paddingHorizontal: 10,
+    paddingVertical: isCompact ? 6 : 8,
+    borderRadius: 10,
+    backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : '#F8FAFC',
+    borderWidth: 0.5,
+    borderColor: isDark ? 'rgba(255, 255, 255, 0.07)' : '#E2E8F0',
+  },
+  notesIcon: {
+    marginTop: 2,
+    flexShrink: 0,
+  },
+  notes: {
+    flex: 1,
+    flexShrink: 1,
+    color: isDark ? colors.text.secondary : '#334155',
+    fontSize: 12,
+    lineHeight: 17,
+  },
   amountWrap: { alignItems: 'flex-end', gap: isCompact ? 4 : 8, maxWidth: '44%', flexShrink: 0, paddingRight: 2 },
   amount: { color: colors.accent.purple, fontSize: isCompact ? 15 : 17, fontWeight: '800', paddingRight: 3, letterSpacing: -0.2 },
 });

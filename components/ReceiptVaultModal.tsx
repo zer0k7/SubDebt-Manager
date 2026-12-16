@@ -144,8 +144,8 @@ export const ReceiptVaultModal: React.FC<ReceiptVaultModalProps> = ({
 
           {notes ? (
             <View style={styles.notesBox}>
-              <Ionicons name="document-text-outline" size={13} color="rgba(255,255,255,0.6)" />
-              <Text style={styles.notesText} numberOfLines={2}>
+              <Ionicons name="document-text-outline" size={13} color="rgba(255,255,255,0.6)" style={{ marginTop: 2 }} />
+              <Text style={styles.notesText}>
                 {notes}
               </Text>
             </View>
@@ -261,16 +261,18 @@ const getStyles = (colors: any, isDark: boolean) =>
     },
     notesBox: {
       flexDirection: 'row',
-      alignItems: 'center',
+      alignItems: 'flex-start',
       gap: 6,
       backgroundColor: 'rgba(0, 0, 0, 0.2)',
       paddingHorizontal: 10,
-      paddingVertical: 6,
+      paddingVertical: 8,
       borderRadius: 8,
     },
     notesText: {
       color: 'rgba(255, 255, 255, 0.8)',
       fontSize: 11.5,
+      lineHeight: 17,
       flex: 1,
+      flexShrink: 1,
     },
   });
