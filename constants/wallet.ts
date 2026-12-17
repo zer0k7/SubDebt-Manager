@@ -136,7 +136,9 @@ export const WALLET_CATEGORIES: WalletCategoryMeta[] = [
 ];
 
 export const WALLET_CARD_THEMES: { id: string; name: string; primary: string; secondary: string }[] = [
+  { id: 'auto', name: 'Bank Match', primary: '#1E293B', secondary: '#090D16' },
   { id: 'obsidian', name: 'Obsidian', primary: '#1E293B', secondary: '#090D16' },
+  { id: 'pearl', name: 'Pearl White', primary: '#E2E8F0', secondary: '#CBD5E1' },
   { id: 'ocean', name: 'Sapphire', primary: '#0369A1', secondary: '#0C4A6E' },
   { id: 'emerald', name: 'Emerald', primary: '#0F766E', secondary: '#064E3B' },
   { id: 'royal', name: 'Royal', primary: '#6D28D9', secondary: '#3B0764' },

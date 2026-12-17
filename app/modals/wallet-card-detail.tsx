@@ -31,6 +31,7 @@ export default function WalletCardDetailScreen() {
   const { items, refresh, deleteItem } = useWallet();
 
   const [globalRevealed, setGlobalRevealed] = useState(false);
+  const [cardSide, setCardSide] = useState<'front' | 'back'>('front');
   const [showShareSheet, setShowShareSheet] = useState(false);
   const [showDeletePopup, setShowDeletePopup] = useState(false);
   const [zoomImageUri, setZoomImageUri] = useState<string | null>(null);
@@ -150,8 +151,47 @@ export default function WalletCardDetailScreen() {
         <WalletCardVisual
           item={item}
           revealed={globalRevealed}
+          side={cardSide}
           onToggleReveal={() => setGlobalRevealed((prev) => !prev)}
         />
+
+        <View style={styles.sideToggleRow}>
+          <TouchableOpacity
+            style={[styles.sidePill, cardSide === 'front' && styles.sidePillActive]}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setCardSide('front');
+            }}
+            activeOpacity={0.8}
+          >
+            <Ionicons
+              name="card-outline"
+              size={14}
+              color={cardSide === 'front' ? colors.accent.blue : colors.text.secondary}
+            />
+            <Text style={[styles.sidePillText, cardSide === 'front' && styles.sidePillTextActive]}>
+              Card Front
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.sidePill, cardSide === 'back' && styles.sidePillActive]}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setCardSide('back');
+            }}
+            activeOpacity={0.8}
+          >
+            <Ionicons
+              name="sync-outline"
+              size={14}
+              color={cardSide === 'back' ? colors.accent.blue : colors.text.secondary}
+            />
+            <Text style={[styles.sidePillText, cardSide === 'back' && styles.sidePillTextActive]}>
+              Back (CVV & PIN)
+            </Text>
+          </TouchableOpacity>
+        </View>
 
         <TouchableOpacity
           style={styles.revealBanner}
@@ -386,6 +426,35 @@ const getStyles = (colors: any, isDark: boolean) =>
       alignItems: 'center',
       gap: 6,
       flexShrink: 0,
+    },
+    sideToggleRow: {
+      flexDirection: 'row',
+      gap: 8,
+      marginTop: 12,
+    },
+    sidePill: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingVertical: 9,
+      borderRadius: 12,
+      backgroundColor: colors.glass.card,
+      borderWidth: 1,
+      borderColor: colors.glass.cardBorder,
+    },
+    sidePillActive: {
+      borderColor: colors.accent.blue,
+      backgroundColor: `${colors.accent.blue}15`,
+    },
+    sidePillText: {
+      color: colors.text.secondary,
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    sidePillTextActive: {
+      color: colors.accent.blue,
     },
     scrollContent: {
       paddingHorizontal: 16,

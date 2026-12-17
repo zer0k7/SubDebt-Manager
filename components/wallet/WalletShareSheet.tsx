@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import ViewShot from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
+import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -34,33 +35,44 @@ export const WalletShareSheet: React.FC<WalletShareSheetProps> = ({
   const insets = useSafeAreaInsets();
   const cardCaptureRef = useRef<ViewShot>(null);
   const [sharingImage, setSharingImage] = useState(false);
+  const [includeFullSecrets, setIncludeFullSecrets] = useState(false);
+  const [copiedText, setCopiedText] = useState(false);
+
+  useEffect(() => {
+    if (!visible) {
+      setIncludeFullSecrets(false);
+      setCopiedText(false);
+    }
+  }, [visible, item?.id]);
 
   if (!item) return null;
 
-  const handleShareMaskedText = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  const handleShareText = async () => {
+    Haptics.impactAsync(
+      includeFullSecrets ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light
+    );
     try {
       await Share.share({
-        message: buildWalletShareText(item, false),
+        message: buildWalletShareText(item, includeFullSecrets, includeFullSecrets),
       });
       onClose();
     } catch {}
   };
 
-  const handleShareFullNumberText = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    try {
-      await Share.share({
-        message: buildWalletShareText(item, true),
-      });
-      onClose();
-    } catch {}
+  const handleCopyText = async () => {
+    await Clipboard.setStringAsync(
+      buildWalletShareText(item, includeFullSecrets, includeFullSecrets)
+    );
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setCopiedText(true);
+    setTimeout(() => setCopiedText(false), 1600);
   };
 
   const handleShareCardGraphic = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setSharingImage(true);
     try {
+      await new Promise((resolve) => setTimeout(resolve, 60));
       if (cardCaptureRef.current?.capture) {
         const uri = await cardCaptureRef.current.capture();
         const available = await Sharing.isAvailableAsync();
@@ -86,31 +98,112 @@ export const WalletShareSheet: React.FC<WalletShareSheetProps> = ({
           <View style={styles.handle} />
 
           <View style={styles.header}>
-            <View>
+            <View style={{ flex: 1 }}>
               <Text style={styles.title}>Share Vault Card</Text>
-              <Text style={styles.subtitle}>CVV & ATM PIN are always excluded from sharing</Text>
+              <Text style={styles.subtitle}>
+                {includeFullSecrets
+                  ? 'Full card number, CVV, PIN & sensitive fields unlocked for export'
+                  : 'Safe mode hides full card number, CVV & ATM PIN'}
+              </Text>
             </View>
             <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
               <Ionicons name="close" size={18} color={colors.text.tertiary} />
             </TouchableOpacity>
           </View>
 
+          <View style={styles.modeSwitchRow}>
+            <TouchableOpacity
+              style={[styles.modeTab, !includeFullSecrets && styles.modeTabSafeActive]}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                setIncludeFullSecrets(false);
+              }}
+              activeOpacity={0.85}
+            >
+              <Ionicons
+                name="shield-checkmark-outline"
+                size={15}
+                color={!includeFullSecrets ? '#FFFFFF' : colors.text.secondary}
+              />
+              <Text
+                style={[
+                  styles.modeTabText,
+                  !includeFullSecrets && styles.modeTabTextActive,
+                ]}
+              >
+                Masked (Safe)
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.modeTab, includeFullSecrets && styles.modeTabFullActive]}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                setIncludeFullSecrets(true);
+              }}
+              activeOpacity={0.85}
+            >
+              <Ionicons
+                name="key-outline"
+                size={15}
+                color={includeFullSecrets ? '#FFFFFF' : colors.text.secondary}
+              />
+              <Text
+                style={[
+                  styles.modeTabText,
+                  includeFullSecrets && styles.modeTabTextActive,
+                ]}
+              >
+                Full Details (CVV & PIN)
+              </Text>
+            </TouchableOpacity>
+          </View>
+
           <View style={styles.previewWrap}>
-            <ViewShot ref={cardCaptureRef} options={{ format: 'png', quality: 0.95 }}>
+            <ViewShot
+              ref={cardCaptureRef}
+              key={includeFullSecrets ? 'full' : 'masked'}
+              options={{ format: 'png', quality: 0.95 }}
+            >
               <View style={styles.captureStage}>
-                <WalletCardVisual item={item} revealed={false} compact hideActions />
+                <WalletCardVisual
+                  item={item}
+                  revealed={includeFullSecrets}
+                  includeSecretsFooter={includeFullSecrets}
+                  compact
+                  hideActions
+                />
               </View>
             </ViewShot>
           </View>
 
           <View style={styles.optionsList}>
-            <TouchableOpacity style={styles.optionRow} onPress={handleShareMaskedText} activeOpacity={0.8}>
-              <View style={[styles.optionIcon, { backgroundColor: `${colors.accent.blue}18` }]}>
-                <Ionicons name="shield-checkmark-outline" size={20} color={colors.accent.blue} />
+            <TouchableOpacity style={styles.optionRow} onPress={handleShareText} activeOpacity={0.8}>
+              <View
+                style={[
+                  styles.optionIcon,
+                  {
+                    backgroundColor: includeFullSecrets
+                      ? 'rgba(245, 158, 11, 0.16)'
+                      : `${colors.accent.blue}18`,
+                  },
+                ]}
+              >
+                <Ionicons
+                  name={includeFullSecrets ? 'document-text-outline' : 'shield-checkmark-outline'}
+                  size={20}
+                  color={includeFullSecrets ? colors.accent.amber : colors.accent.blue}
+                />
               </View>
               <View style={styles.optionTextCol}>
-                <Text style={styles.optionTitle}>Share Masked Summary</Text>
-                <Text style={styles.optionDesc}>Shares bank, card label, holder & last 4 digits safely</Text>
+                <Text style={styles.optionTitle}>
+                  {includeFullSecrets ? 'Share All Details (Text)' : 'Share Masked Summary'}
+                </Text>
+                <Text style={styles.optionDesc}>
+                  {includeFullSecrets
+                    ? 'Sends full number, CVV, ATM PIN, expiry & all fields'
+                    : 'Sends bank, label, holder & last 4 digits safely'}
+                </Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={colors.text.muted} />
             </TouchableOpacity>
@@ -129,24 +222,40 @@ export const WalletShareSheet: React.FC<WalletShareSheetProps> = ({
                 )}
               </View>
               <View style={styles.optionTextCol}>
-                <Text style={styles.optionTitle}>Share Card Visual (PNG)</Text>
-                <Text style={styles.optionDesc}>Exports masked graphical wallet card image</Text>
+                <Text style={styles.optionTitle}>
+                  {includeFullSecrets ? 'Share Unmasked Card (PNG)' : 'Share Masked Card (PNG)'}
+                </Text>
+                <Text style={styles.optionDesc}>
+                  {includeFullSecrets
+                    ? 'Exports live card graphic with full number, CVV & PIN'
+                    : 'Exports masked graphical wallet card image'}
+                </Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={colors.text.muted} />
             </TouchableOpacity>
 
-            {item.cardNumber ? (
-              <TouchableOpacity style={styles.optionRow} onPress={handleShareFullNumberText} activeOpacity={0.8}>
-                <View style={[styles.optionIcon, { backgroundColor: 'rgba(245, 158, 11, 0.14)' }]}>
-                  <Ionicons name="document-text-outline" size={20} color={colors.accent.amber} />
-                </View>
-                <View style={styles.optionTextCol}>
-                  <Text style={styles.optionTitle}>Share With Full Number</Text>
-                  <Text style={styles.optionDesc}>Includes card or ID number without CVV or PIN</Text>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color={colors.text.muted} />
-              </TouchableOpacity>
-            ) : null}
+            <TouchableOpacity style={styles.optionRow} onPress={handleCopyText} activeOpacity={0.8}>
+              <View style={[styles.optionIcon, { backgroundColor: `${colors.accent.blue}14` }]}>
+                <Ionicons
+                  name={copiedText ? 'checkmark' : 'copy-outline'}
+                  size={19}
+                  color={copiedText ? colors.accent.green : colors.accent.blue}
+                />
+              </View>
+              <View style={styles.optionTextCol}>
+                <Text style={styles.optionTitle}>
+                  {copiedText
+                    ? 'Copied to Clipboard'
+                    : includeFullSecrets
+                    ? 'Copy All Card Details'
+                    : 'Copy Masked Summary'}
+                </Text>
+                <Text style={styles.optionDesc}>
+                  Copies the formatted {includeFullSecrets ? 'unmasked credentials' : 'masked summary'} directly
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.text.muted} />
+            </TouchableOpacity>
           </View>
         </View>
       </View>
@@ -185,7 +294,8 @@ const getStyles = (colors: any, isDark: boolean) =>
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      marginBottom: 14,
+      marginBottom: 12,
+      gap: 10,
     },
     title: {
       color: colors.text.primary,
@@ -205,8 +315,41 @@ const getStyles = (colors: any, isDark: boolean) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
+    modeSwitchRow: {
+      flexDirection: 'row',
+      gap: 8,
+      padding: 4,
+      borderRadius: 14,
+      backgroundColor: colors.glass.card,
+      borderWidth: 1,
+      borderColor: colors.glass.cardBorder,
+      marginBottom: 12,
+    },
+    modeTab: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingVertical: 9,
+      borderRadius: 10,
+    },
+    modeTabSafeActive: {
+      backgroundColor: colors.accent.blue,
+    },
+    modeTabFullActive: {
+      backgroundColor: '#D97706',
+    },
+    modeTabText: {
+      color: colors.text.secondary,
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    modeTabTextActive: {
+      color: '#FFFFFF',
+    },
     previewWrap: {
-      marginBottom: 14,
+      marginBottom: 12,
     },
     captureStage: {
       padding: 6,
@@ -214,14 +357,14 @@ const getStyles = (colors: any, isDark: boolean) =>
       borderRadius: 24,
     },
     optionsList: {
-      gap: 10,
+      gap: 9,
       paddingBottom: 6,
     },
     optionRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 12,
-      padding: 13,
+      padding: 12,
       borderRadius: 16,
       backgroundColor: colors.glass.card,
       borderWidth: 1,
@@ -233,15 +376,13 @@ const getStyles = (colors: any, isDark: boolean) =>
       borderRadius: 12,
       alignItems: 'center',
       justifyContent: 'center',
-      flexShrink: 0,
     },
     optionTextCol: {
       flex: 1,
-      minWidth: 0,
     },
     optionTitle: {
       color: colors.text.primary,
-      fontSize: 14,
+      fontSize: 13.5,
       fontWeight: '700',
     },
     optionDesc: {

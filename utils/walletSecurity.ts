@@ -1,60 +1,33 @@
 import * as SecureStore from 'expo-secure-store';
 import * as Crypto from 'expo-crypto';
 import { WalletCustomField, WalletItem } from '../constants/wallet';
+import { bytesToHex, hexToBytes, bytesToBase64, base64ToBytes } from './encoding';
 
 const WALLET_KEY_ALIAS = 'subdebt_wallet_master_key_v1';
-const SEALED_PREFIX = 'enc_v1:';
+const SEALED_PREFIX_V1 = 'enc_v1:';
+const SEALED_PREFIX_V2 = 'enc_v2:';
 
-const bytesToHex = (bytes: Uint8Array): string =>
-  Array.from(bytes)
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
-
-const bytesToBase64 = (bytes: Uint8Array): string => {
-  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-  let result = '';
-  let i = 0;
-  const len = bytes.length;
-  while (i < len) {
-    const b1 = bytes[i++];
-    const b2 = i < len ? bytes[i++] : 0;
-    const b3 = i < len ? bytes[i++] : 0;
-    const trip = (b1 << 16) | (b2 << 8) | b3;
-    result += chars[(trip >> 18) & 63];
-    result += chars[(trip >> 12) & 63];
-    result += i - 1 > len ? '=' : chars[(trip >> 6) & 63];
-    result += i > len ? '=' : chars[trip & 63];
+const sanitizeLegacyDecodedText = (plainBytes: Uint8Array, cipherB64: string, cipherBytes: Uint8Array): string => {
+  let effectiveLength = plainBytes.length;
+  if (!cipherB64.endsWith('=')) {
+    if (
+      cipherB64.endsWith('AA') &&
+      cipherBytes.length >= 2 &&
+      cipherBytes[cipherBytes.length - 1] === 0 &&
+      cipherBytes[cipherBytes.length - 2] === 0
+    ) {
+      effectiveLength = cipherBytes.length - 2;
+    } else if (
+      cipherB64.endsWith('A') &&
+      cipherBytes.length >= 1 &&
+      cipherBytes[cipherBytes.length - 1] === 0 &&
+      (plainBytes[plainBytes.length - 1] < 32 || plainBytes[plainBytes.length - 1] >= 127)
+    ) {
+      effectiveLength = cipherBytes.length - 1;
+    }
   }
-  return result;
-};
-
-const base64ToBytes = (base64: string): Uint8Array => {
-  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-  const clean = base64.replace(/[^A-Za-z0-9+/]/g, '');
-  const len = clean.length;
-  const pad = base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0;
-  const bufferLength = Math.floor((len * 3) / 4) - pad;
-  const bytes = new Uint8Array(Math.max(0, bufferLength));
-  let p = 0;
-  for (let i = 0; i < len; i += 4) {
-    const e1 = chars.indexOf(clean[i]);
-    const e2 = chars.indexOf(clean[i + 1]);
-    const e3 = i + 2 < clean.length ? chars.indexOf(clean[i + 2]) : 0;
-    const e4 = i + 3 < clean.length ? chars.indexOf(clean[i + 3]) : 0;
-    const t = ((e1 & 63) << 18) | ((e2 & 63) << 12) | ((e3 & 63) << 6) | (e4 & 63);
-    if (p < bufferLength) bytes[p++] = (t >> 16) & 255;
-    if (p < bufferLength) bytes[p++] = (t >> 8) & 255;
-    if (p < bufferLength) bytes[p++] = t & 255;
-  }
-  return bytes;
-};
-
-const hexToBytes = (hex: string): Uint8Array => {
-  const bytes = new Uint8Array(Math.floor(hex.length / 2));
-  for (let i = 0; i < bytes.length; i++) {
-    bytes[i] = parseInt(hex.substring(i * 2, i * 2 + 2), 16);
-  }
-  return bytes;
+  const decoded = new TextDecoder().decode(plainBytes.subarray(0, effectiveLength));
+  return decoded.replace(/\uFFFD/g, '').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '');
 };
 
 const getOrCreateWalletMasterKey = async (): Promise<string> => {
@@ -97,7 +70,9 @@ const computeMac = async (key: string, ivHex: string, cipherB64: string): Promis
 
 export const sealSecretValue = async (plaintext?: string): Promise<string | undefined> => {
   if (!plaintext) return plaintext;
-  if (plaintext.startsWith(SEALED_PREFIX)) return plaintext;
+  if (plaintext.startsWith(SEALED_PREFIX_V2) || plaintext.startsWith(SEALED_PREFIX_V1)) {
+    return plaintext;
+  }
 
   const key = await getOrCreateWalletMasterKey();
   const ivBytes = await Crypto.getRandomBytesAsync(16);
@@ -112,15 +87,18 @@ export const sealSecretValue = async (plaintext?: string): Promise<string | unde
 
   const cipherB64 = bytesToBase64(cipherBytes);
   const mac = await computeMac(key, ivHex, cipherB64);
-  return `${SEALED_PREFIX}${ivHex}:${mac.slice(0, 32)}:${cipherB64}`;
+  return `${SEALED_PREFIX_V2}${ivHex}:${mac.slice(0, 32)}:${cipherB64}`;
 };
 
 export const unsealSecretValue = async (value?: string): Promise<string | undefined> => {
   if (!value) return value;
-  if (!value.startsWith(SEALED_PREFIX)) return value;
+  const isV2 = value.startsWith(SEALED_PREFIX_V2);
+  const isV1 = value.startsWith(SEALED_PREFIX_V1);
+  if (!isV2 && !isV1) return value;
 
   try {
-    const raw = value.slice(SEALED_PREFIX.length);
+    const prefixLen = isV2 ? SEALED_PREFIX_V2.length : SEALED_PREFIX_V1.length;
+    const raw = value.slice(prefixLen);
     const parts = raw.split(':');
     if (parts.length !== 3) return '';
     const [ivHex, macPrefix, cipherB64] = parts;
@@ -139,6 +117,11 @@ export const unsealSecretValue = async (value?: string): Promise<string | undefi
     for (let i = 0; i < cipherBytes.length; i++) {
       plainBytes[i] = cipherBytes[i] ^ keystream[i];
     }
+
+    if (isV1) {
+      return sanitizeLegacyDecodedText(plainBytes, cipherB64, cipherBytes);
+    }
+
     return new TextDecoder().decode(plainBytes);
   } catch {
     return '';

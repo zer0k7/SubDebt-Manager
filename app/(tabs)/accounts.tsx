@@ -443,32 +443,7 @@ export default function AccountsScreen() {
 
           {recentTransactions.length > 0 && (
             <View style={styles.timelineSection}>
-              <TouchableOpacity
-            style={styles.walletEntryCard}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              router.push('/modals/wallet');
-            }}
-            activeOpacity={0.82}
-          >
-            <View style={styles.walletEntryIcon}>
-              <Ionicons name="card-outline" size={20} color="#0EA5E9" />
-            </View>
-            <View style={styles.walletEntryTextCol}>
-              <Text style={styles.walletEntryTitle}>Card & ID Wallet</Text>
-              <Text style={styles.walletEntrySub} numberOfLines={1}>
-                {walletItems.length > 0
-                  ? `${walletItems.length} encrypted ${walletItems.length === 1 ? 'card / ID' : 'cards & IDs'} stored`
-                  : 'Save Debit/Credit cards, CVV, ATM PINs & IDs offline'}
-              </Text>
-            </View>
-            <View style={styles.walletOpenPill}>
-              <Text style={styles.walletOpenText}>Open</Text>
-              <Ionicons name="chevron-forward" size={14} color="#0EA5E9" />
-            </View>
-          </TouchableOpacity>
-
-          <View style={styles.sectionTitleRow}>
+              <View style={styles.sectionTitleRow}>
                 <Text style={styles.sectionTitle}>RECENT PASSBOOK ACTIVITY</Text>
                 <Text style={styles.sectionSubCount}>{recentTransactions.length} entries</Text>
               </View>

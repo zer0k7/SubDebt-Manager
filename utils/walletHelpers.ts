@@ -56,7 +56,11 @@ export const getLastFourDigits = (raw?: string): string => {
   return clean.length >= 4 ? clean.slice(-4) : clean;
 };
 
-export const buildWalletShareText = (item: WalletItem, includeFullNumber: boolean): string => {
+export const buildWalletShareText = (
+  item: WalletItem,
+  includeFullNumber: boolean,
+  includeSecrets: boolean = false
+): string => {
   const meta = getWalletCategoryMeta(item.category);
   const lines: string[] = [
     `${item.label} (${meta.label})`,
@@ -68,23 +72,44 @@ export const buildWalletShareText = (item: WalletItem, includeFullNumber: boolea
   }
 
   if (item.cardNumber) {
-    const numValue = includeFullNumber
-      ? formatCardNumberDisplay(item.cardNumber, item.network)
-      : maskCardOrIdValue(item.cardNumber, meta.isPaymentCard, item.network);
+    const numValue =
+      includeFullNumber || includeSecrets
+        ? formatCardNumberDisplay(item.cardNumber, item.network)
+        : maskCardOrIdValue(item.cardNumber, meta.isPaymentCard, item.network);
     lines.push(`${meta.numberLabel}: ${numValue}`);
+  }
+
+  if (item.network && item.network !== 'other') {
+    lines.push(`Network: ${item.network.toUpperCase()}`);
   }
 
   if (item.expiryDate) {
     lines.push(`Valid Thru: ${item.expiryDate}`);
   }
 
+  if (includeSecrets) {
+    if (item.cvv) {
+      lines.push(`CVV / CVC: ${item.cvv}`);
+    }
+    if (item.atmPin) {
+      lines.push(`ATM PIN: ${item.atmPin}`);
+    }
+    if (item.secondarySecret) {
+      lines.push(`${item.secondarySecretLabel || 'Passcode / PIN'}: ${item.secondarySecret}`);
+    }
+  }
+
   if (item.creditLimit) {
     lines.push(`Limit: ${item.creditLimit}`);
   }
 
+  if (item.statementDay) {
+    lines.push(`Statement Day: ${item.statementDay}`);
+  }
+
   if (item.customFields && item.customFields.length > 0) {
     for (const field of item.customFields) {
-      if (field.label && field.value && !field.sensitive) {
+      if (field.label && field.value && (!field.sensitive || includeSecrets)) {
         lines.push(`${field.label}: ${field.value}`);
       }
     }
