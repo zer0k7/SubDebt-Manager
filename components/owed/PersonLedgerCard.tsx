@@ -119,9 +119,9 @@ export const PersonLedgerCard: React.FC<PersonLedgerCardProps> = ({
           </Text>
         </View>
         <View style={styles.flowTrack}>
-          <View style={[styles.flowFillGave, { flex: gaveFlex, backgroundColor: colors.accent.green }]} />
+          <View style={[styles.flowFillGave, { flex: gaveFlex, backgroundColor: colors.accent.red }]} />
           <View style={styles.flowGap} />
-          <View style={[styles.flowFillGot, { flex: gotFlex, backgroundColor: colors.accent.red }]} />
+          <View style={[styles.flowFillGot, { flex: gotFlex, backgroundColor: colors.accent.green }]} />
         </View>
       </View>
     </TouchableOpacity>

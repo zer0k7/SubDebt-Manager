@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -50,6 +50,11 @@ export const PersonLedgerChart: React.FC<PersonLedgerChartProps> = ({
   }, [points]);
 
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
+
+  useEffect(() => {
+    setSelectedIdx(null);
+  }, [points.length]);
+
   const activeIndex =
     selectedIdx !== null && selectedIdx < visiblePoints.length
       ? selectedIdx
@@ -75,20 +80,23 @@ export const PersonLedgerChart: React.FC<PersonLedgerChartProps> = ({
     const coords = visiblePoints.map((pt, idx) => {
       const x =
         visiblePoints.length === 1
-          ? chartWidth / 2
+          ? chartWidth - PAD_H
           : PAD_H + (idx / (visiblePoints.length - 1)) * innerW;
       const y = yFor(pt.balance);
       return { x, y, point: pt };
     });
 
-    const linePath = coords
-      .map((c, idx) => `${idx === 0 ? 'M' : 'L'} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`)
-      .join(' ');
+    const linePath =
+      coords.length === 1
+        ? `M ${PAD_H.toFixed(1)} ${zeroY.toFixed(1)} L ${coords[0].x.toFixed(1)} ${coords[0].y.toFixed(1)}`
+        : coords
+            .map((c, idx) => `${idx === 0 ? 'M' : 'L'} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`)
+            .join(' ');
 
     const areaPath =
-      coords.length >= 2
-        ? `${linePath} L ${coords[coords.length - 1].x.toFixed(1)} ${zeroY.toFixed(1)} L ${coords[0].x.toFixed(1)} ${zeroY.toFixed(1)} Z`
-        : '';
+      coords.length === 1
+        ? `M ${PAD_H.toFixed(1)} ${zeroY.toFixed(1)} L ${coords[0].x.toFixed(1)} ${coords[0].y.toFixed(1)} L ${coords[0].x.toFixed(1)} ${zeroY.toFixed(1)} Z`
+        : `${linePath} L ${coords[coords.length - 1].x.toFixed(1)} ${zeroY.toFixed(1)} L ${coords[0].x.toFixed(1)} ${zeroY.toFixed(1)} Z`;
 
     return { coords, zeroY, linePath, areaPath };
   }, [visiblePoints, chartWidth]);
@@ -159,7 +167,7 @@ export const PersonLedgerChart: React.FC<PersonLedgerChartProps> = ({
             <Path d={geometry.areaPath} fill="url(#ledgerArea)" />
           ) : null}
 
-          {geometry.coords.length >= 2 ? (
+          {geometry.linePath ? (
             <Path
               d={geometry.linePath}
               fill="none"
@@ -172,7 +180,7 @@ export const PersonLedgerChart: React.FC<PersonLedgerChartProps> = ({
 
           {geometry.coords.map(({ x, y, point }, idx) => {
             const isSelected = idx === activeIndex;
-            const nodeColor = point.direction === 'gave' ? colors.accent.green : colors.accent.red;
+            const nodeColor = point.direction === 'gave' ? colors.accent.red : colors.accent.green;
             return (
               <React.Fragment key={point.id}>
                 {isSelected && (
@@ -214,17 +222,17 @@ export const PersonLedgerChart: React.FC<PersonLedgerChartProps> = ({
 
       <View style={styles.ratioSection}>
         <View style={styles.ratioLabelsRow}>
-          <Text style={[styles.ratioLabel, { color: colors.accent.green }]}>
+          <Text style={[styles.ratioLabel, { color: colors.accent.red }]}>
             You Gave · {formatCurrency(totalYouGave, currencyCode)}
           </Text>
-          <Text style={[styles.ratioLabel, { color: colors.accent.red }]}>
+          <Text style={[styles.ratioLabel, { color: colors.accent.green }]}>
             You Got · {formatCurrency(totalYouGot, currencyCode)}
           </Text>
         </View>
         <View style={styles.ratioTrack}>
-          <View style={[styles.ratioFillGave, { flex: gavePct, backgroundColor: colors.accent.green }]} />
+          <View style={[styles.ratioFillGave, { flex: gavePct, backgroundColor: colors.accent.red }]} />
           <View style={styles.ratioGap} />
-          <View style={[styles.ratioFillGot, { flex: gotPct, backgroundColor: colors.accent.red }]} />
+          <View style={[styles.ratioFillGot, { flex: gotPct, backgroundColor: colors.accent.green }]} />
         </View>
       </View>
     </View>

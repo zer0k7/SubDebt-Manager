@@ -17,6 +17,7 @@ import { useDebts } from '../../hooks/useDebts';
 import { useCurrency } from '../../hooks/useCurrency';
 import { formatShortDate } from '../../utils/dateHelpers';
 import { getCurrencyByCode } from '../../constants/currencies';
+import { ContactSuggestionsStrip } from '../../components/owed/ContactSuggestionsStrip';
 
 export default function AddDebtModal() {
   const { colors } = useTheme();
@@ -72,6 +73,13 @@ export default function AddDebtModal() {
       </View>
       <FormScrollView contentContainerStyle={styles.content}>
           <GlassInput label="Person Name" placeholder="Who do you need to pay?" value={personName} onChangeText={setPersonName} error={errors.personName} />
+          <ContactSuggestionsStrip
+            query={personName}
+            onSelectContact={(name, phone) => {
+              setPersonName(name);
+              if (phone && !phoneNumber.trim()) setPhoneNumber(phone);
+            }}
+          />
           <GlassInput label="Phone (Optional)" placeholder="Contact number" value={phoneNumber} onChangeText={setPhoneNumber} keyboardType="phone-pad" />
           <GlassInput label="Amount (₹)" placeholder="0.00" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" error={errors.amount} />
           <GlassInput label="Purpose (Optional)" placeholder="What is this payment for?" value={purpose} onChangeText={setPurpose} />

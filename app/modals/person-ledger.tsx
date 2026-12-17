@@ -21,6 +21,7 @@ import { useSettings } from '../../context/SettingsContext';
 import { getAvatarColor, hexToRgba } from '../../utils/colorHelpers';
 import { buildPersonLedgers, LedgerDirection, PersonLedgerEvent } from '../../utils/personLedger';
 import { AmbientBackground } from '../../components/AmbientBackground';
+import { AppDatePicker } from '../../components/AppDatePicker';
 import { PersonLedgerChart } from '../../components/owed/PersonLedgerChart';
 import {
   QuickEntrySubmitPayload,
@@ -41,12 +42,14 @@ export default function PersonLedgerScreen() {
   const {
     debts,
     addDebt,
+    updateDebt,
     settlePersonDebtsFifo,
     refresh: refreshDebts,
   } = useDebts();
   const {
     credits,
     addCredit,
+    updateCredit,
     settlePersonCreditsFifo,
     refresh: refreshCredits,
   } = useCredits();
@@ -56,6 +59,7 @@ export default function PersonLedgerScreen() {
 
   const [entryDirection, setEntryDirection] = useState<LedgerDirection | null>(null);
   const [showConfetti, setShowConfetti] = useState(false);
+  const [showDuePicker, setShowDuePicker] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -116,6 +120,20 @@ export default function PersonLedgerScreen() {
     Linking.openURL(`tel:${ledger.phoneNumber}`).catch(() => {});
   };
 
+  const handleConfirmDueDate = async (selectedDate: Date) => {
+    setShowDuePicker(false);
+    if (!ledger) return;
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    const iso = selectedDate.toISOString();
+    if (ledger.netBalance >= 0 && ledger.openCredits.length > 0) {
+      await updateCredit(ledger.openCredits[0].id, { expectedReturnDate: iso });
+    } else if (ledger.openDebts.length > 0) {
+      await updateDebt(ledger.openDebts[0].id, { dueDate: iso });
+    } else if (ledger.openCredits.length > 0) {
+      await updateCredit(ledger.openCredits[0].id, { expectedReturnDate: iso });
+    }
+  };
+
   const handleSubmitQuickEntry = async (payload: QuickEntrySubmitPayload) => {
     const nowIso = new Date().toISOString();
     const targetName = displayName;
@@ -127,7 +145,7 @@ export default function PersonLedgerScreen() {
         const res = await settlePersonDebtsFifo(
           pKey,
           payload.amount,
-          payload.notes || 'Settled via Person Ledger',
+          payload.notes,
           (amt, cur) => convertAmount(amt, cur),
           (baseAmt, targetCur) => convertAmount(baseAmt, currencyCode, targetCur)
         );
@@ -173,7 +191,7 @@ export default function PersonLedgerScreen() {
         const res = await settlePersonCreditsFifo(
           pKey,
           payload.amount,
-          payload.notes || 'Collected via Person Ledger',
+          payload.notes,
           (amt, cur) => convertAmount(amt, cur),
           (baseAmt, targetCur) => convertAmount(baseAmt, currencyCode, targetCur)
         );
@@ -285,31 +303,36 @@ export default function PersonLedgerScreen() {
             <Text style={styles.heroKicker}>
               {isReceivable ? 'YOU WILL GET' : isPayable ? 'YOU WILL GIVE' : 'NET SETTLED'}
             </Text>
-            {ledger?.nextDueDate ? (
-              <View
+            {(ledger?.openCredits.length || 0) > 0 || (ledger?.openDebts.length || 0) > 0 ? (
+              <TouchableOpacity
                 style={[
                   styles.dueChip,
                   {
-                    backgroundColor: ledger.hasOverdue
+                    backgroundColor: ledger?.hasOverdue
                       ? `${colors.accent.red}1E`
-                      : `${colors.accent.amber}1E`,
+                      : `${colors.accent.blue}1A`,
                   },
                 ]}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setShowDuePicker(true);
+                }}
+                activeOpacity={0.8}
               >
                 <Ionicons
                   name="calendar-outline"
-                  size={11}
-                  color={ledger.hasOverdue ? colors.accent.red : colors.accent.amber}
+                  size={12}
+                  color={ledger?.hasOverdue ? colors.accent.red : colors.accent.blue}
                 />
                 <Text
                   style={[
                     styles.dueChipText,
-                    { color: ledger.hasOverdue ? colors.accent.red : colors.accent.amber },
+                    { color: ledger?.hasOverdue ? colors.accent.red : colors.accent.blue },
                   ]}
                 >
-                  Due {formatDate(ledger.nextDueDate)}
+                  {ledger?.nextDueDate ? `Due ${formatDate(ledger.nextDueDate)}` : 'Set Reminder'}
                 </Text>
-              </View>
+              </TouchableOpacity>
             ) : null}
           </View>
 
@@ -325,14 +348,14 @@ export default function PersonLedgerScreen() {
           <View style={styles.statsRow}>
             <View style={styles.statCol}>
               <Text style={styles.statLabel}>You Gave</Text>
-              <Text style={[styles.statVal, { color: colors.accent.green }]} numberOfLines={1}>
+              <Text style={[styles.statVal, { color: colors.accent.red }]} numberOfLines={1}>
                 {formatCurrency(ledger?.totalYouGave || 0, currencyCode)}
               </Text>
             </View>
             <View style={styles.statDivider} />
             <View style={styles.statCol}>
               <Text style={styles.statLabel}>You Got</Text>
-              <Text style={[styles.statVal, { color: colors.accent.red }]} numberOfLines={1}>
+              <Text style={[styles.statVal, { color: colors.accent.green }]} numberOfLines={1}>
                 {formatCurrency(ledger?.totalYouGot || 0, currencyCode)}
               </Text>
             </View>
@@ -469,6 +492,14 @@ export default function PersonLedgerScreen() {
         currencyCode={currencyCode}
         onClose={() => setEntryDirection(null)}
         onSubmit={handleSubmitQuickEntry}
+      />
+
+      <AppDatePicker
+        visible={showDuePicker}
+        date={ledger?.nextDueDate ? new Date(ledger.nextDueDate) : new Date(Date.now() + 7 * 86400000)}
+        minimumDate={new Date()}
+        onConfirm={handleConfirmDueDate}
+        onCancel={() => setShowDuePicker(false)}
       />
     </View>
   );
