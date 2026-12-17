@@ -1,20 +1,19 @@
-## SubDebt Manager v2.22.0
+## SubDebt Manager v2.23.0
 
 ![Platform](https://img.shields.io/badge/Platform-Android_ARM64-0D9488?style=flat-square&logo=android&logoColor=white)
-![Version](https://img.shields.io/badge/Release-v2.22.0-0284C7?style=flat-square)
+![Version](https://img.shields.io/badge/Release-v2.23.0-0284C7?style=flat-square)
 ![Vault](https://img.shields.io/badge/Security-AES_256_GCM-10B981?style=flat-square&logo=shield&logoColor=white)
 ![Cloud](https://img.shields.io/badge/Sync-Google_Drive_%7C_WebDAV-6366F1?style=flat-square&logo=googledrive&logoColor=white)
 
 > [!IMPORTANT]
-> Introduces the Encrypted Card & ID Wallet, verified Google Drive Cloud Backup, Multi Section PDF Reports, Banking Swipe Controls, and responsive layout fixes.
+> Fixes Google Drive backup issues, redesigns cloud backup logic with incremental sync and retention cleanup, and adds Home shortcuts plus a sliding tab capsule.
 
 ### What Changed
 
-1. **Card & ID Wallet:** Store Debit, Credit, Forex cards, IDs, and custom records sealed with device SecureStore keys, featuring per field copy, eye visibility toggles, card photos, and masked sharing.
-2. **Google Drive & Cloud Sync:** Native Google Drive backup using AES 256 GCM on Android Hermes, automatic token refresh, WebDAV sync, and cross device restore including Wallet items and photos.
-3. **Selective PDF Report Builder:** Generate combined or individual PDF statements across Spending, Banking, Debts, and Subscriptions with full bleed Light, Dark, and Emerald themes.
-4. **Banking Swipe & Long Notes:** Swipe Banking and Passbook entries to edit or delete, plus expanded multi line note blocks across Banking, Spending, and Receipt previews.
-5. **UI & Keyboard Fixes:** Fixed cold start tab header drops, compact device 2 column card grids, and keyboard aware scrolling across input modals.
+1. **Google Drive & Cloud Backup:** Fixed Google Drive sync and restore issues, then redesigned backup logic to upload only new or changed data. Receipt and card photos sync incrementally, old automatic backups and unused media are removed, and scheduled backups can run in the background.
+2. **Card & ID Wallet:** Fixed card image corruption, refreshed card themes and bank network marks, improved swipe actions, and completed masked secret sharing.
+3. **PDF Reports:** Fixed right side clipping and blank pages, added per section pagination, and improved contrast across Light, Dark, and Emerald themes.
+4. **Home & Navigation:** Added live Card Wallet and Settings shortcut cards on Home, placed a Settings button in every tab header, and added a sliding active tab capsule in the bottom bar.
 
 > [!TIP]
-> Back up and restore everything across devices from **Settings > Cloud Backup**.
+> Open **Settings > Cloud Backup** to connect Google Drive or WebDAV and keep your encrypted vault synced across devices.

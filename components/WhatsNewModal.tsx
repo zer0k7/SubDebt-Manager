@@ -28,34 +28,34 @@ export const WhatsNewModal: React.FC<WhatsNewModalProps> = ({ visible, onDismiss
 
   const features = [
     {
-      icon: 'wallet-outline',
-      color: '#0EA5E9',
-      title: 'Encrypted Card & ID Wallet',
-      desc: 'Store Debit, Credit, Forex cards, IDs, CVV, and ATM PINs offline with eye toggles, field copy, card photos, and masked sharing.',
-    },
-    {
       icon: 'logo-google',
       color: '#38BDF8',
-      title: 'Google Drive & WebDAV Sync',
-      desc: 'Sign in with Google to back up your full encrypted vault including cards, banks, receipts, and settings across devices.',
+      title: 'Google Drive Backup Fixed',
+      desc: 'Fixed Drive sync issues and redesigned backup logic. Only new or changed files upload, old backups clean up automatically, and daily backup can run in the background.',
+    },
+    {
+      icon: 'wallet-outline',
+      color: '#0EA5E9',
+      title: 'Card Wallet Fixes & Designs',
+      desc: 'Fixed card image corruption, added fresh card themes and bank network marks, improved swipe actions, and finished masked secret sharing.',
     },
     {
       icon: 'document-text-outline',
       color: '#10B981',
-      title: 'Multi Section PDF Reports',
-      desc: 'Generate clean PDF reports for Spending, Banking, Debts, and Subscriptions with high contrast Light, Dark, and Emerald themes.',
+      title: 'Cleaner PDF Reports',
+      desc: 'Fixed right side clipping and empty pages, added per section pagination, and improved contrast across Light, Dark, and Emerald themes.',
     },
     {
-      icon: 'swap-horizontal-outline',
+      icon: 'home-outline',
       color: '#8B5CF6',
-      title: 'Banking Swipe & Full Notes',
-      desc: 'Swipe any Banking entry to edit or delete, plus expanded multi line note cards in Banking, Spending, and Receipt previews.',
+      title: 'Home Shortcuts & Settings',
+      desc: 'See your Card Wallet count, cloud sync status, and last backup on Home, with a Settings button on every tab.',
     },
     {
-      icon: 'phone-portrait-outline',
+      icon: 'albums-outline',
       color: '#0D9488',
-      title: 'Responsive UI & Stability',
-      desc: 'Eliminated cold start header jumps across tabs, fixed small screen utility grid wrapping, and added keyboard safe form scrolling.',
+      title: 'Sliding Tab Capsule',
+      desc: 'The active bottom tab capsule now slides smoothly between tabs when you navigate.',
     },
   ];
 
@@ -72,11 +72,11 @@ export const WhatsNewModal: React.FC<WhatsNewModalProps> = ({ visible, onDismiss
               />
             </View>
             <View style={styles.versionBadge}>
-              <Text style={styles.versionBadgeText}>WHAT IS NEW IN v2.22.0</Text>
+              <Text style={styles.versionBadgeText}>WHAT IS NEW IN v2.23.0</Text>
             </View>
-            <Text style={styles.heroTitle}>Card Vault & Cloud Sync</Text>
+            <Text style={styles.heroTitle}>Smarter Sync & Cleaner UI</Text>
             <Text style={styles.heroSubtitle}>
-              Encrypted Card and ID Wallet, native Google Drive sync, custom PDF reports, and responsive UI upgrades.
+              Google Drive backup fixes, faster incremental sync, cleaner PDF reports, wallet fixes, Home shortcuts, and a sliding tab capsule.
             </Text>
           </View>
 
