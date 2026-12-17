@@ -3,6 +3,7 @@ import { storage } from '../storage/mmkv';
 import { STORAGE_KEYS } from '../storage/keys';
 import * as Crypto from 'expo-crypto';
 import { scheduleDebtReminder, cancelNotification, rescheduleDailyReminder } from '../utils/notificationHelpers';
+import { subscribeVaultRestored } from '../utils/vaultEvents';
 
 export type ConvertFn = (amount: number, fromCurrency: string) => number;
 
@@ -63,6 +64,10 @@ export const useDebts = () => {
 
   useEffect(() => {
     loadDebts();
+    const unsub = subscribeVaultRestored(() => {
+      loadDebts();
+    });
+    return unsub;
   }, [loadDebts]);
 
   const saveDebts = useCallback((debtsList: Debt[]) => {
@@ -194,6 +199,82 @@ export const useDebts = () => {
     saveDebts(updated);
   }, [debts, saveDebts]);
 
+  const settlePersonDebtsFifo = useCallback(async (
+    personKey: string,
+    totalPaymentInBase: number,
+    notes: string | undefined,
+    convertFn: ConvertFn,
+    fromBaseFn: (amountInBase: number, targetCurrency: string) => number
+  ): Promise<{ appliedInBase: number; excessInBase: number; settledIds: string[] }> => {
+    let remainingInBase = totalPaymentInBase;
+    const normalizedTarget = personKey.trim().toLowerCase().replace(/\s+/g, ' ');
+
+    const openIndices = debts
+      .map((debt, index) => ({ debt, index }))
+      .filter(
+        ({ debt }) =>
+          !debt.isPaid &&
+          debt.personName.trim().toLowerCase().replace(/\s+/g, ' ') === normalizedTarget
+      )
+      .sort((a, b) => new Date(a.debt.takenDate || a.debt.createdAt).getTime() - new Date(b.debt.takenDate || b.debt.createdAt).getTime());
+
+    const updatesByIndex = new Map<number, Debt>();
+    const settledIds: string[] = [];
+    const nowIso = new Date().toISOString();
+
+    for (const { debt, index } of openIndices) {
+      if (remainingInBase <= 0.005) break;
+      const openNative = Math.max(0, debt.amount - (debt.payments || []).reduce((s, p) => s + p.amount, 0));
+      const openInBase = convertFn(openNative, debt.currency);
+      if (openInBase <= 0) continue;
+
+      const allocateBase = Math.min(remainingInBase, openInBase);
+      const isFullRow = allocateBase >= openInBase - 0.005;
+      const allocateNative = isFullRow ? openNative : Number(fromBaseFn(allocateBase, debt.currency).toFixed(2));
+
+      if (allocateNative <= 0) continue;
+
+      const newPayment: DebtPayment = {
+        id: Crypto.randomUUID(),
+        amount: allocateNative,
+        paidDate: nowIso,
+        notes,
+      };
+      const payments = [...(debt.payments || []), newPayment];
+      const remainingAfter = debt.amount - payments.reduce((s, p) => s + p.amount, 0);
+      const isPaid = remainingAfter <= 0.01;
+
+      if (isPaid && debt.notificationId) {
+        await cancelNotification(debt.notificationId);
+      }
+
+      if (isPaid) {
+        settledIds.push(debt.id);
+      }
+
+      updatesByIndex.set(index, {
+        ...debt,
+        payments,
+        isPaid,
+        paidDate: isPaid ? nowIso : debt.paidDate,
+        notificationId: isPaid ? undefined : debt.notificationId,
+      });
+
+      remainingInBase = Math.max(0, remainingInBase - allocateBase);
+    }
+
+    if (updatesByIndex.size > 0) {
+      const nextList = debts.map((debt, index) => updatesByIndex.get(index) || debt);
+      saveDebts(nextList);
+    }
+
+    return {
+      appliedInBase: totalPaymentInBase - remainingInBase,
+      excessInBase: remainingInBase,
+      settledIds,
+    };
+  }, [debts, saveDebts]);
+
   const deletePayment = useCallback((debtId: string, paymentId: string) => {
     const updated = debts.map((debt) => {
       if (debt.id === debtId) {
@@ -270,6 +351,7 @@ export const useDebts = () => {
     markDebtAsPaid,
     markDebtAsUnpaid,
     addPayment,
+    settlePersonDebtsFifo,
     deletePayment,
     getRemainingAmount,
     getDebtById,

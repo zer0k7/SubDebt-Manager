@@ -3,6 +3,7 @@ import { storage } from '../storage/mmkv';
 import { STORAGE_KEYS } from '../storage/keys';
 import * as Crypto from 'expo-crypto';
 import { scheduleDebtReminder, cancelNotification, rescheduleDailyReminder } from '../utils/notificationHelpers';
+import { subscribeVaultRestored } from '../utils/vaultEvents';
 
 export type ConvertFn = (amount: number, fromCurrency: string) => number;
 
@@ -63,6 +64,10 @@ export const useCredits = () => {
 
   useEffect(() => {
     loadCredits();
+    const unsub = subscribeVaultRestored(() => {
+      loadCredits();
+    });
+    return unsub;
   }, [loadCredits]);
 
   const saveCredits = useCallback((creditsList: Credit[]) => {
@@ -194,6 +199,82 @@ export const useCredits = () => {
     saveCredits(updated);
   }, [credits, saveCredits]);
 
+  const settlePersonCreditsFifo = useCallback(async (
+    personKey: string,
+    totalReceivedInBase: number,
+    notes: string | undefined,
+    convertFn: ConvertFn,
+    fromBaseFn: (amountInBase: number, targetCurrency: string) => number
+  ): Promise<{ appliedInBase: number; excessInBase: number; settledIds: string[] }> => {
+    let remainingInBase = totalReceivedInBase;
+    const normalizedTarget = personKey.trim().toLowerCase().replace(/\s+/g, ' ');
+
+    const openIndices = credits
+      .map((credit, index) => ({ credit, index }))
+      .filter(
+        ({ credit }) =>
+          !credit.isReturned &&
+          credit.personName.trim().toLowerCase().replace(/\s+/g, ' ') === normalizedTarget
+      )
+      .sort((a, b) => new Date(a.credit.lentDate || a.credit.createdAt).getTime() - new Date(b.credit.lentDate || b.credit.createdAt).getTime());
+
+    const updatesByIndex = new Map<number, Credit>();
+    const settledIds: string[] = [];
+    const nowIso = new Date().toISOString();
+
+    for (const { credit, index } of openIndices) {
+      if (remainingInBase <= 0.005) break;
+      const openNative = Math.max(0, credit.amount - (credit.payments || []).reduce((s, p) => s + p.amount, 0));
+      const openInBase = convertFn(openNative, credit.currency);
+      if (openInBase <= 0) continue;
+
+      const allocateBase = Math.min(remainingInBase, openInBase);
+      const isFullRow = allocateBase >= openInBase - 0.005;
+      const allocateNative = isFullRow ? openNative : Number(fromBaseFn(allocateBase, credit.currency).toFixed(2));
+
+      if (allocateNative <= 0) continue;
+
+      const newPayment: CreditPayment = {
+        id: Crypto.randomUUID(),
+        amount: allocateNative,
+        returnedDate: nowIso,
+        notes,
+      };
+      const payments = [...(credit.payments || []), newPayment];
+      const remainingAfter = credit.amount - payments.reduce((s, p) => s + p.amount, 0);
+      const isReturned = remainingAfter <= 0.01;
+
+      if (isReturned && credit.notificationId) {
+        await cancelNotification(credit.notificationId);
+      }
+
+      if (isReturned) {
+        settledIds.push(credit.id);
+      }
+
+      updatesByIndex.set(index, {
+        ...credit,
+        payments,
+        isReturned,
+        returnedDate: isReturned ? nowIso : credit.returnedDate,
+        notificationId: isReturned ? undefined : credit.notificationId,
+      });
+
+      remainingInBase = Math.max(0, remainingInBase - allocateBase);
+    }
+
+    if (updatesByIndex.size > 0) {
+      const nextList = credits.map((credit, index) => updatesByIndex.get(index) || credit);
+      saveCredits(nextList);
+    }
+
+    return {
+      appliedInBase: totalReceivedInBase - remainingInBase,
+      excessInBase: remainingInBase,
+      settledIds,
+    };
+  }, [credits, saveCredits]);
+
   const deletePayment = useCallback((creditId: string, paymentId: string) => {
     const updated = credits.map((credit) => {
       if (credit.id === creditId) {
@@ -270,6 +351,7 @@ export const useCredits = () => {
     markCreditAsReturned,
     markCreditAsPending,
     addPayment,
+    settlePersonCreditsFifo,
     deletePayment,
     getRemainingAmount,
     getCreditById,
