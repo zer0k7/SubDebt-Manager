@@ -12,6 +12,14 @@ export interface AccountStatementExportData {
   endDate?: string;
 }
 
+const escapeHtml = (value: unknown): string =>
+  String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
 export const exportAccountStatementToPDF = async (
   data: AccountStatementExportData
 ): Promise<string | null> => {
@@ -69,15 +77,15 @@ export const exportAccountStatementToPDF = async (
 
       return `
         <tr>
-          <td><div class="date-text">${dateStr}</div></td>
+          <td><div class="date-text">${escapeHtml(dateStr)}</div></td>
           <td>
-            <div class="category-name">${t.category}</div>
-            ${t.reasonNotes ? `<div class="reason-notes">${t.reasonNotes}</div>` : ''}
+            <div class="category-name">${escapeHtml(t.category)}</div>
+            ${t.reasonNotes ? `<div class="reason-notes">${escapeHtml(t.reasonNotes)}</div>` : ''}
           </td>
           <td><span class="${typeClass}">${typeLabel}</span></td>
-          <td class="num-col debit-text">${isDebit ? formatCurrency(t.amount, account.currency) : '-'}</td>
-          <td class="num-col credit-text">${isCredit || isTransferIn ? formatCurrency(t.amount, account.currency) : '-'}</td>
-          <td class="num-col balance-text">${formatCurrency(rowBalance, account.currency)}</td>
+          <td class="num-col debit-text">${isDebit ? escapeHtml(formatCurrency(t.amount, account.currency)) : '-'}</td>
+          <td class="num-col credit-text">${isCredit || isTransferIn ? escapeHtml(formatCurrency(t.amount, account.currency)) : '-'}</td>
+          <td class="num-col balance-text">${escapeHtml(formatCurrency(rowBalance, account.currency))}</td>
         </tr>
       `;
     })
@@ -92,91 +100,126 @@ export const exportAccountStatementToPDF = async (
         <style>
           @page {
             size: A4 portrait;
-            margin: 18mm 14mm 18mm 14mm;
+            margin: 11mm 10mm;
+            background-color: ${isDarkTheme ? '#0B1120' : '#FFFFFF'};
           }
           * {
             box-sizing: border-box;
+            margin: 0;
+            padding: 0;
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
           }
+          html {
+            width: 100%;
+            background-color: ${isDarkTheme ? '#0B1120' : '#FFFFFF'};
+          }
           body {
+            width: 100%;
+            max-width: 100%;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            background-color: ${isDarkTheme ? '#000000' : '#FFFFFF'};
-            color: ${isDarkTheme ? '#FFFFFF' : '#0F172A'};
+            background-color: ${isDarkTheme ? '#0B1120' : '#FFFFFF'};
+            color: ${isDarkTheme ? '#F8FAFC' : '#0F172A'};
             margin: 0;
-            padding: 24px;
-            font-size: 11px;
+            padding: 0;
+            font-size: 9.5pt;
             line-height: 1.4;
+            overflow-x: hidden;
           }
           .header-box {
-            border-bottom: 2px solid ${isDarkTheme ? '#27272A' : '#E2E8F0'};
-            padding-bottom: 16px;
-            margin-bottom: 20px;
+            border-bottom: 2px solid ${isDarkTheme ? '#334155' : '#E2E8F0'};
+            padding-bottom: 12px;
+            margin-bottom: 14px;
             display: flex;
             justify-content: space-between;
             align-items: flex-start;
+            gap: 12px;
+            break-inside: avoid;
+            page-break-inside: avoid;
+          }
+          .title-area {
+            flex: 1;
+            min-width: 0;
           }
           .title-area h1 {
             margin: 0;
-            font-size: 22px;
+            font-size: 16pt;
             font-weight: 800;
-            letter-spacing: -0.5px;
+            letter-spacing: -0.4px;
           }
           .title-area p {
             margin: 4px 0 0 0;
-            color: ${isDarkTheme ? '#94A3B8' : '#64748B'};
-            font-size: 11px;
+            color: ${isDarkTheme ? '#94A3B8' : '#475569'};
+            font-size: 8.5pt;
             font-weight: 500;
+            overflow-wrap: anywhere;
           }
           .meta-info {
             text-align: right;
-            font-size: 10px;
-            color: ${isDarkTheme ? '#94A3B8' : '#64748B'};
+            font-size: 8pt;
+            color: ${isDarkTheme ? '#94A3B8' : '#475569'};
+            flex-shrink: 0;
           }
           .stats-grid {
             display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 12px;
-            margin-bottom: 24px;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 10px;
+            width: 100%;
+            margin-bottom: 16px;
           }
           .stat-card {
-            background-color: ${isDarkTheme ? '#0D0D12' : '#F8FAFC'};
-            border: 1px solid ${isDarkTheme ? '#27272A' : '#E2E8F0'};
+            min-width: 0;
+            background-color: ${isDarkTheme ? '#111827' : '#F8FAFC'};
+            border: 1px solid ${isDarkTheme ? '#334155' : '#CBD5E1'};
             border-radius: 10px;
-            padding: 12px;
+            padding: 10px;
+            break-inside: avoid;
+            page-break-inside: avoid;
           }
           .stat-label {
-            font-size: 9px;
+            font-size: 7pt;
             font-weight: 700;
             letter-spacing: 0.5px;
-            color: ${isDarkTheme ? '#94A3B8' : '#64748B'};
+            color: ${isDarkTheme ? '#94A3B8' : '#475569'};
             text-transform: uppercase;
             margin-bottom: 4px;
           }
           .stat-val {
-            font-size: 15px;
+            font-size: 12pt;
             font-weight: 800;
+            overflow-wrap: break-word;
           }
           table {
             width: 100%;
+            max-width: 100%;
+            table-layout: fixed;
             border-collapse: collapse;
-            font-size: 10.5px;
+            font-size: 8.5pt;
+          }
+          thead {
+            display: table-header-group;
+          }
+          tr {
+            break-inside: avoid;
+            page-break-inside: avoid;
           }
           th {
-            background-color: ${isDarkTheme ? '#14141B' : '#F1F5F9'};
-            color: ${isDarkTheme ? '#94A3B8' : '#475569'};
+            background-color: ${isDarkTheme ? '#1E293B' : '#F1F5F9'};
+            color: ${isDarkTheme ? '#CBD5E1' : '#334155'};
             text-align: left;
-            padding: 9px 10px;
-            font-size: 9.5px;
+            padding: 7px 8px;
+            font-size: 7.5pt;
             text-transform: uppercase;
-            letter-spacing: 0.5px;
+            letter-spacing: 0.4px;
             font-weight: 700;
-            border-bottom: 1.5px solid ${isDarkTheme ? '#27272A' : '#CBD5E1'};
+            border-bottom: 1.5px solid ${isDarkTheme ? '#334155' : '#CBD5E1'};
           }
           td {
-            padding: 9px 10px;
-            border-bottom: 1px solid ${isDarkTheme ? '#1E1E24' : '#F1F5F9'};
+            padding: 7px 8px;
+            border-bottom: 1px solid ${isDarkTheme ? '#1E293B' : '#E2E8F0'};
             vertical-align: top;
+            overflow-wrap: anywhere;
+            word-break: break-word;
           }
           .date-text {
             font-weight: 600;
@@ -239,11 +282,11 @@ export const exportAccountStatementToPDF = async (
         <div class="header-box">
           <div class="title-area">
             <h1>ACCOUNT PASSBOOK STATEMENT</h1>
-            <p>${account.name} ${account.accountNumberMasked ? `· ${account.accountNumberMasked}` : ''} · ${account.accountType.toUpperCase()}</p>
+            <p>${escapeHtml(account.name)} ${account.accountNumberMasked ? `· ${escapeHtml(account.accountNumberMasked)}` : ''} · ${escapeHtml(account.accountType.toUpperCase())}</p>
           </div>
           <div class="meta-info">
-            <div><strong>Generated:</strong> ${generatedAt}</div>
-            <div><strong>Scope:</strong> ${periodLabel}</div>
+            <div><strong>Generated:</strong> ${escapeHtml(generatedAt)}</div>
+            <div><strong>Scope:</strong> ${escapeHtml(periodLabel)}</div>
           </div>
         </div>
 
@@ -292,6 +335,8 @@ export const exportAccountStatementToPDF = async (
   try {
     const { uri } = await Print.printToFileAsync({
       html,
+      width: 595,
+      height: 842,
       base64: false,
     });
 

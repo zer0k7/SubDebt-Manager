@@ -135,6 +135,8 @@ export const exportSpendingToPDF = async (data: PDFExportData): Promise<PDFExpor
   try {
     const { uri } = await Print.printToFileAsync({
       html: htmlContent,
+      width: 595,
+      height: 842,
       base64: false,
     });
 

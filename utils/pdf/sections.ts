@@ -153,7 +153,7 @@ export const renderSummaryKpis = (data: PDFExportData): string => {
   };
 
   return `
-    <div class="stats-grid" style="grid-template-columns: repeat(${visibleCards.length}, 1fr);">
+    <div class="stats-grid" style="grid-template-columns: repeat(${visibleCards.length}, minmax(0, 1fr));">
       ${visibleCards
         .map(
           (card) => `
@@ -225,19 +225,13 @@ export const renderSpendingSection = (data: PDFExportData): string => {
     .join('');
 
   return `
-    <div class="section-grid">
-      <div class="panel">
-        <div class="panel-header">
-          <div class="panel-title">Spending by Category</div>
-          <span class="panel-count">${spending.categoryTotals.length} categories</span>
-        </div>
-        ${categoryRowsHTML || '<p class="empty-msg">No spending records in this period.</p>'}
+    <section class="report-section">
+      <div class="section-banner">
+        <div class="section-banner-title">Spending & Expenses</div>
+        <span class="section-banner-tag">${spending.entries.length} entries</span>
       </div>
 
-      <div class="panel">
-        <div class="panel-header">
-          <div class="panel-title">Spending Summary</div>
-        </div>
+      <div class="insights-row">
         <div class="insight-box">
           <div class="insight-title">Top Category</div>
           <div class="insight-body">
@@ -247,7 +241,7 @@ export const renderSpendingSection = (data: PDFExportData): string => {
                     formatCurrency(spending.categoryTotals[0].total, currencyCode)
                   )}</strong> (${Math.round(
                     (spending.categoryTotals[0].total / (spending.totalAmount || 1)) * 100
-                  )}% of total outflow).`
+                  )}% of outflow).`
                 : 'No spending recorded in this range.'
             }
           </div>
@@ -257,7 +251,7 @@ export const renderSpendingSection = (data: PDFExportData): string => {
           <div class="insight-body">
             ${
               spending.highestDay.date
-                ? `Peak outflow recorded on <strong>${escapeHtml(
+                ? `Peak outflow on <strong>${escapeHtml(
                     formatShortDateStr(spending.highestDay.date)
                   )}</strong> totaling <strong>${escapeHtml(
                     formatCurrency(spending.highestDay.total, currencyCode)
@@ -274,34 +268,46 @@ export const renderSpendingSection = (data: PDFExportData): string => {
                 spending.entries.length > 0 ? spending.totalAmount / spending.entries.length : 0,
                 currencyCode
               )
-            )}</strong> average per transaction across ${spending.entries.length} entries.
+            )}</strong> avg across ${spending.entries.length} entries.
           </div>
         </div>
       </div>
-    </div>
 
-    <div class="ledger-table-panel">
-      <div class="panel-header">
-        <div class="panel-title">Expense Ledger</div>
-        <span class="panel-count">${spending.entries.length} entries</span>
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">Spending by Category</div>
+          <span class="panel-count">${spending.categoryTotals.length} categories</span>
+        </div>
+        ${
+          categoryRowsHTML
+            ? `<div class="category-grid">${categoryRowsHTML}</div>`
+            : '<p class="empty-msg">No spending records in this period.</p>'
+        }
       </div>
-      <table class="ledger-table">
-        <thead>
-          <tr>
-            <th style="width: 15%;">Date</th>
-            <th style="width: 43%;">Description</th>
-            <th style="width: 22%;">Category</th>
-            <th style="width: 20%;" class="text-right">Amount</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${
-            entryRowsHTML ||
-            '<tr><td colspan="4" class="empty-msg">No expenses recorded in this date range.</td></tr>'
-          }
-        </tbody>
-      </table>
-    </div>
+
+      <div class="ledger-table-panel">
+        <div class="panel-header">
+          <div class="panel-title">Expense Ledger</div>
+          <span class="panel-count">${spending.entries.length} entries</span>
+        </div>
+        <table class="ledger-table">
+          <thead>
+            <tr>
+              <th style="width: 15%;">Date</th>
+              <th style="width: 43%;">Description</th>
+              <th style="width: 22%;">Category</th>
+              <th style="width: 20%;" class="text-right">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${
+              entryRowsHTML ||
+              '<tr><td colspan="4" class="empty-msg">No expenses recorded in this date range.</td></tr>'
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
   `;
 };
 
@@ -371,52 +377,59 @@ export const renderBankingSection = (data: PDFExportData): string => {
     .join('');
 
   return `
-    <div class="ledger-table-panel">
-      <div class="panel-header">
-        <div class="panel-title">Bank & Reserve Accounts</div>
-        <span class="panel-count">${banking.accounts.length} accounts</span>
+    <section class="report-section">
+      <div class="section-banner">
+        <div class="section-banner-title">Banking & Passbook</div>
+        <span class="section-banner-tag">${banking.accounts.length} accounts · ${banking.transactions.length} entries</span>
       </div>
-      <table class="ledger-table">
-        <thead>
-          <tr>
-            <th style="width: 42%;">Account</th>
-            <th style="width: 18%;">Type</th>
-            <th style="width: 18%;">Period Activity</th>
-            <th style="width: 22%;" class="text-right">Current Balance</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${
-            accountRowsHTML ||
-            '<tr><td colspan="4" class="empty-msg">No active bank or reserve accounts found.</td></tr>'
-          }
-        </tbody>
-      </table>
-    </div>
 
-    <div class="ledger-table-panel">
-      <div class="panel-header">
-        <div class="panel-title">Passbook Transactions</div>
-        <span class="panel-count">${banking.transactions.length} transactions</span>
+      <div class="ledger-table-panel">
+        <div class="panel-header">
+          <div class="panel-title">Bank & Reserve Accounts</div>
+          <span class="panel-count">${banking.accounts.length} accounts</span>
+        </div>
+        <table class="ledger-table">
+          <thead>
+            <tr>
+              <th style="width: 42%;">Account</th>
+              <th style="width: 18%;">Type</th>
+              <th style="width: 18%;">Period Activity</th>
+              <th style="width: 22%;" class="text-right">Current Balance</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${
+              accountRowsHTML ||
+              '<tr><td colspan="4" class="empty-msg">No active bank or reserve accounts found.</td></tr>'
+            }
+          </tbody>
+        </table>
       </div>
-      <table class="ledger-table">
-        <thead>
-          <tr>
-            <th style="width: 14%;">Date</th>
-            <th style="width: 36%;">Details & Account</th>
-            <th style="width: 16%;">Type</th>
-            <th style="width: 17%;" class="text-right">Amount</th>
-            <th style="width: 17%;" class="text-right">Balance</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${
-            txRowsHTML ||
-            '<tr><td colspan="5" class="empty-msg">No passbook transactions found in this period.</td></tr>'
-          }
-        </tbody>
-      </table>
-    </div>
+
+      <div class="ledger-table-panel">
+        <div class="panel-header">
+          <div class="panel-title">Passbook Transactions</div>
+          <span class="panel-count">${banking.transactions.length} transactions</span>
+        </div>
+        <table class="ledger-table">
+          <thead>
+            <tr>
+              <th style="width: 14%;">Date</th>
+              <th style="width: 36%;">Details & Account</th>
+              <th style="width: 16%;">Type</th>
+              <th style="width: 17%;" class="text-right">Amount</th>
+              <th style="width: 17%;" class="text-right">Balance</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${
+              txRowsHTML ||
+              '<tr><td colspan="5" class="empty-msg">No passbook transactions found in this period.</td></tr>'
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
   `;
 };
 
@@ -476,53 +489,60 @@ export const renderDebtsCreditsSection = (data: PDFExportData): string => {
     .join('');
 
   return `
-    <div class="ledger-table-panel">
-      <div class="panel-header">
-        <div class="panel-title">Debts Ledger (Owed to Others)</div>
-        <span class="panel-count">${debtsCredits.debts.length} records</span>
+    <section class="report-section">
+      <div class="section-banner">
+        <div class="section-banner-title">Debts & Credits Ledger</div>
+        <span class="section-banner-tag">${debtsCredits.debts.length + debtsCredits.credits.length} records</span>
       </div>
-      <table class="ledger-table">
-        <thead>
-          <tr>
-            <th style="width: 34%;">Counterparty</th>
-            <th style="width: 16%;">Status</th>
-            <th style="width: 16%;">Due Date</th>
-            <th style="width: 17%;" class="text-right">Total</th>
-            <th style="width: 17%;" class="text-right">Remaining</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${
-            debtsRowsHTML ||
-            '<tr><td colspan="5" class="empty-msg">No debt records found.</td></tr>'
-          }
-        </tbody>
-      </table>
-    </div>
 
-    <div class="ledger-table-panel">
-      <div class="panel-header">
-        <div class="panel-title">Credits Ledger (Owed to You)</div>
-        <span class="panel-count">${debtsCredits.credits.length} records</span>
+      <div class="ledger-table-panel">
+        <div class="panel-header">
+          <div class="panel-title">Debts Ledger (Owed to Others)</div>
+          <span class="panel-count">${debtsCredits.debts.length} records</span>
+        </div>
+        <table class="ledger-table">
+          <thead>
+            <tr>
+              <th style="width: 34%;">Counterparty</th>
+              <th style="width: 16%;">Status</th>
+              <th style="width: 16%;">Due Date</th>
+              <th style="width: 17%;" class="text-right">Total</th>
+              <th style="width: 17%;" class="text-right">Remaining</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${
+              debtsRowsHTML ||
+              '<tr><td colspan="5" class="empty-msg">No debt records found.</td></tr>'
+            }
+          </tbody>
+        </table>
       </div>
-      <table class="ledger-table">
-        <thead>
-          <tr>
-            <th style="width: 34%;">Counterparty</th>
-            <th style="width: 16%;">Status</th>
-            <th style="width: 16%;">Return Date</th>
-            <th style="width: 17%;" class="text-right">Total</th>
-            <th style="width: 17%;" class="text-right">Remaining</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${
-            creditsRowsHTML ||
-            '<tr><td colspan="5" class="empty-msg">No credit records found.</td></tr>'
-          }
-        </tbody>
-      </table>
-    </div>
+
+      <div class="ledger-table-panel">
+        <div class="panel-header">
+          <div class="panel-title">Credits Ledger (Owed to You)</div>
+          <span class="panel-count">${debtsCredits.credits.length} records</span>
+        </div>
+        <table class="ledger-table">
+          <thead>
+            <tr>
+              <th style="width: 34%;">Counterparty</th>
+              <th style="width: 16%;">Status</th>
+              <th style="width: 16%;">Return Date</th>
+              <th style="width: 17%;" class="text-right">Total</th>
+              <th style="width: 17%;" class="text-right">Remaining</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${
+              creditsRowsHTML ||
+              '<tr><td colspan="5" class="empty-msg">No credit records found.</td></tr>'
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
   `;
 };
 
@@ -549,30 +569,37 @@ export const renderSubscriptionsSection = (data: PDFExportData): string => {
     .join('');
 
   return `
-    <div class="ledger-table-panel">
-      <div class="panel-header">
-        <div class="panel-title">Subscriptions Schedule</div>
-        <span class="panel-count">${subscriptions.activeCount} active · ${escapeHtml(
+    <section class="report-section">
+      <div class="section-banner">
+        <div class="section-banner-title">Recurring Subscriptions</div>
+        <span class="section-banner-tag">${subscriptions.activeCount} active</span>
+      </div>
+
+      <div class="ledger-table-panel">
+        <div class="panel-header">
+          <div class="panel-title">Subscriptions Schedule</div>
+          <span class="panel-count">${subscriptions.activeCount} active · ${escapeHtml(
     formatCurrency(subscriptions.monthlyRunRate, currencyCode)
   )}/mo</span>
+        </div>
+        <table class="ledger-table">
+          <thead>
+            <tr>
+              <th style="width: 34%;">Service</th>
+              <th style="width: 16%;">Cycle</th>
+              <th style="width: 15%;">Status</th>
+              <th style="width: 17%;">Next Renewal</th>
+              <th style="width: 18%;" class="text-right">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${
+              subsRowsHTML ||
+              '<tr><td colspan="5" class="empty-msg">No recurring subscriptions recorded.</td></tr>'
+            }
+          </tbody>
+        </table>
       </div>
-      <table class="ledger-table">
-        <thead>
-          <tr>
-            <th style="width: 34%;">Service</th>
-            <th style="width: 16%;">Cycle</th>
-            <th style="width: 15%;">Status</th>
-            <th style="width: 17%;">Next Renewal</th>
-            <th style="width: 18%;" class="text-right">Amount</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${
-            subsRowsHTML ||
-            '<tr><td colspan="5" class="empty-msg">No recurring subscriptions recorded.</td></tr>'
-          }
-        </tbody>
-      </table>
-    </div>
+    </section>
   `;
 };
