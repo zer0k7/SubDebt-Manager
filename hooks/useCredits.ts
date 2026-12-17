@@ -70,9 +70,9 @@ export const useCredits = () => {
     return unsub;
   }, [loadCredits]);
 
-  const saveCredits = useCallback((creditsList: Credit[]) => {
-    storage.set(STORAGE_KEYS.CREDITS, JSON.stringify(creditsList));
+  const saveCredits = useCallback(async (creditsList: Credit[]) => {
     setCredits(creditsList);
+    await storage.set(STORAGE_KEYS.CREDITS, JSON.stringify(creditsList));
     rescheduleDailyReminder().catch(() => {});
   }, []);
 
@@ -93,7 +93,7 @@ export const useCredits = () => {
     };
 
     const updated = [newCredit, ...credits];
-    saveCredits(updated);
+    await saveCredits(updated);
     return newCredit;
   }, [credits, saveCredits]);
 
@@ -126,7 +126,7 @@ export const useCredits = () => {
     const updated = credits.map((credit) =>
       credit.id === id ? { ...credit, ...updates, notificationId: newNotificationId } : credit
     );
-    saveCredits(updated);
+    await saveCredits(updated);
   }, [credits, saveCredits]);
 
   const deleteCredit = useCallback(async (id: string) => {
@@ -265,7 +265,7 @@ export const useCredits = () => {
 
     if (updatesByIndex.size > 0) {
       const nextList = credits.map((credit, index) => updatesByIndex.get(index) || credit);
-      saveCredits(nextList);
+      await saveCredits(nextList);
     }
 
     return {

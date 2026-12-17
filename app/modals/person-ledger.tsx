@@ -40,14 +40,14 @@ export default function PersonLedgerScreen() {
   }>();
 
   const {
-    debts,
+    rawDebts,
     addDebt,
     updateDebt,
     settlePersonDebtsFifo,
     refresh: refreshDebts,
   } = useDebts();
   const {
-    credits,
+    rawCredits,
     addCredit,
     updateCredit,
     settlePersonCreditsFifo,
@@ -70,9 +70,9 @@ export default function PersonLedgerScreen() {
   );
 
   const ledger = useMemo(() => {
-    const all = buildPersonLedgers(debts, credits, (amt, cur) => convertAmount(amt, cur));
+    const all = buildPersonLedgers(rawDebts, rawCredits, (amt, cur) => convertAmount(amt, cur));
     return all.find((item) => item.personKey === personKey) || null;
-  }, [debts, credits, personKey, convertAmount]);
+  }, [rawDebts, rawCredits, personKey, convertAmount]);
 
   const displayName = ledger?.displayName || fallbackName || 'Contact Ledger';
   const avatarColor = getAvatarColor(displayName);

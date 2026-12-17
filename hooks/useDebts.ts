@@ -70,9 +70,9 @@ export const useDebts = () => {
     return unsub;
   }, [loadDebts]);
 
-  const saveDebts = useCallback((debtsList: Debt[]) => {
-    storage.set(STORAGE_KEYS.DEBTS, JSON.stringify(debtsList));
+  const saveDebts = useCallback(async (debtsList: Debt[]) => {
     setDebts(debtsList);
+    await storage.set(STORAGE_KEYS.DEBTS, JSON.stringify(debtsList));
     rescheduleDailyReminder().catch(() => {});
   }, []);
 
@@ -93,7 +93,7 @@ export const useDebts = () => {
     };
 
     const updated = [newDebt, ...debts];
-    saveDebts(updated);
+    await saveDebts(updated);
     return newDebt;
   }, [debts, saveDebts]);
 
@@ -126,7 +126,7 @@ export const useDebts = () => {
     const updated = debts.map((debt) =>
       debt.id === id ? { ...debt, ...updates, notificationId: newNotificationId } : debt
     );
-    saveDebts(updated);
+    await saveDebts(updated);
   }, [debts, saveDebts]);
 
   const deleteDebt = useCallback(async (id: string) => {
@@ -265,7 +265,7 @@ export const useDebts = () => {
 
     if (updatesByIndex.size > 0) {
       const nextList = debts.map((debt, index) => updatesByIndex.get(index) || debt);
-      saveDebts(nextList);
+      await saveDebts(nextList);
     }
 
     return {

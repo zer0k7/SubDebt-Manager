@@ -17,19 +17,19 @@ export const ContactSuggestionsStrip: React.FC<ContactSuggestionsStripProps> = (
   onSelectContact,
 }) => {
   const { colors } = useTheme();
-  const { debts } = useDebts();
-  const { credits } = useCredits();
+  const { rawDebts } = useDebts();
+  const { rawCredits } = useCredits();
   const { convertAmount } = useCurrency();
   const styles = getStyles(colors);
 
   const suggestions = useMemo(() => {
-    const ledgers = buildPersonLedgers(debts, credits, (amt, cur) => convertAmount(amt, cur));
+    const ledgers = buildPersonLedgers(rawDebts, rawCredits, (amt, cur) => convertAmount(amt, cur));
     const trimmed = query.trim().toLowerCase();
     const filtered = trimmed
       ? ledgers.filter((l) => l.displayName.toLowerCase().includes(trimmed))
       : ledgers;
     return filtered.slice(0, 8);
-  }, [debts, credits, query, convertAmount]);
+  }, [rawDebts, rawCredits, query, convertAmount]);
 
   if (suggestions.length === 0) return null;
 
