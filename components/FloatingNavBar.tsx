@@ -1,10 +1,12 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Platform, Animated } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, Platform, Animated, LayoutChangeEvent } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../hooks/useTheme';
+import { FLOATING_NAV_METRICS } from '../constants/navigation';
+import { SlidingNavCapsule } from './SlidingNavCapsule';
 
 interface TabConfig {
   key: string;
@@ -31,57 +33,67 @@ export const FloatingNavBar: React.FC<CustomTabBarProps> = ({ state, descriptors
   const { colors, isDark } = useTheme();
   const styles = getStyles(colors, isDark);
   const insets = useSafeAreaInsets();
+  const [trackWidth, setTrackWidth] = useState(0);
+
+  const handleTrackLayout = (event: LayoutChangeEvent) => {
+    setTrackWidth(event.nativeEvent.layout.width);
+  };
 
   return (
     <View style={[styles.container, { bottom: insets.bottom > 0 ? insets.bottom + 10 : 24 }]}>
       <View style={styles.inner}>
-        {state.routes.map((route, index) => {
-          const isFocused = state.index === index;
-          const tabConfig = tabs.find(t => t.name === route.name);
+        <View style={styles.track} onLayout={handleTrackLayout}>
+          <SlidingNavCapsule
+            activeIndex={state.index}
+            tabCount={state.routes.length}
+            trackWidth={trackWidth}
+            color={colors.accent.alpha(0.16)}
+            borderColor={colors.accent.alpha(0.34)}
+          />
+          {state.routes.map((route, index) => {
+            const isFocused = state.index === index;
+            const tabConfig = tabs.find(t => t.name === route.name);
 
-          if (!tabConfig) return null;
+            if (!tabConfig) return null;
 
-          const onPress = () => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            const event = navigation.emit({
-              type: 'tabPress',
-              target: route.key,
-              canPreventDefault: true,
-            });
-            if (!isFocused && !event.defaultPrevented) {
-              navigation.navigate(route.name);
-            }
-          };
+            const onPress = () => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              const event = navigation.emit({
+                type: 'tabPress',
+                target: route.key,
+                canPreventDefault: true,
+              });
+              if (!isFocused && !event.defaultPrevented) {
+                navigation.navigate(route.name);
+              }
+            };
 
-          return (
-            <TouchableOpacity
-              key={route.key}
-              style={styles.tab}
-              onPress={onPress}
-              activeOpacity={0.7}
-            >
-              <View style={styles.tabContent}>
-                <Ionicons
-                  name={(isFocused ? tabConfig.activeIcon : tabConfig.icon) as any}
-                  size={isFocused ? 22 : 20}
-                  color={isFocused ? colors.accent.blue : colors.text.tertiary}
-                />
-                <Text
-                  style={[styles.label, isFocused && styles.labelActive]}
-                  numberOfLines={1}
-                >
-                  {tabConfig.label}
-                </Text>
-                <View
-                  style={[
-                    styles.activeIndicator,
-                    { backgroundColor: isFocused ? colors.accent.blue : 'transparent' },
-                  ]}
-                />
-              </View>
-            </TouchableOpacity>
-          );
-        })}
+            return (
+              <TouchableOpacity
+                key={route.key}
+                style={styles.tab}
+                onPress={onPress}
+                activeOpacity={0.7}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: isFocused }}
+              >
+                <View style={styles.tabContent}>
+                  <Ionicons
+                    name={(isFocused ? tabConfig.activeIcon : tabConfig.icon) as any}
+                    size={isFocused ? 22 : 20}
+                    color={isFocused ? colors.accent.blue : colors.text.tertiary}
+                  />
+                  <Text
+                    style={[styles.label, isFocused && styles.labelActive]}
+                    numberOfLines={1}
+                  >
+                    {tabConfig.label}
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
       </View>
     </View>
   );
@@ -145,8 +157,8 @@ const getStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     position: 'absolute',
     left: 12,
     right: 12,
-    height: 64,
-    borderRadius: 32,
+    height: FLOATING_NAV_METRICS.height,
+    borderRadius: FLOATING_NAV_METRICS.borderRadius,
     backgroundColor: isDark ? 'rgba(10, 10, 14, 0.96)' : 'rgba(255, 255, 255, 0.98)',
     borderWidth: 1,
     borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.08)',
@@ -161,24 +173,25 @@ const getStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 4,
+    paddingHorizontal: FLOATING_NAV_METRICS.horizontalPadding,
+  },
+  track: {
+    flex: 1,
+    height: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   tab: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 4,
+    zIndex: 1,
   },
   tabContent: {
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
-  },
-  activeIndicator: {
-    width: 14,
-    height: 3,
-    borderRadius: 2,
-    marginTop: 2,
   },
   label: {
     color: colors.text.tertiary,
