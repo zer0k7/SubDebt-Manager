@@ -259,7 +259,7 @@ export const buildComprehensiveExportData = async (
 
   const receiptImagesCount = Object.keys(receiptImages).length;
   const walletImagesCount = Object.keys(walletImages).length;
-  const appVersion = Constants.expoConfig?.version || '2.23.0';
+  const appVersion = Constants.expoConfig?.version || '2.24.0';
 
   return {
     version: appVersion,

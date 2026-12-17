@@ -28,34 +28,34 @@ export const WhatsNewModal: React.FC<WhatsNewModalProps> = ({ visible, onDismiss
 
   const features = [
     {
-      icon: 'logo-google',
-      color: '#38BDF8',
-      title: 'Google Drive Backup Fixed',
-      desc: 'Fixed Drive sync issues and redesigned backup logic. Only new or changed files upload, old backups clean up automatically, and daily backup can run in the background.',
-    },
-    {
-      icon: 'wallet-outline',
-      color: '#0EA5E9',
-      title: 'Card Wallet Fixes & Designs',
-      desc: 'Fixed card image corruption, added fresh card themes and bank network marks, improved swipe actions, and finished masked secret sharing.',
-    },
-    {
-      icon: 'document-text-outline',
+      icon: 'people-outline',
       color: '#10B981',
-      title: 'Cleaner PDF Reports',
-      desc: 'Fixed right side clipping and empty pages, added per section pagination, and improved contrast across Light, Dark, and Emerald themes.',
+      title: 'People Ledger Passbooks',
+      desc: 'Group all Borrowed and Lent entries under each contact with net payable or receivable balances and running entry history.',
     },
     {
-      icon: 'home-outline',
-      color: '#8B5CF6',
-      title: 'Home Shortcuts & Settings',
-      desc: 'See your Card Wallet count, cloud sync status, and last backup on Home, with a Settings button on every tab.',
+      icon: 'analytics-outline',
+      color: '#38BDF8',
+      title: 'Interactive Balance Timeline Graph',
+      desc: 'Track how balances changed across every payment and loan, tap points to inspect dates, and compare total gave versus got.',
+    },
+    {
+      icon: 'swap-vertical-outline',
+      color: '#F59E0B',
+      title: 'Quick Settle & Reminder Dates',
+      desc: 'Use one tap You Gave and You Got actions with automatic FIFO debt settlement, recent contact autofill, and direct due date reminders.',
     },
     {
       icon: 'albums-outline',
       color: '#0D9488',
-      title: 'Sliding Tab Capsule',
-      desc: 'The active bottom tab capsule now slides smoothly between tabs when you navigate.',
+      title: 'Fixed Floating Tab Capsule',
+      desc: 'Fixed bottom tab highlight alignment across all five tabs and added smooth spring and icon transitions.',
+    },
+    {
+      icon: 'cloud-done-outline',
+      color: '#8B5CF6',
+      title: 'Reliable Ledger Backup Sync',
+      desc: 'All person ledger entries and settlements await disk persistence and sync automatically across local snapshots and cloud backups.',
     },
   ];
 
@@ -72,11 +72,11 @@ export const WhatsNewModal: React.FC<WhatsNewModalProps> = ({ visible, onDismiss
               />
             </View>
             <View style={styles.versionBadge}>
-              <Text style={styles.versionBadgeText}>WHAT IS NEW IN v2.23.0</Text>
+              <Text style={styles.versionBadgeText}>WHAT IS NEW IN v2.24.0</Text>
             </View>
-            <Text style={styles.heroTitle}>Smarter Sync & Cleaner UI</Text>
+            <Text style={styles.heroTitle}>People Ledger & Smooth Nav</Text>
             <Text style={styles.heroSubtitle}>
-              Google Drive backup fixes, faster incremental sync, cleaner PDF reports, wallet fixes, Home shortcuts, and a sliding tab capsule.
+              Unified contact passbooks with interactive balance graphs, quick settlements, and a properly aligned floating navigation bar.
             </Text>
           </View>
 
