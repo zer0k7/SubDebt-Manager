@@ -129,6 +129,17 @@ export default function AccountsScreen() {
             >
               <Ionicons name="add" size={20} color="#FFFFFF" />
             </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.headerBtn}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                router.push('/modals/settings');
+              }}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="settings-outline" size={18} color={colors.text.tertiary} />
+            </TouchableOpacity>
           </View>
         }
       />

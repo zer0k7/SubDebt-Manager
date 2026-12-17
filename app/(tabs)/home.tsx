@@ -22,7 +22,10 @@ import { useDailySpending } from '../../hooks/useDailySpending';
 import { useIncome } from '../../hooks/useIncome';
 import { useCurrency } from '../../hooks/useCurrency';
 import { useBudget } from '../../hooks/useBudget';
+import { useWallet } from '../../hooks/useWallet';
 import { useSettings } from '../../context/SettingsContext';
+import { HomeSmartShortcuts } from '../../components/home/HomeSmartShortcuts';
+import { getConnection, getProviderDisplayName } from '../../services/cloudBackup';
 import { storage } from '../../storage/mmkv';
 import { getCategoryIcon } from '../../constants/categories';
 import { FloatingTopHeader } from '../../components/FloatingTopHeader';
@@ -57,7 +60,12 @@ export default function DashboardScreen() {
   const [showWhatsNew, setShowWhatsNew] = useState(false);
   const [showCoachMark, setShowCoachMark] = useState(false);
   const [dismissedHikes, setDismissedHikes] = useState<string[]>([]);
+  const [cloudLabel, setCloudLabel] = useState<string | undefined>(undefined);
+  const [cloudAutoEnabled, setCloudAutoEnabled] = useState(true);
+  const [localAutoEnabled, setLocalAutoEnabled] = useState(true);
+  const [lastBackupIso, setLastBackupIso] = useState<string | undefined>(undefined);
 
+  const { items: walletItems, refresh: refreshWallet } = useWallet();
   const { debts, getTotalPendingAmount: getDebtTotal, refresh: refreshDebts } = useDebts();
   const { credits, getTotalPendingAmount: getCreditTotal, refresh: refreshCredits } = useCredits();
   const { subscriptions, getTotalAmount: getSubTotal, refresh: refreshSubs } = useSubscriptions();
@@ -75,6 +83,18 @@ export default function DashboardScreen() {
       if (seen !== 'true') {
         setShowWhatsNew(true);
       }
+
+      const [conn, cloudAutoRaw, localAutoRaw, lastCloudAt, lastLocalAt] = await Promise.all([
+        getConnection(),
+        storage.getString(STORAGE_KEYS.CLOUD_AUTO_BACKUP_ENABLED),
+        storage.getString(STORAGE_KEYS.AUTO_SNAPSHOT_ENABLED),
+        storage.getString(STORAGE_KEYS.CLOUD_BACKUP_LAST_BACKUP_AT),
+        storage.getString(STORAGE_KEYS.LAST_BACKUP),
+      ]);
+      setCloudLabel(conn ? getProviderDisplayName(conn.providerId) : undefined);
+      setCloudAutoEnabled(cloudAutoRaw === null ? true : cloudAutoRaw === 'true');
+      setLocalAutoEnabled(localAutoRaw === null ? true : localAutoRaw === 'true');
+      setLastBackupIso(lastCloudAt || lastLocalAt || undefined);
 
       const coachSeen = await storage.getString(STORAGE_KEYS.COACH_MARK_SETTINGS_SEEN);
       if (coachSeen !== 'true') {
@@ -102,6 +122,7 @@ export default function DashboardScreen() {
       refreshIncome(),
       refreshCurrency(),
       refreshBudget(),
+      refreshWallet(),
     ]);
     setRefreshing(false);
   }, [
@@ -112,6 +133,7 @@ export default function DashboardScreen() {
     refreshIncome,
     refreshCurrency,
     refreshBudget,
+    refreshWallet,
   ]);
 
   useFocusEffect(
@@ -406,6 +428,16 @@ export default function DashboardScreen() {
             <Text style={styles.actionText}>Receipts</Text>
           </TouchableOpacity>
         </View>
+
+        <HomeSmartShortcuts
+          walletCount={walletItems.length}
+          cloudProviderLabel={cloudLabel}
+          cloudAutoEnabled={cloudAutoEnabled}
+          localAutoEnabled={localAutoEnabled}
+          lastBackupIso={lastBackupIso}
+          onOpenWallet={() => router.push('/modals/wallet')}
+          onOpenSettings={handleOpenSettings}
+        />
 
         <View style={styles.cashflowCard}>
           <View style={styles.cashflowHeader}>
@@ -743,7 +775,7 @@ export default function DashboardScreen() {
         <Text style={styles.sectionHeaderTitle}>FINANCIAL UTILITIES HUB</Text>
         <View style={[styles.toolsGrid, { gap: toolsGap }]}>
           {[
-            { id: 'card-wallet', title: 'Card Wallet', subtitle: 'Cards, IDs & PINs', icon: 'wallet-outline', color: '#0EA5E9', route: '/modals/wallet' },
+            { id: 'cloud-backup', title: 'Cloud Sync', subtitle: 'Drive & WebDAV', icon: 'cloud-done-outline', color: '#0EA5E9', route: '/modals/cloud-backup' },
             { id: 'snapshot', title: 'Snapshot Card', subtitle: 'Share Stats', icon: 'images-outline', color: '#0D9488', route: '/modals/financial-snapshot' },
             { id: 'fin-calendar', title: 'Calendar Grid', subtitle: 'Event Matrix', icon: 'calendar-number-outline', color: '#3B82F6', route: '/modals/tool-financial-calendar' },
             { id: 'emi-calc', title: 'EMI Calculator', subtitle: 'Loan Schedules', icon: 'calculator-outline', color: '#8B5CF6', route: '/modals/tool-emi-calculator' },

@@ -530,6 +530,12 @@ export default function SubscriptionsScreen() {
             >
               <Ionicons name="add" size={22} color="#FFFFFF" />
             </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.iconButton}
+              onPress={() => router.push('/modals/settings')}
+            >
+              <Ionicons name="settings-outline" size={19} color={colors.text.tertiary} />
+            </TouchableOpacity>
           </>
         }
       />
