@@ -348,7 +348,7 @@ export default function CloudBackupScreen() {
               <View style={styles.autoSyncMeta}>
                 <Text style={styles.autoSyncTitle}>Daily Auto Cloud Sync</Text>
                 <Text style={styles.autoSyncSub}>
-                  Automatically uploads daily vault snapshots after 10:00 PM or on next open.
+                  Runs in the background daily (around 10:00 PM or next open) only when data changes, keeps 2 latest auto snapshots, and syncs photos once without re-uploading.
                 </Text>
               </View>
               <Switch

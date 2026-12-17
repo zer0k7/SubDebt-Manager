@@ -8,9 +8,16 @@ import { buildComprehensiveExportData } from './exportData';
 import { importDataObj, ImportResult } from './importData';
 import { encryptVaultData, decryptVaultData, isEncryptedVaultPayload } from './cryptoVault';
 import { runDailyCloudBackupIfDue } from '../services/cloudBackup';
+import {
+  computeVaultDataDigest,
+  getLocalDateKey,
+  getPreviousLocalDateKey,
+  shouldRunDailyAutoBackup,
+} from './backupDigest';
 
 export const VAULT_BACKUPS_DIR = `${FileSystem.documentDirectory}vault_backups/`;
-const MAX_SNAPSHOT_RETENTION = 30;
+const MAX_AUTO_SNAPSHOT_RETENTION = 7;
+let inFlightScheduledCheckPromise: Promise<boolean> | null = null;
 
 export interface VaultSnapshotItem {
   id: string;
@@ -171,7 +178,9 @@ export const exportSnapshotToPhoneFolder = async (
 };
 
 export const createVaultSnapshot = async (
-  triggerType: 'auto' | 'manual' = 'manual'
+  triggerType: 'auto' | 'manual' = 'manual',
+  precomputedData?: Awaited<ReturnType<typeof buildComprehensiveExportData>>,
+  precomputedDigest?: string
 ): Promise<{
   success: boolean;
   filePath?: string;
@@ -183,7 +192,8 @@ export const createVaultSnapshot = async (
   try {
     await ensureVaultDirectoryExists();
 
-    const exportData = await buildComprehensiveExportData(triggerType);
+    const exportData = precomputedData || (await buildComprehensiveExportData(triggerType));
+    const dataDigest = precomputedDigest || (await computeVaultDataDigest(exportData));
 
     const now = new Date();
     const yyyy = now.getFullYear();
@@ -231,9 +241,17 @@ export const createVaultSnapshot = async (
       }
     }
 
-    const todayStr = `${yyyy}-${mm}-${dd}`;
+    const todayStr = getLocalDateKey(now);
+    const yesterdayStr = getPreviousLocalDateKey(now);
+    await storage.set(STORAGE_KEYS.LAST_LOCAL_DATA_HASH, dataDigest);
     if (triggerType === 'auto') {
-      await storage.set(STORAGE_KEYS.LAST_AUTO_SNAPSHOT_DATE, todayStr);
+      const markerDate = now.getHours() >= 22 ? todayStr : yesterdayStr;
+      await storage.set(STORAGE_KEYS.LAST_AUTO_SNAPSHOT_DATE, markerDate);
+    } else {
+      const existingAutoDate = await storage.getString(STORAGE_KEYS.LAST_AUTO_SNAPSHOT_DATE);
+      if (!existingAutoDate) {
+        await storage.set(STORAGE_KEYS.LAST_AUTO_SNAPSHOT_DATE, yesterdayStr);
+      }
     }
     await storage.set(STORAGE_KEYS.LAST_BACKUP, now.toISOString());
 
@@ -431,8 +449,9 @@ export const shareVaultSnapshot = async (filePath: string, fileName: string): Pr
 const enforceSnapshotRetention = async (): Promise<void> => {
   try {
     const snapshots = await listVaultSnapshots();
-    if (snapshots.length > MAX_SNAPSHOT_RETENTION) {
-      const toDelete = snapshots.slice(MAX_SNAPSHOT_RETENTION);
+    const autoSnapshots = snapshots.filter((item) => item.metadata.triggerType === 'auto');
+    if (autoSnapshots.length > MAX_AUTO_SNAPSHOT_RETENTION) {
+      const toDelete = autoSnapshots.slice(MAX_AUTO_SNAPSHOT_RETENTION);
       for (const item of toDelete) {
         await FileSystem.deleteAsync(item.filePath, { idempotent: true });
       }
@@ -443,64 +462,84 @@ const enforceSnapshotRetention = async (): Promise<void> => {
 };
 
 export const checkAndRunScheduledSnapshot = async (): Promise<boolean> => {
-  try {
-    const enabledRaw = await storage.getString(STORAGE_KEYS.AUTO_SNAPSHOT_ENABLED);
-    const isEnabled = enabledRaw === null ? true : enabledRaw === 'true';
-
-    const now = new Date();
-    const yyyy = now.getFullYear();
-    const mm = String(now.getMonth() + 1).padStart(2, '0');
-    const dd = String(now.getDate()).padStart(2, '0');
-    const todayStr = `${yyyy}-${mm}-${dd}`;
-
-    const lastDate = await storage.getString(STORAGE_KEYS.LAST_AUTO_SNAPSHOT_DATE);
-    const currentHour = now.getHours();
-    const isPastNightTime = currentHour >= 22;
-    const isMissedPreviousDay = !lastDate || lastDate < todayStr;
-    const isDueToday = lastDate !== todayStr && (isPastNightTime || isMissedPreviousDay);
-
-    let localDidRun = false;
-    let publicSaved = false;
-    let publicFolderName: string | null = null;
-
-    if (isEnabled && isDueToday) {
-      publicFolderName = await storage.getString(STORAGE_KEYS.CUSTOM_BACKUP_FOLDER_NAME);
-      const result = await createVaultSnapshot('auto');
-      if (result.success) {
-        localDidRun = true;
-        publicSaved = !!result.publicSaved;
-      }
-    }
-
-    const cloudRes = await runDailyCloudBackupIfDue();
-
-    if (cloudRes.uploaded) {
-      try {
-        await Notifications.scheduleNotificationAsync({
-          content: {
-            title: 'Cloud Backup Complete',
-            body: `Daily backup synced to ${cloudRes.providerName || 'your cloud account'}.`,
-            sound: false,
-          },
-          trigger: null,
-        });
-      } catch {}
-    } else if (localDidRun && publicSaved) {
-      try {
-        await Notifications.scheduleNotificationAsync({
-          content: {
-            title: 'Device Folder Backup Saved',
-            body: `Daily snapshot saved to ${publicFolderName || 'linked device folder'}.`,
-            sound: false,
-          },
-          trigger: null,
-        });
-      } catch {}
-    }
-
-    return localDidRun || cloudRes.uploaded;
-  } catch (error) {
-    console.error('Error during scheduled snapshot check:', error);
-    return false;
+  if (inFlightScheduledCheckPromise) {
+    return inFlightScheduledCheckPromise;
   }
+
+  inFlightScheduledCheckPromise = (async () => {
+    try {
+      const enabledRaw = await storage.getString(STORAGE_KEYS.AUTO_SNAPSHOT_ENABLED);
+      const isEnabled = enabledRaw === null ? true : enabledRaw === 'true';
+
+      const now = new Date();
+      const todayStr = getLocalDateKey(now);
+      const yesterdayStr = getPreviousLocalDateKey(now);
+      const currentHour = now.getHours();
+
+      let localDidRun = false;
+      let publicSaved = false;
+      let publicFolderName: string | null = null;
+
+      if (isEnabled) {
+        const lastDate = await storage.getString(STORAGE_KEYS.LAST_AUTO_SNAPSHOT_DATE);
+        const lastLocalHash = await storage.getString(STORAGE_KEYS.LAST_LOCAL_DATA_HASH);
+        const exportData = await buildComprehensiveExportData('auto');
+        const currentHash = await computeVaultDataDigest(exportData);
+
+        const localDue = shouldRunDailyAutoBackup({
+          lastAutoDate: lastDate,
+          todayStr,
+          yesterdayStr,
+          currentHour,
+          currentHash,
+          lastHash: lastLocalHash,
+          targetHour: 22,
+        });
+
+        if (localDue) {
+          publicFolderName = await storage.getString(STORAGE_KEYS.CUSTOM_BACKUP_FOLDER_NAME);
+          const result = await createVaultSnapshot('auto', exportData, currentHash);
+          if (result.success) {
+            localDidRun = true;
+            publicSaved = !!result.publicSaved;
+          }
+        }
+      }
+
+      const cloudRes = await runDailyCloudBackupIfDue();
+
+      if (cloudRes.uploaded) {
+        try {
+          await Notifications.scheduleNotificationAsync({
+            content: {
+              title: 'Cloud Backup Complete',
+              body: `Daily backup synced to ${cloudRes.providerName || 'your cloud account'}.`,
+              sound: false,
+            },
+            trigger: null,
+          });
+        } catch {}
+      } else if (localDidRun && publicSaved) {
+        try {
+          await Notifications.scheduleNotificationAsync({
+            content: {
+              title: 'Device Folder Backup Saved',
+              body: `Daily snapshot saved to ${publicFolderName || 'linked device folder'}.`,
+              sound: false,
+            },
+            trigger: null,
+          });
+        } catch {}
+      }
+
+      return localDidRun || cloudRes.uploaded;
+    } catch (error) {
+      console.error('Error during scheduled snapshot check:', error);
+      return false;
+    } finally {
+      inFlightScheduledCheckPromise = null;
+    }
+  })();
+
+  return inFlightScheduledCheckPromise;
 };

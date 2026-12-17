@@ -16,6 +16,7 @@ import { registerForPushNotificationsAsync, rescheduleDailyReminder } from '../u
 import { authenticate } from '../utils/authHelpers';
 import { checkForUpdate, UpdateInfo } from '../utils/updateChecker';
 import { checkAndRunScheduledSnapshot } from '../utils/vaultSnapshots';
+import { registerDailyBackupBackgroundTask } from '../utils/backgroundBackupTask';
 import { UpdatePrompt } from '../components/UpdatePrompt';
 import { PrivacyScreenShield } from '../components/PrivacyScreenShield';
 import { initTelemetry, logEvent } from '../utils/telemetry';
@@ -47,6 +48,7 @@ function AppLayout() {
     registerForPushNotificationsAsync();
     rescheduleDailyReminder();
     handleAuth(false);
+    registerDailyBackupBackgroundTask();
     checkAndRunScheduledSnapshot();
 
     const subscription = AppState.addEventListener('change', nextAppState => {

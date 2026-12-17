@@ -69,7 +69,8 @@
         {
           "iosUrlScheme": "com.googleusercontent.apps.1039262657006-qjfndu8pdu7h87ltu00uvvkalas2iu89"
         }
-      ]
+      ],
+      "expo-background-task"
     ],
     "experiments": {
       "typedRoutes": false

@@ -178,11 +178,18 @@ const upload = async (
 
 const list = async (creds: CloudCredentials): Promise<CloudBackupFileMeta[]> => {
   const query = encodeURIComponent("'appDataFolder' in parents and trashed=false");
-  const json = await fetchJson(
-    `${LIST_URL}?spaces=appDataFolder&q=${query}&orderBy=modifiedTime%20desc&pageSize=50&fields=files(id,name,modifiedTime,size)`,
-    { headers: bearerHeaders(creds) }
-  );
-  return (json.files || []).map(toMeta);
+  const metas: CloudBackupFileMeta[] = [];
+  let pageToken = '';
+  do {
+    const tokenParam = pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : '';
+    const json = await fetchJson(
+      `${LIST_URL}?spaces=appDataFolder&q=${query}&orderBy=modifiedTime%20desc&pageSize=100&fields=nextPageToken,files(id,name,modifiedTime,size)${tokenParam}`,
+      { headers: bearerHeaders(creds) }
+    );
+    metas.push(...(json.files || []).map(toMeta));
+    pageToken = json.nextPageToken || '';
+  } while (pageToken);
+  return metas;
 };
 
 const download = async (creds: CloudCredentials, file: CloudBackupFileMeta): Promise<string> =>

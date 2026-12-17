@@ -45,6 +45,8 @@ export const STORAGE_KEYS = {
   CLOUD_BACKUP_LAST_BACKUP_AT: 'cloud_backup_last_backup_at',
   CLOUD_AUTO_BACKUP_ENABLED: 'cloud_auto_backup_enabled',
   LAST_CLOUD_AUTO_BACKUP_DATE: 'last_cloud_auto_backup_date',
+  LAST_CLOUD_DATA_HASH: 'last_cloud_data_hash_v1',
+  LAST_LOCAL_DATA_HASH: 'last_local_data_hash_v1',
   APP_THEME: 'app_theme',
   APP_ACCENT_COLOR: 'app_accent_color',
   DEFAULT_LAUNCH_TAB: 'default_launch_tab',

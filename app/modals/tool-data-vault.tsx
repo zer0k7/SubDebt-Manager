@@ -663,7 +663,7 @@ export default function DataVaultToolScreen() {
             <View style={{ flex: 1 }}>
               <Text style={styles.scheduledTitle}>Auto-Snapshot Schedule</Text>
               <Text style={styles.scheduledDesc}>
-                Backs up all accounts, passbooks, debts, credits, spending, receipts, and settings daily at 10:00 PM IST.
+                Automatically saves daily snapshots at night or on next open only when your data changes, including receipts, card photos, and settings.
               </Text>
             </View>
             <Switch

@@ -4,8 +4,20 @@ import { STORAGE_KEYS } from '../../storage/keys';
 import { encryptVaultData, isEncryptedVaultPayload, decryptVaultData } from '../../utils/cryptoVault';
 import { buildComprehensiveExportData } from '../../utils/exportData';
 import { importDataObj, ImportResult } from '../../utils/importData';
+import {
+  computeVaultDataDigest,
+  getLocalDateKey,
+  getPreviousLocalDateKey,
+  shouldRunDailyAutoBackup,
+} from '../../utils/backupDigest';
 import { providerClientIds } from './config';
 import { deleteCredentials, loadCredentials, saveCredentials } from './credentials';
+import {
+  enforceCloudRetention,
+  hydrateCloudMediaForRestore,
+  isCloudSnapshotFile,
+  prepareIncrementalCloudExport,
+} from './mediaSync';
 import { googleDriveProvider } from './providers/googleDrive';
 import { dropboxProvider } from './providers/dropbox';
 import { oneDriveProvider } from './providers/oneDrive';
@@ -166,11 +178,14 @@ const disconnectProvider = async (): Promise<void> => {
   await storage.delete(STORAGE_KEYS.CLOUD_BACKUP_LAST_BACKUP_AT);
 };
 
-const buildBackupContent = async (triggerType: 'cloud' | 'auto' = 'cloud'): Promise<string> => {
-  const data = await buildComprehensiveExportData(triggerType);
-  const encEnabled = (await storage.getString(STORAGE_KEYS.ENCRYPTED_BACKUPS_ENABLED)) === 'true';
-  const masterPassword = await storage.getString(STORAGE_KEYS.BACKUP_MASTER_PASSWORD);
-  const content = JSON.stringify(data);
+let inFlightCloudAutoPromise: Promise<{ uploaded: boolean; providerName?: string }> | null = null;
+
+const serializeVaultPayload = async (
+  payload: any,
+  encEnabled: boolean,
+  masterPassword: string | null
+): Promise<string> => {
+  const content = JSON.stringify(payload);
   if (encEnabled && masterPassword) {
     return encryptVaultData(content, masterPassword);
   }
@@ -189,22 +204,60 @@ const buildBackupFileName = (triggerType: 'cloud' | 'auto' = 'cloud'): string =>
   return `${prefix}_${yyyy}-${mm}-${dd}_${hh}${min}${ss}.json`;
 };
 
+const executeCloudUpload = async (
+  connection: CloudConnection,
+  triggerType: 'cloud' | 'auto',
+  precomputedData?: Awaited<ReturnType<typeof buildComprehensiveExportData>>,
+  precomputedDigest?: string
+): Promise<CloudBackupFileMeta> => {
+  const provider = providers[connection.providerId];
+  const exportData = precomputedData || (await buildComprehensiveExportData(triggerType));
+  const dataDigest = precomputedDigest || (await computeVaultDataDigest(exportData));
+  const encEnabled = (await storage.getString(STORAGE_KEYS.ENCRYPTED_BACKUPS_ENABLED)) === 'true';
+  const masterPassword = await storage.getString(STORAGE_KEYS.BACKUP_MASTER_PASSWORD);
+
+  const { payload, referencedMediaNames } = await withTokenRetry(connection, (creds) =>
+    prepareIncrementalCloudExport(provider, creds, exportData, encEnabled, masterPassword)
+  );
+
+  const content = await serializeVaultPayload(payload, encEnabled, masterPassword);
+  const fileName = buildBackupFileName(triggerType);
+  const meta = await withTokenRetry(connection, (creds) =>
+    provider.upload(creds, fileName, content)
+  );
+
+  const now = new Date();
+  const lastBackupAt = now.toISOString();
+  const todayStr = getLocalDateKey(now);
+  const yesterdayStr = getPreviousLocalDateKey(now);
+
+  await storage.set(STORAGE_KEYS.CLOUD_BACKUP_LAST_BACKUP_AT, lastBackupAt);
+  await storage.set(STORAGE_KEYS.LAST_BACKUP, lastBackupAt);
+  await storage.set(STORAGE_KEYS.LAST_CLOUD_DATA_HASH, dataDigest);
+
+  if (triggerType === 'auto') {
+    const autoDateMarker = now.getHours() >= 22 ? todayStr : yesterdayStr;
+    await storage.set(STORAGE_KEYS.LAST_CLOUD_AUTO_BACKUP_DATE, autoDateMarker);
+    await withTokenRetry(connection, (creds) =>
+      enforceCloudRetention(provider, creds, fileName, referencedMediaNames, masterPassword)
+    );
+  } else {
+    const existingAutoDate = await storage.getString(STORAGE_KEYS.LAST_CLOUD_AUTO_BACKUP_DATE);
+    if (!existingAutoDate) {
+      await storage.set(STORAGE_KEYS.LAST_CLOUD_AUTO_BACKUP_DATE, yesterdayStr);
+    }
+  }
+
+  await saveConnection({ ...connection, lastBackupAt });
+  return meta;
+};
+
 const backupNow = async (triggerType: 'cloud' | 'auto' = 'cloud'): Promise<CloudBackupFileMeta> => {
   const connection = await getConnection();
   if (!connection) {
     throw new CloudBackupError('No cloud account is connected');
   }
-  const provider = providers[connection.providerId];
-  const content = await buildBackupContent(triggerType);
-  const fileName = buildBackupFileName(triggerType);
-  const meta = await withTokenRetry(connection, (creds) =>
-    provider.upload(creds, fileName, content)
-  );
-  const lastBackupAt = new Date().toISOString();
-  await storage.set(STORAGE_KEYS.CLOUD_BACKUP_LAST_BACKUP_AT, lastBackupAt);
-  await storage.set(STORAGE_KEYS.LAST_BACKUP, lastBackupAt);
-  await saveConnection({ ...connection, lastBackupAt });
-  return meta;
+  return executeCloudUpload(connection, triggerType);
 };
 
 const listCloudBackups = async (): Promise<CloudBackupFileMeta[]> => {
@@ -214,7 +267,9 @@ const listCloudBackups = async (): Promise<CloudBackupFileMeta[]> => {
   }
   const provider = providers[connection.providerId];
   const files = await withTokenRetry(connection, (creds) => provider.list(creds));
-  return files.sort((a, b) => new Date(b.modifiedAt).getTime() - new Date(a.modifiedAt).getTime());
+  return files
+    .filter((file) => isCloudSnapshotFile(file.name))
+    .sort((a, b) => new Date(b.modifiedAt).getTime() - new Date(a.modifiedAt).getTime());
 };
 
 const restoreEncryptedContent = async (
@@ -224,6 +279,15 @@ const restoreEncryptedContent = async (
 ): Promise<ImportResult> => {
   const decrypted = await decryptVaultData(encryptedContent, password);
   const data = JSON.parse(decrypted);
+  if (data?.mediaManifest) {
+    const connection = await getConnection();
+    if (connection) {
+      const provider = providers[connection.providerId];
+      await withTokenRetry(connection, (creds) =>
+        hydrateCloudMediaForRestore(provider, creds, data, password)
+      );
+    }
+  }
   return importDataObj(data, mode);
 };
 
@@ -246,9 +310,10 @@ const restoreCloudBackup = async (
     throw new CloudBackupError('The downloaded backup file is corrupted');
   }
 
+  const storedPassword = await storage.getString(STORAGE_KEYS.BACKUP_MASTER_PASSWORD);
+  const candidatePassword = password || storedPassword || undefined;
+
   if (isEncryptedVaultPayload(data)) {
-    const storedPassword = await storage.getString(STORAGE_KEYS.BACKUP_MASTER_PASSWORD);
-    const candidatePassword = password || storedPassword;
     if (!candidatePassword) {
       throw new CloudBackupPasswordError(
         'Enter your master password to decrypt this cloud backup.',
@@ -265,6 +330,10 @@ const restoreCloudBackup = async (
       );
     }
   }
+
+  await withTokenRetry(connection, (creds) =>
+    hydrateCloudMediaForRestore(provider, creds, data, candidatePassword)
+  );
 
   return importDataObj(data, mode);
 };
@@ -291,32 +360,53 @@ const runDailyCloudBackupIfDue = async (): Promise<{
   uploaded: boolean;
   providerName?: string;
 }> => {
-  try {
-    const connection = await getConnection();
-    if (!connection) return { uploaded: false };
-    const enabled = await isAutoCloudBackupEnabled();
-    if (!enabled) return { uploaded: false };
-
-    const now = new Date();
-    const yyyy = now.getFullYear();
-    const mm = String(now.getMonth() + 1).padStart(2, '0');
-    const dd = String(now.getDate()).padStart(2, '0');
-    const todayStr = `${yyyy}-${mm}-${dd}`;
-
-    const lastDate = await storage.getString(STORAGE_KEYS.LAST_CLOUD_AUTO_BACKUP_DATE);
-    if (lastDate === todayStr) {
-      return { uploaded: false };
-    }
-
-    await backupNow('auto');
-    await storage.set(STORAGE_KEYS.LAST_CLOUD_AUTO_BACKUP_DATE, todayStr);
-    return {
-      uploaded: true,
-      providerName: getProviderDisplayName(connection.providerId),
-    };
-  } catch {
-    return { uploaded: false };
+  if (inFlightCloudAutoPromise) {
+    return inFlightCloudAutoPromise;
   }
+
+  inFlightCloudAutoPromise = (async () => {
+    try {
+      const connection = await getConnection();
+      if (!connection) return { uploaded: false };
+      const enabled = await isAutoCloudBackupEnabled();
+      if (!enabled) return { uploaded: false };
+
+      const now = new Date();
+      const todayStr = getLocalDateKey(now);
+      const yesterdayStr = getPreviousLocalDateKey(now);
+      const lastDate = await storage.getString(STORAGE_KEYS.LAST_CLOUD_AUTO_BACKUP_DATE);
+      const lastHash = await storage.getString(STORAGE_KEYS.LAST_CLOUD_DATA_HASH);
+
+      const exportData = await buildComprehensiveExportData('auto');
+      const currentHash = await computeVaultDataDigest(exportData);
+
+      const due = shouldRunDailyAutoBackup({
+        lastAutoDate: lastDate,
+        todayStr,
+        yesterdayStr,
+        currentHour: now.getHours(),
+        currentHash,
+        lastHash,
+        targetHour: 22,
+      });
+
+      if (!due) {
+        return { uploaded: false };
+      }
+
+      await executeCloudUpload(connection, 'auto', exportData, currentHash);
+      return {
+        uploaded: true,
+        providerName: getProviderDisplayName(connection.providerId),
+      };
+    } catch {
+      return { uploaded: false };
+    } finally {
+      inFlightCloudAutoPromise = null;
+    }
+  })();
+
+  return inFlightCloudAutoPromise;
 };
 
 export {

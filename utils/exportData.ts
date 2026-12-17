@@ -7,6 +7,11 @@ import { STORAGE_KEYS } from '../storage/keys';
 import { encryptVaultData } from './cryptoVault';
 import { unsealWalletItems } from './walletSecurity';
 
+export interface CloudMediaManifest {
+  receiptImages?: Record<string, string>;
+  walletImages?: Record<string, string>;
+}
+
 export interface ComprehensiveExportData {
   version: string;
   schemaVersion: number;
@@ -39,6 +44,7 @@ export interface ComprehensiveExportData {
   walletItems?: any[];
   receiptImages?: Record<string, string>;
   walletImages?: Record<string, string>;
+  mediaManifest?: CloudMediaManifest;
   settings: {
     currency?: string;
     weekStartDay?: string;
