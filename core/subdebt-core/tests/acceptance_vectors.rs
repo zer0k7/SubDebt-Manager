@@ -957,3 +957,135 @@ fn concurrent_retries_produce_single_payment() {
     assert_eq!(non_replayed, 1);
     assert_eq!(detail(&engine, &p).balances[0].net_minor, 60_000);
 }
+
+#[test]
+fn fifo_400_600_then_700_and_target_newer_loan_isolated() {
+    let engine = LedgerEngine::open_in_memory().unwrap();
+    let p1 = engine
+        .create_person(person_cmd("op-f-p1", "Person One", 1))
+        .unwrap()
+        .created_entity_id
+        .unwrap();
+    let p2 = engine
+        .create_person(person_cmd("op-f-p2", "Person Two", 2))
+        .unwrap()
+        .created_entity_id
+        .unwrap();
+
+    let p1_old = engine
+        .record_entry(new_ob(
+            "op-f-1",
+            &p1,
+            EntryDirection::Gave,
+            "INR",
+            "400",
+            "2026-11-01",
+            None,
+            None,
+            3,
+        ))
+        .unwrap()
+        .created_entity_id
+        .unwrap();
+    let p1_new = engine
+        .record_entry(new_ob(
+            "op-f-2",
+            &p1,
+            EntryDirection::Gave,
+            "INR",
+            "600",
+            "2026-11-05",
+            None,
+            None,
+            4,
+        ))
+        .unwrap()
+        .created_entity_id
+        .unwrap();
+    let pay_res = engine
+        .record_entry(fifo_pay(
+            "op-f-3",
+            &p1,
+            EntryDirection::Got,
+            "INR",
+            "700",
+            "2026-11-10",
+            OverpaymentChoice::Reject,
+            5,
+        ))
+        .unwrap();
+    assert_eq!(pay_res.allocated_total_minor, 70_000);
+    assert_eq!(pay_res.excess_minor, 0);
+
+    let d1 = detail(&engine, &p1);
+    let d1_old = d1.open_obligations.iter().find(|o| o.id == p1_old);
+    let d1_new = d1
+        .open_obligations
+        .iter()
+        .find(|o| o.id == p1_new)
+        .unwrap();
+    assert!(d1_old.is_none());
+    assert_eq!(d1_new.allocated_minor, 30_000);
+    assert_eq!(d1_new.remaining_minor, 30_000);
+    assert_eq!(d1.balances[0].net_minor, 30_000);
+
+    let p2_old = engine
+        .record_entry(new_ob(
+            "op-t-1",
+            &p2,
+            EntryDirection::Gave,
+            "INR",
+            "400",
+            "2026-11-01",
+            None,
+            None,
+            6,
+        ))
+        .unwrap()
+        .created_entity_id
+        .unwrap();
+    let p2_new = engine
+        .record_entry(new_ob(
+            "op-t-2",
+            &p2,
+            EntryDirection::Gave,
+            "INR",
+            "600",
+            "2026-11-05",
+            None,
+            None,
+            7,
+        ))
+        .unwrap()
+        .created_entity_id
+        .unwrap();
+    engine
+        .record_entry(target_pay(
+            "op-t-3",
+            &p2,
+            EntryDirection::Got,
+            "INR",
+            "250",
+            &p2_new,
+            "2026-11-10",
+            8,
+        ))
+        .unwrap();
+
+    let d2 = detail(&engine, &p2);
+    let d2_old = d2
+        .open_obligations
+        .iter()
+        .find(|o| o.id == p2_old)
+        .unwrap();
+    let d2_new = d2
+        .open_obligations
+        .iter()
+        .find(|o| o.id == p2_new)
+        .unwrap();
+    assert_eq!(d2_old.remaining_minor, 40_000);
+    assert_eq!(d2_old.allocated_minor, 0);
+    assert_eq!(d2_new.remaining_minor, 35_000);
+    assert_eq!(d2_new.allocated_minor, 25_000);
+    assert!(d1.person.sort_order < d2.person.sort_order);
+}

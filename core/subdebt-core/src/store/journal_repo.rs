@@ -19,8 +19,7 @@ pub(crate) use super::journal_helpers::{
 };
 use super::{
     append_revision, check_idempotency, finish_command, hash_payload, normalize_optional,
-    normalize_required_label, queue_reminder_refresh, validate_operation_id,
-    LedgerStore,
+    normalize_required_label, queue_reminder_refresh, validate_operation_id, LedgerStore,
 };
 
 impl LedgerStore {

@@ -12,8 +12,8 @@ pub(crate) mod people_queries;
 mod people_repo;
 pub(crate) mod people_tx;
 mod portability_repo;
-mod reports_repo;
 mod refund_helpers;
+mod reports_repo;
 mod splits_refunds_repo;
 mod wallet_repo;
 

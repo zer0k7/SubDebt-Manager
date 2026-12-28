@@ -2,13 +2,13 @@ use rusqlite::{params, OptionalExtension};
 use serde_json::Value;
 
 use crate::error::LedgerError;
+use crate::legacy_adapter_events::import_events_and_wallet;
 use crate::model::{
     CreatePersonCommand, EntryDirection, OverpaymentChoice, RecordEntryCommand, SettlementMode,
 };
 use crate::money_model::{AccountType, CreateAccountCommand};
 use crate::plans_model::{CreatePlanCommand, ItemReminderMode, PlanKind, PlanScheduleKind};
 use crate::security_model::{LegacyImportPreview, LegacyImportResult};
-use crate::legacy_adapter_events::import_events_and_wallet;
 use crate::store::LedgerStore;
 
 fn arr_len(v: &Value, key: &str) -> usize {
@@ -337,7 +337,7 @@ impl LedgerStore {
                             due_date: None,
                             note: None,
                             is_opening_balance: false,
-                            settlement_mode: SettlementMode::AutoFifo,
+                            settlement_mode: SettlementMode::FifoOldestFirst,
                             target_obligation_id: None,
                             overpayment_choice: OverpaymentChoice::CreateOppositeObligation,
                             created_at_epoch_ms: ts + pidx as i64,

@@ -117,7 +117,55 @@ fn synthetic_legacy_expo_schema7_preview_merge_and_idempotency() {
     assert!(r1.flagged_for_review_count >= 1);
     assert!(r1.imported_count > 0);
 
+    let bundle_1 = store.build_backup_bundle(false, "2026-12-28").unwrap();
+    let rep_1 = store
+        .query_report(&subdebt_core::reports_model::ReportRequest {
+            currency: "INR".into(),
+            date_from: "2026-12-01".into(),
+            date_to: "2026-12-31".into(),
+            account_id: None,
+            category: None,
+            person_id: None,
+            search: None,
+            timezone_id: "Asia/Kolkata".into(),
+            include_reversed: false,
+        })
+        .unwrap();
+    assert_eq!(rep_1.gross_expense_minor, 340_000);
+    assert_eq!(rep_1.income_minor, 2_500_000);
+
     let r2 = store.import_legacy_expo_merge(&raw, 2000).unwrap();
     assert_eq!(r2.imported_count, 0);
     assert!(r2.skipped_count > 0);
+
+    let bundle_2 = store.build_backup_bundle(false, "2026-12-28").unwrap();
+    let rep_2 = store
+        .query_report(&subdebt_core::reports_model::ReportRequest {
+            currency: "INR".into(),
+            date_from: "2026-12-01".into(),
+            date_to: "2026-12-31".into(),
+            account_id: None,
+            category: None,
+            person_id: None,
+            search: None,
+            timezone_id: "Asia/Kolkata".into(),
+            include_reversed: false,
+        })
+        .unwrap();
+    assert_eq!(rep_1.gross_expense_minor, rep_2.gross_expense_minor);
+    assert_eq!(rep_1.income_minor, rep_2.income_minor);
+    assert_eq!(bundle_1.record_count, bundle_2.record_count);
+    let parsed_b: serde_json::Value = serde_json::from_str(&bundle_2.json_payload).unwrap();
+    assert_eq!(parsed_b["accounts"].as_array().unwrap().len(), 5);
+    let mut orders: Vec<i64> = parsed_b["people"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|person| person["sort_order"].as_i64().unwrap())
+        .collect();
+    let count_people = orders.len();
+    orders.sort_unstable();
+    orders.dedup();
+    assert_eq!(orders.len(), count_people);
+    assert!(orders.windows(2).all(|w| w[0] < w[1]));
 }

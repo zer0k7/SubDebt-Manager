@@ -8,14 +8,12 @@ use crate::model::{
 };
 use crate::money::{checked_sub, normalize_currency, parse_positive_minor, validate_iso_date};
 
-use super::people_queries::{
-    ensure_person_exists, load_obligation_by_id, load_payment_by_id,
-};
+use super::people_queries::{ensure_person_exists, load_obligation_by_id, load_payment_by_id};
 pub(crate) use super::people_tx::{
     active_allocated_for_obligation, apply_person_entry_tx, normalize_due_date,
 };
 use super::{
-    append_revision, check_idempotency, finish_command, hash_payload,
+    append_revision, check_idempotency, finish_command, hash_payload, next_sort_order,
     normalize_optional, queue_reminder_refresh, validate_operation_id, LedgerStore,
 };
 

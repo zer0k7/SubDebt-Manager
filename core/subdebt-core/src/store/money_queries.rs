@@ -1,6 +1,5 @@
 use std::collections::{BTreeMap, HashMap};
 
-
 use crate::engine::{build_obligation_views, compute_currency_totals};
 use crate::error::LedgerError;
 use crate::money::{checked_add, normalize_currency, validate_iso_date};
