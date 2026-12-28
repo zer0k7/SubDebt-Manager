@@ -59,7 +59,7 @@
     "uuid": "^9.0.1"
   },
   "devDependencies": {
-    "@babel/core": "^7.25.0",
+    "@babel/core": "^8.1.9",
     "@types/react": "~19.1.0",
     "typescript": "~5.9.0"
   },
