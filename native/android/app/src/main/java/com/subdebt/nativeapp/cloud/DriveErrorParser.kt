@@ -44,7 +44,7 @@ internal object DriveErrorParser {
 
     fun parseGoogleErrorReason(bodyText: String): String {
         val json = runCatching { JSONObject(bodyText) }.getOrNull() ?: return ""
-        val err = json.optJSONObject("error") ?: return ""
+        val err = json.optJSONObject("error") ?: return json.opt("error") as? String ?: ""
         val errors = err.optJSONArray("errors")
         if (errors != null && errors.length() > 0) {
             return errors.getJSONObject(0).optString("reason")

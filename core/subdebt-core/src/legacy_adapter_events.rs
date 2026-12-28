@@ -165,7 +165,9 @@ pub(crate) fn import_events_and_wallet(
                     target_table: "wallet_items",
                     target_id: None,
                     disposition: "staged_for_reencryption",
-                    note: Some("Wallet item requires authenticated Keystore encryption before storage."),
+                    note: Some(
+                        "Wallet item requires authenticated Keystore encryption before storage.",
+                    ),
                     ts: ts,
                 })?;
                 *flagged += 1;
