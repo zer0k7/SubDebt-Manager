@@ -111,8 +111,8 @@ private fun mapCoreException(ex: LedgerException): LedgerFailure =
                 },
             )
         is LedgerException.MigrationFailed -> LedgerFailure.Storage("Database schema upgrade could not complete safely.")
-        is LedgerException.StorageError -> LedgerFailure.Storage("Could not save to local storage. Try again.")
-        is LedgerException.InternalError -> LedgerFailure.Unexpected
+        is LedgerException.StorageException -> LedgerFailure.Storage("Could not save to local storage. Try again.")
+        is LedgerException.InternalException -> LedgerFailure.Unexpected
     }
 
 private fun mapValidationCode(code: String): String =

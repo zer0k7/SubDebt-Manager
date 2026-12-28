@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
@@ -33,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -40,7 +42,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.subdebt.nativeapp.R
 import com.subdebt.nativeapp.data.OfficialLinks
-import com.subdebt.nativeapp.ui.adaptive.LocalAdaptiveSpec
 import com.subdebt.nativeapp.ui.theme.SubDebtThemeDefaults
 
 object TelegramLinkLauncher {
@@ -64,7 +65,7 @@ fun TelegramHomeUpdateCard(
 ) {
     val palette = SubDebtThemeDefaults.palette
     val metrics = SubDebtThemeDefaults.metrics
-    val spec = LocalAdaptiveSpec.current
+    val fontScale = LocalDensity.current.fontScale
     val context = LocalContext.current
     var fallbackMessage by remember { mutableStateOf<String?>(null) }
     val shape = RoundedCornerShape(metrics.radiusMedium)
@@ -132,36 +133,41 @@ fun TelegramHomeUpdateCard(
             }
         }
 
-        if (fallbackMessage != null) {
-            Text(fallbackMessage!!, style = MaterialTheme.typography.labelSmall, color = palette.payable)
-            SubDebtButton(
-                text = stringResource(R.string.telegram_copy_link),
-                onClick = {
-                    TelegramLinkLauncher.copyLink(context)
-                    fallbackMessage = copiedMsg
-                },
-                variant = SubDebtButtonVariant.SECONDARY,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        } else if (spec.isVeryNarrow) {
-            SubDebtButton(
-                text = stringResource(R.string.telegram_join_action),
-                onClick = triggerOpen,
-                variant = SubDebtButtonVariant.SECONDARY,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        } else {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(OfficialLinks.TELEGRAM_CHANNEL_NAME, style = MaterialTheme.typography.labelSmall, color = palette.textTertiary)
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val stackJoinAction = maxWidth < 320.dp || fontScale >= 1.5f
+            if (fallbackMessage != null) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(fallbackMessage!!, style = MaterialTheme.typography.labelSmall, color = palette.payable)
+                    SubDebtButton(
+                        text = stringResource(R.string.telegram_copy_link),
+                        onClick = {
+                            TelegramLinkLauncher.copyLink(context)
+                            fallbackMessage = copiedMsg
+                        },
+                        variant = SubDebtButtonVariant.SECONDARY,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            } else if (stackJoinAction) {
                 SubDebtButton(
                     text = stringResource(R.string.telegram_join_action),
                     onClick = triggerOpen,
                     variant = SubDebtButtonVariant.SECONDARY,
+                    modifier = Modifier.fillMaxWidth(),
                 )
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(OfficialLinks.TELEGRAM_CHANNEL_NAME, style = MaterialTheme.typography.labelSmall, color = palette.textTertiary)
+                    SubDebtButton(
+                        text = stringResource(R.string.telegram_join_action),
+                        onClick = triggerOpen,
+                        variant = SubDebtButtonVariant.SECONDARY,
+                    )
+                }
             }
         }
     }

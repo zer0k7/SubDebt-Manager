@@ -1019,11 +1019,7 @@ fn fifo_400_600_then_700_and_target_newer_loan_isolated() {
 
     let d1 = detail(&engine, &p1);
     let d1_old = d1.open_obligations.iter().find(|o| o.id == p1_old);
-    let d1_new = d1
-        .open_obligations
-        .iter()
-        .find(|o| o.id == p1_new)
-        .unwrap();
+    let d1_new = d1.open_obligations.iter().find(|o| o.id == p1_new).unwrap();
     assert!(d1_old.is_none());
     assert_eq!(d1_new.allocated_minor, 30_000);
     assert_eq!(d1_new.remaining_minor, 30_000);
@@ -1073,16 +1069,8 @@ fn fifo_400_600_then_700_and_target_newer_loan_isolated() {
         .unwrap();
 
     let d2 = detail(&engine, &p2);
-    let d2_old = d2
-        .open_obligations
-        .iter()
-        .find(|o| o.id == p2_old)
-        .unwrap();
-    let d2_new = d2
-        .open_obligations
-        .iter()
-        .find(|o| o.id == p2_new)
-        .unwrap();
+    let d2_old = d2.open_obligations.iter().find(|o| o.id == p2_old).unwrap();
+    let d2_new = d2.open_obligations.iter().find(|o| o.id == p2_new).unwrap();
     assert_eq!(d2_old.remaining_minor, 40_000);
     assert_eq!(d2_old.allocated_minor, 0);
     assert_eq!(d2_new.remaining_minor, 35_000);

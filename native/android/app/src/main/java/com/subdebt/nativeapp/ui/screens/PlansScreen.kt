@@ -105,7 +105,12 @@ fun PlansScreen(
             item(key = "metrics_strip") {
                 HeroCardSurface {
                     Text("Paid-plan monthly equivalent", style = MaterialTheme.typography.labelMedium, color = palette.textSecondary)
-                    AmountText(m.paidMonthlyEquivalentMinor, m.currency, SubDebtType.displayAmount, palette.textPrimary)
+                    AmountText(
+                        amountMinor = m.paidMonthlyEquivalentMinor,
+                        currency = m.currency,
+                        style = SubDebtType.displayAmount,
+                        color = palette.textPrimary,
+                    )
                     if (m.activeTrialCount > 0) {
                         Text(
                             text = "Free trials (${m.activeTrialCount}): ${DisplayFormatters.formatMinorDisplay(

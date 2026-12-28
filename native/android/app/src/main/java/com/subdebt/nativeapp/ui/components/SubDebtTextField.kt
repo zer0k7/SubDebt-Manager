@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.subdebt.nativeapp.ui.theme.SubDebtThemeDefaults
 
@@ -29,6 +30,7 @@ fun SubDebtTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     leadingText: String? = null,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
 ) {
     val palette = SubDebtThemeDefaults.palette
     val shape = RoundedCornerShape(SubDebtThemeDefaults.metrics.radiusSmall)
@@ -55,6 +57,7 @@ fun SubDebtTextField(
             textStyle = textStyle,
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
+            visualTransformation = visualTransformation,
             shape = shape,
             colors =
                 OutlinedTextFieldDefaults.colors(

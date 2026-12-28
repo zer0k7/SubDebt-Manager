@@ -159,7 +159,12 @@ fun OverviewScreen(
                     if (privacyMasked) {
                         Text("••••••", style = SubDebtType.displayAmount, color = palette.textPrimary)
                     } else {
-                        AmountText(snap.totalFundsMinor, snap.currency, SubDebtType.displayAmount, palette.textPrimary)
+                        AmountText(
+                            amountMinor = snap.totalFundsMinor,
+                            currency = snap.currency,
+                            style = SubDebtType.displayAmount,
+                            color = palette.textPrimary,
+                        )
                     }
                     Text(
                         "Receivables, debts, and forecasts stay excluded.",

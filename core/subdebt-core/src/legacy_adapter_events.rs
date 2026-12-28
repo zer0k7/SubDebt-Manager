@@ -154,9 +154,9 @@ pub(crate) fn import_events_and_wallet(
                     Some("Requires legacy SecureStore key or owner re-entry."),
                     ts,
                 )?;
-            } else if !store
+            } else if store
                 .lookup_legacy(source_kind, &format!("wal:{src_id}"))?
-                .is_some()
+                .is_none()
             {
                 store.record_legacy(
                     source_kind,

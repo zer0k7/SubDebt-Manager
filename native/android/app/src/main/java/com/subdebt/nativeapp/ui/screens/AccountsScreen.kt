@@ -198,16 +198,10 @@ private fun AccountsListPane(
                         )
                     }
                     AmountText(
-                        acc.currentBalanceMinor,
-                        acc.currency,
-                        SubDebtType.rowAmount,
-                        if (acc.currentBalanceMinor <
-                            0L
-                        ) {
-                            palette.payable
-                        } else {
-                            palette.textPrimary
-                        },
+                        amountMinor = acc.currentBalanceMinor,
+                        currency = acc.currency,
+                        style = SubDebtType.rowAmount,
+                        color = if (acc.currentBalanceMinor < 0L) palette.payable else palette.textPrimary,
                     )
                 }
             }
