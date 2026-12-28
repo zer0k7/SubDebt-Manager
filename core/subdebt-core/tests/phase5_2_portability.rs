@@ -152,7 +152,7 @@ fn allowlisted_bundle_excludes_device_tables_and_preserves_operations_for_dedup(
             operation_id: "op-person-1".to_string(),
             display_name: "Kiran".to_string(),
             phone: None,
-            timestamp_epoch_ms: 1000,
+            created_at_epoch_ms: 1000,
         })
         .expect("person");
     let acct = source
@@ -165,7 +165,7 @@ fn allowlisted_bundle_excludes_device_tables_and_preserves_operations_for_dedup(
             opening_balance_input: "264262".to_string(),
             effective_date: "2027-01-01".to_string(),
             allow_overdraft: false,
-            timestamp_epoch_ms: 1100,
+            created_at_epoch_ms: 1100,
         })
         .expect("acct")
         .created_entity_id
@@ -180,7 +180,7 @@ fn allowlisted_bundle_excludes_device_tables_and_preserves_operations_for_dedup(
             category: "Living".to_string(),
             note: Some("Legacy baseline".to_string()),
             splits: vec![],
-            timestamp_epoch_ms: 1200,
+            created_at_epoch_ms: 1200,
         })
         .expect("exp");
     source

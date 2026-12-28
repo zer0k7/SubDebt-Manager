@@ -42,7 +42,7 @@ fn schema_v6_exports_and_restores_merge_and_replace_atomically() {
             operation_id: "p1-op".to_string(),
             display_name: "Asha".to_string(),
             phone: None,
-            timestamp_epoch_ms: 1_700_000_000_000,
+            created_at_epoch_ms: 1_700_000_000_000,
         })
         .expect("create person")
         .created_entity_id
@@ -57,7 +57,7 @@ fn schema_v6_exports_and_restores_merge_and_replace_atomically() {
             opening_balance_input: "10000".to_string(),
             effective_date: "2027-01-01".to_string(),
             allow_overdraft: false,
-            timestamp_epoch_ms: 1_700_000_000_100,
+            created_at_epoch_ms: 1_700_000_000_100,
         })
         .expect("create account")
         .created_entity_id
@@ -72,7 +72,7 @@ fn schema_v6_exports_and_restores_merge_and_replace_atomically() {
             category: "Food".to_string(),
             note: Some("Lunch".to_string()),
             splits: vec![],
-            timestamp_epoch_ms: 1_700_000_000_200,
+            created_at_epoch_ms: 1_700_000_000_200,
         })
         .expect("expense");
 
@@ -115,7 +115,7 @@ fn invalid_backup_bundle_never_modifies_live_db() {
             operation_id: "keep-op".to_string(),
             display_name: "Keep Me".to_string(),
             phone: None,
-            timestamp_epoch_ms: 1_700_000_000_000,
+            created_at_epoch_ms: 1_700_000_000_000,
         })
         .expect("seed");
     assert!(store

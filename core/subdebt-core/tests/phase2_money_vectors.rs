@@ -1,6 +1,6 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use rusqlite::{params, Connection};
+use rusqlite::Connection;
 use subdebt_core::error::LedgerError;
 use subdebt_core::model::{
     CreatePersonCommand, EntryDirection, OverpaymentChoice, PeopleFilter, PeopleQuery,
