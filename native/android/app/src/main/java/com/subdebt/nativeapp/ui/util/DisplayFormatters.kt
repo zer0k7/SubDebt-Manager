@@ -7,31 +7,37 @@ import java.util.Locale
 object DisplayFormatters {
     private val displayDateFormatter = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
 
-    fun formatMinorDisplay(amountMinor: Long, currency: String): String {
+    fun formatMinorDisplay(
+        amountMinor: Long,
+        currency: String,
+    ): String {
         val code = currency.trim().uppercase(Locale.US)
-        val scale = when (code) {
-            "JPY", "KRW", "VND" -> 0
-            "BHD", "KWD", "OMR" -> 3
-            else -> 2
-        }
-        val divisor = when (scale) {
-            0 -> 1L
-            3 -> 1000L
-            else -> 100L
-        }
+        val scale =
+            when (code) {
+                "JPY", "KRW", "VND" -> 0
+                "BHD", "KWD", "OMR" -> 3
+                else -> 2
+            }
+        val divisor =
+            when (scale) {
+                0 -> 1L
+                3 -> 1000L
+                else -> 100L
+            }
         val negative = amountMinor < 0
         val abs = if (amountMinor == Long.MIN_VALUE) Long.MAX_VALUE else kotlin.math.abs(amountMinor)
         val whole = abs / divisor
         val frac = abs % divisor
         val grouped = if (code == "INR") groupIndian(whole) else groupInternational(whole)
-        val symbol = when (code) {
-            "INR" -> "₹"
-            "USD" -> "$"
-            "EUR" -> "€"
-            "GBP" -> "£"
-            "JPY" -> "¥"
-            else -> "$code "
-        }
+        val symbol =
+            when (code) {
+                "INR" -> "₹"
+                "USD" -> "$"
+                "EUR" -> "€"
+                "GBP" -> "£"
+                "JPY" -> "¥"
+                else -> "$code "
+            }
         val sign = if (negative) "-" else ""
         return if (scale == 0 || frac == 0L) {
             "$sign$symbol$grouped"

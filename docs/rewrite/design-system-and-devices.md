@@ -7,7 +7,7 @@ Every Phase 2–6 Android screen must use one cohesive, original, offline-first 
 - Launcher icon (`mipmap-anydpi-v26/ic_launcher*.xml`) with safe-area foreground, layered teal background, and Android 13+ monochrome asset.
 - AndroidX `SplashScreen` (`androidx.core:core-splashscreen:1.2.0`) installed before draw with matching light (`#F5F6F4`) and dark (`#0B0F10`) themes — zero white flash, zero artificial delay, zero second logo activity.
 - Explicit startup state machine (`STARTING` → `LOADING_PREFS` → `OPENING_DB` → `ONBOARDING` / `READY` / `RECOVERABLE_ERROR`) keeping financial content hidden until route and state are known.
-- One shared adaptive scaffold (`AdaptiveAppScaffold`), shared tokens (`ColorTokens`, `SpacingTokens`, `TypeTokens`, `SubDebtTheme`), and one glass adapter (`GlassSurface` wrapping `io.github.kyant0:backdrop:1.0.6`).
+- One shared adaptive scaffold (`AdaptiveAppScaffold`), shared tokens (`ColorTokens`, `SpacingTokens`, `SubDebtType`, `SubDebtTheme`), and one glass adapter (`GlassSurface` wrapping `io.github.kyant0:backdrop:1.0.6`).
 - Zero blur/glass pass per scrolling list row. Cheap opaque/tinted fallback on API < 31 (Android 11 K6 Power class) and when **Reduced effects** is enabled.
 - Respects system font scale (up to 200%), RTL, 48dp minimum touch targets, TalkBack labels, **Reduce motion**, keyboard/IME insets, and color-independent direction labels.
 - Never lock orientation, aspect ratio, or `resizeableActivity`. Never render demo balances as real funds or unconfigured history as zero spend.

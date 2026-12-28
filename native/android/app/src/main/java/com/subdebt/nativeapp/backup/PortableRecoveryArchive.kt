@@ -19,7 +19,7 @@ data class RecoverySetupMaterial(
     val publicKeySpkiB64: String,
     val recoveryKeyEnvelopeB64: String,
     val protectionVersion: Int,
-    val createdAtEpochMs: Long
+    val createdAtEpochMs: Long,
 )
 
 object PortableRecoveryArchive {
@@ -33,12 +33,13 @@ object PortableRecoveryArchive {
     private const val MAX_ARCHIVE_BYTES = 64 * 1024 * 1024
     private const val MAX_ENVELOPE_BYTES = 16 * 1024
     private const val MAX_WRAPPED_DEK_BYTES = 2 * 1024
-    private val OAEP_SPEC = OAEPParameterSpec(
-        "SHA-256",
-        "MGF1",
-        MGF1ParameterSpec.SHA256,
-        PSource.PSpecified.DEFAULT
-    )
+    private val OAEP_SPEC =
+        OAEPParameterSpec(
+            "SHA-256",
+            "MGF1",
+            MGF1ParameterSpec.SHA256,
+            PSource.PSpecified.DEFAULT,
+        )
 
     fun isSdarV2Archive(bytes: ByteArray): Boolean =
         bytes.size > MAGIC_SDAR.size + 1 + 4 + 4 + IV_LEN + 16 &&
@@ -49,7 +50,7 @@ object PortableRecoveryArchive {
         passphrase: String,
         nowMs: Long = System.currentTimeMillis(),
         protectionVersion: Int = 2,
-        kdfIterations: Int = 120_000
+        kdfIterations: Int = 120_000,
     ): RecoverySetupMaterial {
         require(passphrase.length >= 8) { "Recovery passphrase must be at least 8 characters." }
         val kpg = KeyPairGenerator.getInstance("RSA")
@@ -60,7 +61,7 @@ object PortableRecoveryArchive {
             publicKeySpkiB64 = Base64.getEncoder().encodeToString(pair.public.encoded),
             recoveryKeyEnvelopeB64 = Base64.getEncoder().encodeToString(wrappedPriv),
             protectionVersion = protectionVersion,
-            createdAtEpochMs = nowMs
+            createdAtEpochMs = nowMs,
         )
     }
 
@@ -69,7 +70,7 @@ object PortableRecoveryArchive {
         oldPassphrase: String,
         newPassphrase: String,
         nowMs: Long = System.currentTimeMillis(),
-        kdfIterations: Int = 120_000
+        kdfIterations: Int = 120_000,
     ): RecoverySetupMaterial {
         require(newPassphrase.length >= 8) { "New passphrase must be at least 8 characters." }
         val oldEnv = Base64.getDecoder().decode(current.recoveryKeyEnvelopeB64)
@@ -79,14 +80,14 @@ object PortableRecoveryArchive {
         return current.copy(
             recoveryKeyEnvelopeB64 = Base64.getEncoder().encodeToString(rewrapped),
             protectionVersion = current.protectionVersion + 1,
-            createdAtEpochMs = nowMs
+            createdAtEpochMs = nowMs,
         )
     }
 
     fun encryptWithPublicKey(
         plaintext: ByteArray,
         publicKeySpkiB64: String,
-        recoveryKeyEnvelopeB64: String
+        recoveryKeyEnvelopeB64: String,
     ): ByteArray {
         require(plaintext.size <= MAX_ARCHIVE_BYTES) { "Backup payload exceeds maximum safe size." }
         val pubBytes = Base64.getDecoder().decode(publicKeySpkiB64)
@@ -101,15 +102,18 @@ object PortableRecoveryArchive {
         val wrappedDek = rsaCipher.doFinal(dek)
 
         val headerLen = MAGIC_SDAR.size + 1 + 4 + envBytes.size + 4 + wrappedDek.size + IV_LEN
-        val header = ByteBuffer.allocate(headerLen).apply {
-            put(MAGIC_SDAR)
-            put(VERSION_V2)
-            putInt(envBytes.size)
-            put(envBytes)
-            putInt(wrappedDek.size)
-            put(wrappedDek)
-            put(iv)
-        }.array()
+        val header =
+            ByteBuffer
+                .allocate(headerLen)
+                .apply {
+                    put(MAGIC_SDAR)
+                    put(VERSION_V2)
+                    putInt(envBytes.size)
+                    put(envBytes)
+                    putInt(wrappedDek.size)
+                    put(wrappedDek)
+                    put(iv)
+                }.array()
 
         val aesCipher = Cipher.getInstance("AES/GCM/NoPadding")
         aesCipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(dek, "AES"), GCMParameterSpec(GCM_TAG_BITS, iv))
@@ -119,7 +123,10 @@ object PortableRecoveryArchive {
         return header + ciphertext
     }
 
-    fun decryptWithPassphrase(archiveBytes: ByteArray, passphrase: String): ByteArray {
+    fun decryptWithPassphrase(
+        archiveBytes: ByteArray,
+        passphrase: String,
+    ): ByteArray {
         require(archiveBytes.size <= MAX_ARCHIVE_BYTES) { "Backup archive exceeds maximum safe size." }
         val minHeader = MAGIC_SDAR.size + 1 + 4 + 4 + IV_LEN + 16
         require(archiveBytes.size > minHeader) { "Backup archive is truncated or invalid." }

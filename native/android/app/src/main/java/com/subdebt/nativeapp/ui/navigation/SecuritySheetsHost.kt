@@ -30,7 +30,7 @@ import java.io.File
 @Composable
 fun SecuritySheetsHost(
     viewModel: AppShellViewModel,
-    preferences: AppPreferences
+    preferences: AppPreferences,
 ) {
     val sec = viewModel.security ?: return
     val secState by sec.state.collectAsStateWithLifecycle()
@@ -43,47 +43,55 @@ fun SecuritySheetsHost(
     val localSnapshotsDir = remember(context) { File(context.noBackupFilesDir, "local_snapshots") }
     val walletBundleFile = remember(context) { File(context.noBackupFilesDir, PortableBackupWriter.WALLET_BUNDLE_FILE_NAME) }
 
-    val archiveSaveLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/octet-stream")
-    ) { uri ->
-        val bytes = backupState.pendingPortableBytes ?: return@rememberLauncherForActivityResult
-        if (uri != null) {
-            runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) } }
-        }
-        sec.backup.consumePendingPortableBytes()
-    }
-
-    val folderTreeLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) {
-            runCatching { context.contentResolver.takePersistableUriPermission(uri, DailyFolderBackupWorker.WRITE_FLAGS) }
-            val doc = DocumentFile.fromTreeUri(context, uri)
-            val displayName = doc?.name?.takeIf { it.isNotBlank() } ?: "SubDebt backup folder"
-            val provider = BackupSchedulePolicy.friendlyProviderLabel(uri.authority)
-            sec.backup.onFolderSelected(uri.toString(), displayName, provider) { updated ->
-                BackupScheduler.scheduleDailyFolder(context, updated)
+    val archiveSaveLauncher =
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.CreateDocument("application/octet-stream"),
+        ) { uri ->
+            val bytes = backupState.pendingPortableBytes ?: return@rememberLauncherForActivityResult
+            if (uri != null) {
+                runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) } }
             }
+            sec.backup.consumePendingPortableBytes()
         }
-    }
 
-    val driveAuthLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            when (val outcome = GoogleDriveAuthHelper.parseAuthorizationResult(context, result.data)) {
-                is DriveAuthOutcome.Authorized -> sec.backup.onDriveAuthorized(outcome.accessToken, backupState.prefs.driveAccountEmail) { updated ->
-                    BackupScheduler.scheduleDriveAuto(context, updated)
+    val folderTreeLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+            if (uri != null) {
+                runCatching { context.contentResolver.takePersistableUriPermission(uri, DailyFolderBackupWorker.WRITE_FLAGS) }
+                val doc = DocumentFile.fromTreeUri(context, uri)
+                val displayName = doc?.name?.takeIf { it.isNotBlank() } ?: "SubDebt backup folder"
+                val provider = BackupSchedulePolicy.friendlyProviderLabel(uri.authority)
+                sec.backup.onFolderSelected(uri.toString(), displayName, provider) { updated ->
+                    BackupScheduler.scheduleDailyFolder(context, updated)
                 }
-                is DriveAuthOutcome.Failed -> sec.backup.onDisconnectDriveError(outcome.message)
-                else -> Unit
             }
         }
-    }
+
+    val driveAuthLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+            if (result.resultCode == Activity.RESULT_OK) {
+                when (val outcome = GoogleDriveAuthHelper.parseAuthorizationResult(context, result.data)) {
+                    is DriveAuthOutcome.Authorized ->
+                        sec.backup.onDriveAuthorized(outcome.accessToken, backupState.prefs.driveAccountEmail) { updated ->
+                            BackupScheduler.scheduleDriveAuto(context, updated)
+                        }
+                    is DriveAuthOutcome.Failed -> sec.backup.onDisconnectDriveError(outcome.message)
+                    else -> Unit
+                }
+            }
+        }
 
     val launchDriveConnect: () -> Unit = {
         scope.launch {
             when (val outcome = GoogleDriveAuthHelper.authorizeAppData(context)) {
-                is DriveAuthOutcome.Authorized -> sec.backup.onDriveAuthorized(outcome.accessToken, backupState.prefs.driveAccountEmail) { updated ->
-                    BackupScheduler.scheduleDriveAuto(context, updated)
-                }
-                is DriveAuthOutcome.ResolutionRequired -> driveAuthLauncher.launch(IntentSenderRequest.Builder(outcome.pendingIntent).build())
+                is DriveAuthOutcome.Authorized ->
+                    sec.backup.onDriveAuthorized(outcome.accessToken, backupState.prefs.driveAccountEmail) { updated ->
+                        BackupScheduler.scheduleDriveAuto(context, updated)
+                    }
+                is DriveAuthOutcome.ResolutionRequired ->
+                    driveAuthLauncher.launch(
+                        IntentSenderRequest.Builder(outcome.pendingIntent).build(),
+                    )
                 is DriveAuthOutcome.Failed -> sec.backup.onDisconnectDriveError(outcome.message)
             }
         }
@@ -102,10 +110,19 @@ fun SecuritySheetsHost(
         onToggleMask = viewModel::updatePrivacyMask,
         onEnablePin = { pin, timeout -> sec.enablePinLock(pin, timeout) },
         onDisablePin = sec::disablePinLock,
-        onLockNow = { sec.setPrivacySheetOpen(false); sec.lockManager.lockNow() },
-        onOpenWallet = { sec.setPrivacySheetOpen(false); sec.setWalletSheetOpen(true) },
-        onOpenBackups = { sec.setPrivacySheetOpen(false); sec.setBackupSheetOpen(true) },
-        onDismiss = { sec.setPrivacySheetOpen(false) }
+        onLockNow = {
+            sec.setPrivacySheetOpen(false)
+            sec.lockManager.lockNow()
+        },
+        onOpenWallet = {
+            sec.setPrivacySheetOpen(false)
+            sec.setWalletSheetOpen(true)
+        },
+        onOpenBackups = {
+            sec.setPrivacySheetOpen(false)
+            sec.setBackupSheetOpen(true)
+        },
+        onDismiss = { sec.setPrivacySheetOpen(false) },
     )
 
     WalletSheet(
@@ -116,7 +133,7 @@ fun SecuritySheetsHost(
         onReveal = sec::revealWalletItem,
         onHideReveal = sec::clearReveals,
         onDelete = sec::deleteWalletItem,
-        onDismiss = { sec.setWalletSheetOpen(false) }
+        onDismiss = { sec.setWalletSheetOpen(false) },
     )
 
     BackupCenterSheet(
@@ -152,13 +169,13 @@ fun SecuritySheetsHost(
         onCommitRestore = { mode -> sec.backup.commitPortableRestore(mode, receiptsDir, walletMediaDir, localSnapshotsDir) },
         onClearRestore = sec.backup::clearRestoreDraft,
         onCommitLegacyMerge = sec.backup::commitLegacyMerge,
-        onDismiss = { sec.setBackupSheetOpen(false) }
+        onDismiss = { sec.setBackupSheetOpen(false) },
     )
 
     ReminderComposerSheet(
         isOpen = secState.showReminderComposer,
         draftText = secState.composerDraftText,
         onDraftChange = sec::updateComposerDraft,
-        onDismiss = sec::closeReminderComposer
+        onDismiss = sec::closeReminderComposer,
     )
 }

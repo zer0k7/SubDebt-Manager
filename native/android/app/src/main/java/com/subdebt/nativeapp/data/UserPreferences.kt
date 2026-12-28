@@ -10,61 +10,83 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-enum class AppearanceMode(val key: String, val label: String) {
+enum class AppearanceMode(
+    val key: String,
+    val label: String,
+) {
     SYSTEM("system", "System"),
     LIGHT("light", "Light"),
-    DARK("dark", "Dark");
+    DARK("dark", "Dark"),
+    ;
 
     companion object {
-        fun fromKey(key: String?): AppearanceMode =
-            entries.firstOrNull { it.key == key } ?: SYSTEM
+        fun fromKey(key: String?): AppearanceMode = entries.firstOrNull { it.key == key } ?: SYSTEM
     }
 }
 
-enum class AccentOption(val key: String, val label: String) {
+enum class AccentOption(
+    val key: String,
+    val label: String,
+) {
     TEAL("teal", "Teal"),
     INDIGO("indigo", "Indigo"),
     SLATE("slate", "Slate"),
-    AMBER("amber", "Amber");
+    AMBER("amber", "Amber"),
+    ;
 
     companion object {
-        fun fromKey(key: String?): AccentOption =
-            entries.firstOrNull { it.key == key } ?: TEAL
+        fun fromKey(key: String?): AccentOption = entries.firstOrNull { it.key == key } ?: TEAL
     }
 }
 
-enum class RowDensity(val key: String, val label: String) {
+enum class RowDensity(
+    val key: String,
+    val label: String,
+) {
     COMFORTABLE("comfortable", "Comfortable"),
-    COMPACT("compact", "Compact");
+    COMPACT("compact", "Compact"),
+    ;
 
     companion object {
-        fun fromKey(key: String?): RowDensity =
-            entries.firstOrNull { it.key == key } ?: COMFORTABLE
+        fun fromKey(key: String?): RowDensity = entries.firstOrNull { it.key == key } ?: COMFORTABLE
     }
 }
 
-enum class OnboardingGoal(val key: String, val title: String, val description: String) {
+enum class OnboardingGoal(
+    val key: String,
+    val title: String,
+    val description: String,
+) {
     TRACK_SPENDING("spending", "Track spending", "Log daily expenses, splits, refunds, and monthly caps."),
     MANAGE_ACCOUNTS("accounts", "Manage accounts", "Keep bank, cash, wallet, and savings balances aligned."),
-    KEEP_KHATA("khata", "Keep a khata", "Track money given, received, and partial settlements.");
+    KEEP_KHATA("khata", "Keep a khata", "Track money given, received, and partial settlements."),
+    ;
 
     companion object {
-        fun fromKey(key: String?): OnboardingGoal? =
-            entries.firstOrNull { it.key == key }
+        fun fromKey(key: String?): OnboardingGoal? = entries.firstOrNull { it.key == key }
     }
 }
 
-enum class GlassRenderMode(val key: String, val label: String, val summary: String) {
+enum class GlassRenderMode(
+    val key: String,
+    val label: String,
+    val summary: String,
+) {
     AUTO("auto", "Auto", "Live glass when supported, lightweight on older phones."),
     LIGHTWEIGHT("lightweight", "Lightweight", "Directional highlights with no blur. Best for Android 11 / 2 GB RAM."),
-    SOLID("solid", "Solid", "Opaque high-contrast surfaces with zero transparency.");
+    SOLID("solid", "Solid", "Opaque high-contrast surfaces with zero transparency."),
+    ;
 
     companion object {
-        fun fromKey(key: String?, legacyReducedEffects: Boolean): GlassRenderMode = when {
-            key != null -> entries.firstOrNull { it.key == key } ?: AUTO
-            legacyReducedEffects -> SOLID
-            else -> AUTO
-        }
+        fun fromKey(
+            key: String?,
+            legacyReducedEffects: Boolean,
+        ): GlassRenderMode =
+            when {
+                key != null -> entries.firstOrNull { it.key == key } ?: AUTO
+                legacyReducedEffects -> SOLID
+                else -> AUTO
+            }
     }
 }
 
@@ -80,29 +102,45 @@ data class AppPreferences(
     val onboardingDone: Boolean = false,
     val onboardingGoal: OnboardingGoal? = null,
     val telegramHomeDismissed: Boolean = false,
-    val telegramOpenedOnce: Boolean = false
+    val telegramOpenedOnce: Boolean = false,
 )
 
 interface PreferencesRepository {
     val preferencesFlow: Flow<AppPreferences>
+
     suspend fun setAppearanceMode(mode: AppearanceMode)
+
     suspend fun setAccentOption(accent: AccentOption)
+
     suspend fun setRowDensity(density: RowDensity)
+
     suspend fun setGlassRenderMode(mode: GlassRenderMode) {}
+
     suspend fun setReducedEffects(enabled: Boolean)
+
     suspend fun setReduceMotion(enabled: Boolean)
+
     suspend fun setPrivacyMaskEnabled(enabled: Boolean)
+
     suspend fun setHiddenHomeSections(hidden: Set<String>)
-    suspend fun setOnboardingDone(done: Boolean, goal: OnboardingGoal? = null)
+
+    suspend fun setOnboardingDone(
+        done: Boolean,
+        goal: OnboardingGoal? = null,
+    )
+
     suspend fun setTelegramHomeDismissed(dismissed: Boolean) {}
+
     suspend fun setTelegramOpenedOnce(opened: Boolean) {}
 }
 
 private val Context.subDebtDataStore: DataStore<Preferences> by preferencesDataStore(
-    name = "subdebt_native_prefs"
+    name = "subdebt_native_prefs",
 )
 
-class UserPreferencesStore(private val context: Context) : PreferencesRepository {
+class UserPreferencesStore(
+    private val context: Context,
+) : PreferencesRepository {
     private object Keys {
         val APPEARANCE = stringPreferencesKey("appearance_mode")
         val ACCENT = stringPreferencesKey("accent_option")
@@ -118,25 +156,26 @@ class UserPreferencesStore(private val context: Context) : PreferencesRepository
         val TELEGRAM_OPENED = booleanPreferencesKey("telegram_opened_once_v1")
     }
 
-    override val preferencesFlow: Flow<AppPreferences> = context.subDebtDataStore.data.map { prefs ->
-        val hiddenRaw = prefs[Keys.HIDDEN_HOME].orEmpty()
-        val legacyReduced = prefs[Keys.REDUCED_EFFECTS] ?: false
-        val glassMode = GlassRenderMode.fromKey(prefs[Keys.GLASS_MODE], legacyReduced)
-        AppPreferences(
-            appearanceMode = AppearanceMode.fromKey(prefs[Keys.APPEARANCE]),
-            accentOption = AccentOption.fromKey(prefs[Keys.ACCENT]),
-            rowDensity = RowDensity.fromKey(prefs[Keys.DENSITY]),
-            glassRenderMode = glassMode,
-            reducedEffects = glassMode == GlassRenderMode.SOLID,
-            reduceMotion = prefs[Keys.REDUCE_MOTION] ?: false,
-            privacyMaskEnabled = prefs[Keys.PRIVACY_MASK] ?: false,
-            hiddenHomeSections = hiddenRaw.split(",").filter { it.isNotBlank() }.toSet(),
-            onboardingDone = prefs[Keys.ONBOARDING_DONE] ?: false,
-            onboardingGoal = OnboardingGoal.fromKey(prefs[Keys.ONBOARDING_GOAL]),
-            telegramHomeDismissed = prefs[Keys.TELEGRAM_DISMISSED] ?: false,
-            telegramOpenedOnce = prefs[Keys.TELEGRAM_OPENED] ?: false
-        )
-    }
+    override val preferencesFlow: Flow<AppPreferences> =
+        context.subDebtDataStore.data.map { prefs ->
+            val hiddenRaw = prefs[Keys.HIDDEN_HOME].orEmpty()
+            val legacyReduced = prefs[Keys.REDUCED_EFFECTS] ?: false
+            val glassMode = GlassRenderMode.fromKey(prefs[Keys.GLASS_MODE], legacyReduced)
+            AppPreferences(
+                appearanceMode = AppearanceMode.fromKey(prefs[Keys.APPEARANCE]),
+                accentOption = AccentOption.fromKey(prefs[Keys.ACCENT]),
+                rowDensity = RowDensity.fromKey(prefs[Keys.DENSITY]),
+                glassRenderMode = glassMode,
+                reducedEffects = glassMode == GlassRenderMode.SOLID,
+                reduceMotion = prefs[Keys.REDUCE_MOTION] ?: false,
+                privacyMaskEnabled = prefs[Keys.PRIVACY_MASK] ?: false,
+                hiddenHomeSections = hiddenRaw.split(",").filter { it.isNotBlank() }.toSet(),
+                onboardingDone = prefs[Keys.ONBOARDING_DONE] ?: false,
+                onboardingGoal = OnboardingGoal.fromKey(prefs[Keys.ONBOARDING_GOAL]),
+                telegramHomeDismissed = prefs[Keys.TELEGRAM_DISMISSED] ?: false,
+                telegramOpenedOnce = prefs[Keys.TELEGRAM_OPENED] ?: false,
+            )
+        }
 
     override suspend fun setAppearanceMode(mode: AppearanceMode) {
         context.subDebtDataStore.edit { it[Keys.APPEARANCE] = mode.key }
@@ -176,7 +215,10 @@ class UserPreferencesStore(private val context: Context) : PreferencesRepository
         context.subDebtDataStore.edit { it[Keys.HIDDEN_HOME] = hidden.joinToString(",") }
     }
 
-    override suspend fun setOnboardingDone(done: Boolean, goal: OnboardingGoal?) {
+    override suspend fun setOnboardingDone(
+        done: Boolean,
+        goal: OnboardingGoal?,
+    ) {
         context.subDebtDataStore.edit {
             it[Keys.ONBOARDING_DONE] = done
             if (goal != null) {

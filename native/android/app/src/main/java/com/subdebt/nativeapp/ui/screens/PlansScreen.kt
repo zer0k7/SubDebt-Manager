@@ -59,7 +59,7 @@ fun PlansScreen(
     onSearchChange: (String) -> Unit,
     onAddPlanPreset: (DomainPlanKind) -> Unit,
     onOpenPlan: (String) -> Unit,
-    onOpenReminders: () -> Unit
+    onOpenReminders: () -> Unit,
 ) {
     val palette = SubDebtThemeDefaults.palette
     val metrics = SubDebtThemeDefaults.metrics
@@ -69,17 +69,32 @@ fun PlansScreen(
     val bottomPad = if (spec.useNavigationRail) navBottom + 24.dp else navBottom + metrics.bottomBarReserved
     val snap = state.snapshot
     val q = state.searchQuery.trim().lowercase()
+
     fun matches(p: DomainPlanRecord) = q.isEmpty() || p.name.lowercase().contains(q) || p.category.lowercase().contains(q)
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(palette.background),
-        contentPadding = PaddingValues(start = metrics.screenHorizontal, end = metrics.screenHorizontal, top = statusTop + if (spec.isCompactHeight) 8.dp else 16.dp, bottom = bottomPad),
-        verticalArrangement = Arrangement.spacedBy(metrics.rowGap)
+        contentPadding =
+            PaddingValues(
+                start = metrics.screenHorizontal,
+                end = metrics.screenHorizontal,
+                top =
+                    statusTop + if (spec.isCompactHeight) 8.dp else 16.dp,
+                bottom = bottomPad,
+            ),
+        verticalArrangement = Arrangement.spacedBy(metrics.rowGap),
     ) {
         item(key = "header") {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text("Plans", style = MaterialTheme.typography.headlineMedium, color = palette.textPrimary)
-                IconButton(onClick = onOpenReminders, modifier = Modifier.defaultMinSize(minWidth = metrics.minTouchTarget, minHeight = metrics.minTouchTarget)) {
+                IconButton(
+                    onClick = onOpenReminders,
+                    modifier = Modifier.defaultMinSize(minWidth = metrics.minTouchTarget, minHeight = metrics.minTouchTarget),
+                ) {
                     Icon(Icons.Outlined.Notifications, contentDescription = "Reminder settings", tint = palette.textPrimary)
                 }
             }
@@ -93,15 +108,21 @@ fun PlansScreen(
                     AmountText(m.paidMonthlyEquivalentMinor, m.currency, SubDebtType.displayAmount, palette.textPrimary)
                     if (m.activeTrialCount > 0) {
                         Text(
-                            text = "Free trials (${m.activeTrialCount}): ${DisplayFormatters.formatMinorDisplay(m.conditionalTrialTotalMinor, m.currency)} if converted",
+                            text = "Free trials (${m.activeTrialCount}): ${DisplayFormatters.formatMinorDisplay(
+                                m.conditionalTrialTotalMinor,
+                                m.currency,
+                            )} if converted",
                             style = MaterialTheme.typography.labelMedium,
-                            color = palette.textTertiary
+                            color = palette.textTertiary,
                         )
                     }
                     Text(
-                        text = "Due next 30d: ${DisplayFormatters.formatMinorDisplay(m.upcoming30dMinor + m.dueTodayMinor + m.overdueMinor, m.currency)}",
+                        text = "Due next 30d: ${DisplayFormatters.formatMinorDisplay(
+                            m.upcoming30dMinor + m.dueTodayMinor + m.overdueMinor,
+                            m.currency,
+                        )}",
                         style = MaterialTheme.typography.labelMedium,
-                        color = palette.textSecondary
+                        color = palette.textSecondary,
                     )
                 }
             }
@@ -109,10 +130,26 @@ fun PlansScreen(
 
         item(key = "presets") {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item { FilterChip(false, { onAddPlanPreset(DomainPlanKind.RECHARGE) }, { Text("+ 28-day recharge") }, modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget)) }
-                item { FilterChip(false, { onAddPlanPreset(DomainPlanKind.BILL) }, { Text("+ One-off bill") }, modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget)) }
-                item { FilterChip(false, { onAddPlanPreset(DomainPlanKind.SUBSCRIPTION) }, { Text("+ Monthly plan") }, modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget)) }
-                item { FilterChip(false, { onAddPlanPreset(DomainPlanKind.TRIAL) }, { Text("+ Free trial") }, modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget)) }
+                item {
+                    FilterChip(false, {
+                        onAddPlanPreset(DomainPlanKind.RECHARGE)
+                    }, { Text("+ 28-day recharge") }, modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget))
+                }
+                item {
+                    FilterChip(false, {
+                        onAddPlanPreset(DomainPlanKind.BILL)
+                    }, { Text("+ One-off bill") }, modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget))
+                }
+                item {
+                    FilterChip(false, {
+                        onAddPlanPreset(DomainPlanKind.SUBSCRIPTION)
+                    }, { Text("+ Monthly plan") }, modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget))
+                }
+                item {
+                    FilterChip(false, {
+                        onAddPlanPreset(DomainPlanKind.TRIAL)
+                    }, { Text("+ Free trial") }, modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget))
+                }
             }
         }
 
@@ -131,7 +168,7 @@ fun PlansScreen(
                     title = "No plans yet",
                     body = "Track prepaid recharges, one-time bills, monthly subscriptions, and free trials offline.",
                     actionLabel = "Add monthly plan",
-                    onAction = { onAddPlanPreset(DomainPlanKind.SUBSCRIPTION) }
+                    onAction = { onAddPlanPreset(DomainPlanKind.SUBSCRIPTION) },
                 )
             }
         } else {
@@ -148,7 +185,9 @@ fun PlansScreen(
                 items(upcoming, key = { "up_${it.id}" }) { PlanRowCard(it) { onOpenPlan(it.id) } }
             }
             if (inactive.isNotEmpty()) {
-                item(key = "sec_inactive") { Text("Paused or ended", style = MaterialTheme.typography.labelLarge, color = palette.textTertiary) }
+                item(
+                    key = "sec_inactive",
+                ) { Text("Paused or ended", style = MaterialTheme.typography.labelLarge, color = palette.textTertiary) }
                 items(inactive, key = { "in_${it.id}" }) { PlanRowCard(it) { onOpenPlan(it.id) } }
             }
             item(key = "add_footer") {
@@ -160,48 +199,60 @@ fun PlansScreen(
 }
 
 @Composable
-private fun PlanRowCard(plan: DomainPlanRecord, onClick: () -> Unit) {
+private fun PlanRowCard(
+    plan: DomainPlanRecord,
+    onClick: () -> Unit,
+) {
     val palette = SubDebtThemeDefaults.palette
     val metrics = SubDebtThemeDefaults.metrics
     val shape = RoundedCornerShape(metrics.radiusMedium)
     val planBrand = BrandResolver.resolve(displayName = plan.name, fallbackGenericId = "generic_plan")
     SwipeActionRow(actionLabel = "Pay / Open", onAction = onClick) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = metrics.minTouchTarget)
-                .clip(shape)
-                .background(palette.surface, shape)
-                .border(BorderStroke(1.dp, if (plan.isOverdue) palette.payable else palette.divider), shape)
-                .clickable(onClick = onClick)
-                .padding(metrics.cardPadding),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = metrics.minTouchTarget)
+                    .clip(shape)
+                    .background(palette.surface, shape)
+                    .border(BorderStroke(1.dp, if (plan.isOverdue) palette.payable else palette.divider), shape)
+                    .clickable(onClick = onClick)
+                    .padding(metrics.cardPadding),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             BrandArtwork(brand = planBrand, size = 36.dp)
             Column(modifier = Modifier.weight(1f)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     DirectionBadge(
                         label = if (plan.isTrial) "Trial" else plan.kind.label,
-                        tone = if (plan.isOverdue) BadgeTone.PAYABLE else BadgeTone.NEUTRAL
+                        tone = if (plan.isOverdue) BadgeTone.PAYABLE else BadgeTone.NEUTRAL,
                     )
                     DirectionBadge(label = plan.reminderMode.label, tone = BadgeTone.NEUTRAL)
                 }
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(plan.name, style = MaterialTheme.typography.titleMedium, color = palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    text = "${DisplayFormatters.formatIsoDate(plan.nextDueDate)} · ${plan.scheduleKind.label} · ${if (plan.payerMode == "other") "Other pays" else "You pay"}",
+                    plan.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "${DisplayFormatters.formatIsoDate(
+                        plan.nextDueDate,
+                    )} · ${plan.scheduleKind.label} · ${if (plan.payerMode == "other") "Other pays" else "You pay"}",
                     style = MaterialTheme.typography.labelMedium,
                     color = palette.textSecondary,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             AmountText(
                 amountMinor = if (plan.remainingDueMinor > 0L) plan.remainingDueMinor else plan.myShareMinor,
                 currency = plan.currency,
                 style = SubDebtType.rowAmount,
-                color = if (plan.isOverdue) palette.payable else palette.textPrimary
+                color = if (plan.isOverdue) palette.payable else palette.textPrimary,
             )
         }
     }

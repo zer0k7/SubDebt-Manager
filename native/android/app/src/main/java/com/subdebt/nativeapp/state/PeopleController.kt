@@ -26,7 +26,7 @@ class PeopleController(
     private val todayProvider: () -> String,
     private val nowProvider: () -> Long,
     private val onDataChanged: () -> Unit,
-    private val onRemindersChanged: () -> Unit
+    private val onRemindersChanged: () -> Unit,
 ) {
     private var previewJob: Job? = null
 
@@ -41,12 +41,22 @@ class PeopleController(
                 onSuccess = { snap ->
                     val merged = if (append) current.people + snap.people else snap.people
                     uiState.update {
-                        it.copy(people = it.people.copy(isLoading = false, totals = snap.totals, people = merged, totalPeopleCount = snap.totalPeopleCount, hasMore = snap.hasMore, errorMessage = null))
+                        it.copy(
+                            people =
+                                it.people.copy(
+                                    isLoading = false,
+                                    totals = snap.totals,
+                                    people = merged,
+                                    totalPeopleCount = snap.totalPeopleCount,
+                                    hasMore = snap.hasMore,
+                                    errorMessage = null,
+                                ),
+                        )
                     }
                 },
                 onFailure = { err ->
                     uiState.update { it.copy(people = it.people.copy(isLoading = false, errorMessage = err.toUserMessage())) }
-                }
+                },
             )
         }
     }
@@ -67,16 +77,32 @@ class PeopleController(
     }
 
     fun openPerson(personId: String) {
-        uiState.update { it.copy(activeDestination = AppDestination.PEOPLE, selectedPersonId = personId, personDetail = PersonDetailUiState(isLoading = true)) }
+        uiState.update {
+            it.copy(
+                activeDestination = AppDestination.PEOPLE,
+                selectedPersonId = personId,
+                personDetail = PersonDetailUiState(isLoading = true),
+            )
+        }
         refreshPersonDetail(personId)
     }
 
     fun closePerson() {
-        uiState.update { it.copy(selectedPersonId = null, personDetail = PersonDetailUiState(), entryForm = EntryFormState(), correctionForm = CorrectionFormState()) }
+        uiState.update {
+            it.copy(
+                selectedPersonId = null,
+                personDetail = PersonDetailUiState(),
+                entryForm = EntryFormState(),
+                correctionForm = CorrectionFormState(),
+            )
+        }
         refreshPeople()
     }
 
-    fun refreshPersonDetail(personId: String, append: Boolean = false) {
+    fun refreshPersonDetail(
+        personId: String,
+        append: Boolean = false,
+    ) {
         val currentDetail = uiState.value.personDetail.detail
         val offset = if (append && currentDetail != null) currentDetail.timeline.size else 0
         scope.launch {
@@ -84,11 +110,21 @@ class PeopleController(
             repository.loadPersonDetail(personId, todayProvider(), timelineOffset = offset).fold(
                 onSuccess = { det ->
                     val finalDet = if (append && currentDetail != null) det.copy(timeline = currentDetail.timeline + det.timeline) else det
-                    uiState.update { it.copy(personDetail = it.personDetail.copy(isLoading = false, detail = finalDet, hasMoreTimeline = det.hasMoreTimeline, errorMessage = null)) }
+                    uiState.update {
+                        it.copy(
+                            personDetail =
+                                it.personDetail.copy(
+                                    isLoading = false,
+                                    detail = finalDet,
+                                    hasMoreTimeline = det.hasMoreTimeline,
+                                    errorMessage = null,
+                                ),
+                        )
+                    }
                 },
                 onFailure = { err ->
                     uiState.update { it.copy(personDetail = it.personDetail.copy(isLoading = false, errorMessage = err.toUserMessage())) }
-                }
+                },
             )
         }
     }
@@ -98,17 +134,30 @@ class PeopleController(
     }
 
     fun openNewPersonSheet() {
-        uiState.update { it.copy(showQuickAddChooser = false, newPersonForm = NewPersonFormState(isOpen = true, operationId = OperationIds.generate())) }
+        uiState.update {
+            it.copy(showQuickAddChooser = false, newPersonForm = NewPersonFormState(isOpen = true, operationId = OperationIds.generate()))
+        }
     }
 
     fun dismissNewPersonSheet() {
         uiState.update { it.copy(newPersonForm = NewPersonFormState()) }
     }
 
-    fun onNewPersonChanged(name: String? = null, phone: String? = null) {
+    fun onNewPersonChanged(
+        name: String? = null,
+        phone: String? = null,
+    ) {
         uiState.update {
             val f = it.newPersonForm
-            it.copy(newPersonForm = f.copy(name = name ?: f.name, phone = phone ?: f.phone, errorMessage = null, operationId = OperationIds.generate()))
+            it.copy(
+                newPersonForm =
+                    f.copy(
+                        name = name ?: f.name,
+                        phone = phone ?: f.phone,
+                        errorMessage = null,
+                        operationId = OperationIds.generate(),
+                    ),
+            )
         }
     }
 
@@ -121,28 +170,59 @@ class PeopleController(
         }
         scope.launch {
             uiState.update { it.copy(newPersonForm = it.newPersonForm.copy(isSubmitting = true, errorMessage = null)) }
-            repository.createPerson(CreatePersonRequest(form.operationId, form.name, form.phone.takeIf { it.isNotBlank() }, nowProvider())).fold(
-                onSuccess = { res ->
-                    uiState.update { it.copy(newPersonForm = NewPersonFormState()) }
-                    refreshPeople()
-                    if (openAfterCreate && res.createdEntityId != null) openPerson(res.createdEntityId)
-                },
-                onFailure = { err ->
-                    uiState.update { it.copy(newPersonForm = it.newPersonForm.copy(isSubmitting = false, errorMessage = err.toUserMessage())) }
-                }
-            )
+            repository
+                .createPerson(
+                    CreatePersonRequest(form.operationId, form.name, form.phone.takeIf { it.isNotBlank() }, nowProvider()),
+                ).fold(
+                    onSuccess = { res ->
+                        uiState.update { it.copy(newPersonForm = NewPersonFormState()) }
+                        refreshPeople()
+                        if (openAfterCreate && res.createdEntityId != null) openPerson(res.createdEntityId)
+                    },
+                    onFailure = { err ->
+                        uiState.update {
+                            it.copy(
+                                newPersonForm = it.newPersonForm.copy(isSubmitting = false, errorMessage = err.toUserMessage()),
+                            )
+                        }
+                    },
+                )
         }
     }
 
-    fun openEntrySheet(personId: String, personName: String, direction: DomainDirection, currency: String = DEFAULT_CURRENCY, targetObligationId: String? = null) {
-        val openOpposite = uiState.value.personDetail.detail?.openObligations?.any { !it.isVoided && it.currency == currency && it.direction != direction } == true
-        val mode = when {
-            targetObligationId != null -> DomainSettlementMode.TARGET_OBLIGATION
-            openOpposite -> DomainSettlementMode.FIFO_OLDEST_FIRST
-            else -> DomainSettlementMode.NEW_OBLIGATION
-        }
+    fun openEntrySheet(
+        personId: String,
+        personName: String,
+        direction: DomainDirection,
+        currency: String = DEFAULT_CURRENCY,
+        targetObligationId: String? = null,
+    ) {
+        val openOpposite =
+            uiState.value.personDetail.detail
+                ?.openObligations
+                ?.any { !it.isVoided && it.currency == currency && it.direction != direction } ==
+                true
+        val mode =
+            when {
+                targetObligationId != null -> DomainSettlementMode.TARGET_OBLIGATION
+                openOpposite -> DomainSettlementMode.FIFO_OLDEST_FIRST
+                else -> DomainSettlementMode.NEW_OBLIGATION
+            }
         uiState.update {
-            it.copy(entryForm = EntryFormState(isOpen = true, personId = personId, personName = personName, direction = direction, currency = currency, effectiveDate = todayProvider(), settlementMode = mode, targetObligationId = targetObligationId, operationId = OperationIds.generate()))
+            it.copy(
+                entryForm =
+                    EntryFormState(
+                        isOpen = true,
+                        personId = personId,
+                        personName = personName,
+                        direction = direction,
+                        currency = currency,
+                        effectiveDate = todayProvider(),
+                        settlementMode = mode,
+                        targetObligationId = targetObligationId,
+                        operationId = OperationIds.generate(),
+                    ),
+            )
         }
     }
 
@@ -151,7 +231,10 @@ class PeopleController(
         uiState.update { it.copy(entryForm = EntryFormState()) }
     }
 
-    fun onEntryChanged(transform: (EntryFormState) -> EntryFormState, refreshPreview: Boolean = false) {
+    fun onEntryChanged(
+        transform: (EntryFormState) -> EntryFormState,
+        refreshPreview: Boolean = false,
+    ) {
         uiState.update {
             val next = transform(it.entryForm)
             it.copy(entryForm = next.copy(errorMessage = null, pendingOverpaymentExcessMinor = null, operationId = OperationIds.generate()))
@@ -161,8 +244,18 @@ class PeopleController(
 
     fun onEntryDirectionChanged(direction: DomainDirection) {
         val currency = uiState.value.entryForm.currency
-        val hasOpposite = uiState.value.personDetail.detail?.openObligations?.any { !it.isVoided && it.currency == currency && it.direction != direction } == true
-        onEntryChanged({ it.copy(direction = direction, settlementMode = if (hasOpposite) DomainSettlementMode.FIFO_OLDEST_FIRST else DomainSettlementMode.NEW_OBLIGATION, targetObligationId = null) }, refreshPreview = true)
+        val hasOpposite =
+            uiState.value.personDetail.detail
+                ?.openObligations
+                ?.any { !it.isVoided && it.currency == currency && it.direction != direction } ==
+                true
+        onEntryChanged({
+            it.copy(
+                direction = direction,
+                settlementMode = if (hasOpposite) DomainSettlementMode.FIFO_OLDEST_FIRST else DomainSettlementMode.NEW_OBLIGATION,
+                targetObligationId = null,
+            )
+        }, refreshPreview = true)
     }
 
     private fun triggerPreview() {
@@ -172,12 +265,42 @@ class PeopleController(
             uiState.update { it.copy(entryForm = it.entryForm.copy(preview = null)) }
             return
         }
-        previewJob = scope.launch {
-            repository.previewEntry(form.personId, form.direction, form.currency, form.amountInput, form.settlementMode, form.targetObligationId, todayProvider()).fold(
-                onSuccess = { p -> uiState.update { if (it.entryForm.operationId == form.operationId) it.copy(entryForm = it.entryForm.copy(preview = p)) else it } },
-                onFailure = { uiState.update { if (it.entryForm.operationId == form.operationId) it.copy(entryForm = it.entryForm.copy(preview = null)) else it } }
-            )
-        }
+        previewJob =
+            scope.launch {
+                repository
+                    .previewEntry(
+                        form.personId,
+                        form.direction,
+                        form.currency,
+                        form.amountInput,
+                        form.settlementMode,
+                        form.targetObligationId,
+                        todayProvider(),
+                    ).fold(
+                        onSuccess = { p ->
+                            uiState.update {
+                                if (it.entryForm.operationId ==
+                                    form.operationId
+                                ) {
+                                    it.copy(entryForm = it.entryForm.copy(preview = p))
+                                } else {
+                                    it
+                                }
+                            }
+                        },
+                        onFailure = {
+                            uiState.update {
+                                if (it.entryForm.operationId ==
+                                    form.operationId
+                                ) {
+                                    it.copy(entryForm = it.entryForm.copy(preview = null))
+                                } else {
+                                    it
+                                }
+                            }
+                        },
+                    )
+            }
     }
 
     fun submitEntry(overpaymentChoice: DomainOverpaymentChoice = DomainOverpaymentChoice.REJECT) {
@@ -187,36 +310,75 @@ class PeopleController(
             uiState.update { it.copy(entryForm = it.entryForm.copy(errorMessage = "Enter an amount.")) }
             return
         }
-        val opId = if (overpaymentChoice == DomainOverpaymentChoice.CREATE_OPPOSITE_OBLIGATION) OperationIds.generate() else form.operationId
+        val opId =
+            if (overpaymentChoice ==
+                DomainOverpaymentChoice.CREATE_OPPOSITE_OBLIGATION
+            ) {
+                OperationIds.generate()
+            } else {
+                form.operationId
+            }
         scope.launch {
-            uiState.update { it.copy(entryForm = it.entryForm.copy(isSubmitting = true, errorMessage = null, pendingOverpaymentExcessMinor = null)) }
-            repository.recordLinkedPersonEntry(
-                RecordLinkedPersonEntryRequest(
-                    opId, form.personId, form.linkedAccountId, form.direction, form.currency,
-                    form.amountInput, form.effectiveDate.ifBlank { todayProvider() },
-                    form.dueDate.takeIf { it.isNotBlank() }, form.note.takeIf { it.isNotBlank() },
-                    form.isOpeningBalance, form.settlementMode, form.targetObligationId,
-                    overpaymentChoice, nowProvider()
+            uiState.update {
+                it.copy(
+                    entryForm = it.entryForm.copy(isSubmitting = true, errorMessage = null, pendingOverpaymentExcessMinor = null),
                 )
-            ).fold(
-                onSuccess = {
-                    val msg = if (form.linkedAccountId == null) "Saved to ledger only." else "Saved and linked to account."
-                    uiState.update { it.copy(entryForm = EntryFormState(), bannerMessage = msg) }
-                    onDataChanged()
-                    onRemindersChanged()
-                },
-                onFailure = { err ->
-                    uiState.update {
-                        it.copy(entryForm = it.entryForm.copy(isSubmitting = false, pendingOverpaymentExcessMinor = (err as? LedgerFailure.OverpaymentRequired)?.excessMinor, errorMessage = err.toUserMessage()))
-                    }
-                }
-            )
+            }
+            repository
+                .recordLinkedPersonEntry(
+                    RecordLinkedPersonEntryRequest(
+                        opId,
+                        form.personId,
+                        form.linkedAccountId,
+                        form.direction,
+                        form.currency,
+                        form.amountInput,
+                        form.effectiveDate.ifBlank { todayProvider() },
+                        form.dueDate.takeIf { it.isNotBlank() },
+                        form.note.takeIf { it.isNotBlank() },
+                        form.isOpeningBalance,
+                        form.settlementMode,
+                        form.targetObligationId,
+                        overpaymentChoice,
+                        nowProvider(),
+                    ),
+                ).fold(
+                    onSuccess = {
+                        val msg = if (form.linkedAccountId == null) "Saved to ledger only." else "Saved and linked to account."
+                        uiState.update { it.copy(entryForm = EntryFormState(), bannerMessage = msg) }
+                        onDataChanged()
+                        onRemindersChanged()
+                    },
+                    onFailure = { err ->
+                        uiState.update {
+                            it.copy(
+                                entryForm =
+                                    it.entryForm.copy(
+                                        isSubmitting = false,
+                                        pendingOverpaymentExcessMinor = (err as? LedgerFailure.OverpaymentRequired)?.excessMinor,
+                                        errorMessage = err.toUserMessage(),
+                                    ),
+                            )
+                        }
+                    },
+                )
         }
     }
 
     fun openEntryDetail(item: DomainTimelineItem) {
         uiState.update {
-            it.copy(correctionForm = CorrectionFormState(isOpen = true, item = item, newAmountInput = formatEditableAmount(item.amountMinor, item.currency), newEffectiveDate = item.effectiveDate, newDueDate = item.dueDate.orEmpty(), newNote = item.note.orEmpty(), operationId = OperationIds.generate()))
+            it.copy(
+                correctionForm =
+                    CorrectionFormState(
+                        isOpen = true,
+                        item = item,
+                        newAmountInput = formatEditableAmount(item.amountMinor, item.currency),
+                        newEffectiveDate = item.effectiveDate,
+                        newDueDate = item.dueDate.orEmpty(),
+                        newNote = item.note.orEmpty(),
+                        operationId = OperationIds.generate(),
+                    ),
+            )
         }
     }
 
@@ -225,7 +387,11 @@ class PeopleController(
     }
 
     fun onCorrectionChanged(transform: (CorrectionFormState) -> CorrectionFormState) {
-        uiState.update { it.copy(correctionForm = transform(it.correctionForm).copy(errorMessage = null, operationId = OperationIds.generate())) }
+        uiState.update {
+            it.copy(
+                correctionForm = transform(it.correctionForm).copy(errorMessage = null, operationId = OperationIds.generate()),
+            )
+        }
     }
 
     fun submitObligationCorrection() {
@@ -234,16 +400,39 @@ class PeopleController(
         if (form.isSubmitting || item.entityType != "obligation") return
         scope.launch {
             uiState.update { it.copy(correctionForm = it.correctionForm.copy(isSubmitting = true, errorMessage = null)) }
-            repository.correctObligation(CorrectObligationRequest(form.operationId, item.entityId, form.newAmountInput, form.newEffectiveDate, form.newDueDate.takeIf { it.isNotBlank() }, form.newNote.takeIf { it.isNotBlank() }, nowProvider())).fold(
-                onSuccess = {
-                    uiState.update { it.copy(correctionForm = CorrectionFormState(), bannerMessage = "Entry updated and balances recalculated.") }
-                    onDataChanged()
-                    onRemindersChanged()
-                },
-                onFailure = { err ->
-                    uiState.update { it.copy(correctionForm = it.correctionForm.copy(isSubmitting = false, errorMessage = err.toUserMessage())) }
-                }
-            )
+            repository
+                .correctObligation(
+                    CorrectObligationRequest(
+                        form.operationId,
+                        item.entityId,
+                        form.newAmountInput,
+                        form.newEffectiveDate,
+                        form.newDueDate
+                            .takeIf {
+                                it.isNotBlank()
+                            },
+                        form.newNote.takeIf { it.isNotBlank() },
+                        nowProvider(),
+                    ),
+                ).fold(
+                    onSuccess = {
+                        uiState.update {
+                            it.copy(
+                                correctionForm = CorrectionFormState(),
+                                bannerMessage = "Entry updated and balances recalculated.",
+                            )
+                        }
+                        onDataChanged()
+                        onRemindersChanged()
+                    },
+                    onFailure = { err ->
+                        uiState.update {
+                            it.copy(
+                                correctionForm = it.correctionForm.copy(isSubmitting = false, errorMessage = err.toUserMessage()),
+                            )
+                        }
+                    },
+                )
         }
     }
 
@@ -252,21 +441,53 @@ class PeopleController(
         val item = form.item ?: return
         if (form.isSubmitting) return
         scope.launch {
-            uiState.update { it.copy(correctionForm = it.correctionForm.copy(isSubmitting = true, errorMessage = null, showConfirmReverse = false)) }
-            val result = if (item.entityType == "payment") {
-                repository.reversePayment(ReversePaymentRequest(OperationIds.generate(), item.entityId, form.reverseReason.takeIf { it.isNotBlank() }, nowProvider()))
-            } else {
-                repository.voidObligation(VoidObligationRequest(OperationIds.generate(), item.entityId, form.reverseReason.takeIf { it.isNotBlank() }, nowProvider()))
+            uiState.update {
+                it.copy(
+                    correctionForm = it.correctionForm.copy(isSubmitting = true, errorMessage = null, showConfirmReverse = false),
+                )
             }
+            val result =
+                if (item.entityType == "payment") {
+                    repository.reversePayment(
+                        ReversePaymentRequest(
+                            OperationIds.generate(),
+                            item.entityId,
+                            form.reverseReason.takeIf {
+                                it.isNotBlank()
+                            },
+                            nowProvider(),
+                        ),
+                    )
+                } else {
+                    repository.voidObligation(
+                        VoidObligationRequest(
+                            OperationIds.generate(),
+                            item.entityId,
+                            form.reverseReason.takeIf {
+                                it.isNotBlank()
+                            },
+                            nowProvider(),
+                        ),
+                    )
+                }
             result.fold(
                 onSuccess = {
-                    uiState.update { it.copy(correctionForm = CorrectionFormState(), bannerMessage = "Reversal recorded. History preserved.") }
+                    uiState.update {
+                        it.copy(
+                            correctionForm = CorrectionFormState(),
+                            bannerMessage = "Reversal recorded. History preserved.",
+                        )
+                    }
                     onDataChanged()
                     onRemindersChanged()
                 },
                 onFailure = { err ->
-                    uiState.update { it.copy(correctionForm = it.correctionForm.copy(isSubmitting = false, errorMessage = err.toUserMessage())) }
-                }
+                    uiState.update {
+                        it.copy(
+                            correctionForm = it.correctionForm.copy(isSubmitting = false, errorMessage = err.toUserMessage()),
+                        )
+                    }
+                },
             )
         }
     }

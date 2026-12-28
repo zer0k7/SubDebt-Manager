@@ -27,21 +27,27 @@ import com.subdebt.nativeapp.ui.theme.SubDebtThemeDefaults
 import com.subdebt.nativeapp.ui.theme.SubDebtType
 
 @Composable
-private fun SyntheticShowcase(mode: GlassRenderMode, dark: Boolean, label: String) {
+private fun SyntheticShowcase(
+    mode: GlassRenderMode,
+    dark: Boolean,
+    label: String,
+) {
     SubDebtTheme(
-        preferences = AppPreferences(
-            appearanceMode = if (dark) AppearanceMode.DARK else AppearanceMode.LIGHT,
-            glassRenderMode = mode
-        )
+        preferences =
+            AppPreferences(
+                appearanceMode = if (dark) AppearanceMode.DARK else AppearanceMode.LIGHT,
+                glassRenderMode = mode,
+            ),
     ) {
         val palette = SubDebtThemeDefaults.palette
         val metrics = SubDebtThemeDefaults.metrics
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(palette.background)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .background(palette.background)
+                    .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = palette.textSecondary)
             HeroCardSurface {
@@ -53,16 +59,17 @@ private fun SyntheticShowcase(mode: GlassRenderMode, dark: Boolean, label: Strin
                 backdrop = null,
                 role = GlassSurfaceRole.FLOATING_CONTROL,
                 shape = RoundedCornerShape(metrics.radiusLarge),
-                treatmentOverride = when (mode) {
-                    GlassRenderMode.SOLID -> EffectiveGlassTreatment.SOLID
-                    else -> EffectiveGlassTreatment.LIGHTWEIGHT_GLASS
-                },
-                modifier = Modifier.fillMaxWidth()
+                treatmentOverride =
+                    when (mode) {
+                        GlassRenderMode.SOLID -> EffectiveGlassTreatment.SOLID
+                        else -> EffectiveGlassTreatment.LIGHTWEIGHT_GLASS
+                    },
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("Date strip / floating control", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
                     Text("₹50.00", style = SubDebtType.rowAmount, color = palette.payable)
@@ -70,7 +77,11 @@ private fun SyntheticShowcase(mode: GlassRenderMode, dark: Boolean, label: Strin
             }
             GroupedInfoCard {
                 Text("Private / Information group", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
-                Text("Always high contrast and readable in both themes.", style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
+                Text(
+                    "Always high contrast and readable in both themes.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.textSecondary,
+                )
             }
         }
     }

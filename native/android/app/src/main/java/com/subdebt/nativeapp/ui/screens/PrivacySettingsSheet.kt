@@ -38,7 +38,7 @@ fun PrivacySettingsSheet(
     onLockNow: () -> Unit,
     onOpenWallet: () -> Unit,
     onOpenBackups: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     if (!isOpen) return
     val palette = SubDebtThemeDefaults.palette
@@ -50,22 +50,65 @@ fun PrivacySettingsSheet(
         Text("Privacy & security", style = MaterialTheme.typography.titleLarge, color = palette.textPrimary)
         Spacer(modifier = Modifier.height(10.dp))
 
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
             Text("Hide balances on screen", style = MaterialTheme.typography.bodyLarge, color = palette.textPrimary)
             Switch(privacyMaskEnabled, onToggleMask)
         }
-        Text("Visual mask only. Does not encrypt the SQLite database.", style = MaterialTheme.typography.labelSmall, color = palette.textTertiary)
+        Text(
+            "Visual mask only. Does not encrypt the SQLite database.",
+            style = MaterialTheme.typography.labelSmall,
+            color = palette.textTertiary,
+        )
 
         Spacer(modifier = Modifier.height(12.dp))
         HorizontalDivider(color = palette.divider)
         Spacer(modifier = Modifier.height(12.dp))
 
-        Text("App access lock: ${if (lockState.isLockEnabled) "Enabled" else "Off"}", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
+        Text(
+            "App access lock: ${if (lockState.isLockEnabled) "Enabled" else "Off"}",
+            style = MaterialTheme.typography.titleMedium,
+            color = palette.textPrimary,
+        )
         if (!lockState.isLockEnabled) {
             Spacer(modifier = Modifier.height(6.dp))
-            SubDebtTextField(newPin, { if (it.length <= 12) newPin = it }, "Set 4–12 digit PIN", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), visualTransformation = PasswordVisualTransformation())
+            SubDebtTextField(
+                newPin,
+                {
+                    if (it.length <=
+                        12
+                    ) {
+                        newPin = it
+                    }
+                },
+                "Set 4–12 digit PIN",
+                keyboardOptions =
+                    KeyboardOptions(
+                        keyboardType = KeyboardType.NumberPassword,
+                    ),
+                visualTransformation = PasswordVisualTransformation(),
+            )
             Spacer(modifier = Modifier.height(6.dp))
-            SubDebtTextField(confirmPin, { if (it.length <= 12) confirmPin = it }, "Confirm PIN", error = pinErr, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), visualTransformation = PasswordVisualTransformation())
+            SubDebtTextField(
+                confirmPin,
+                {
+                    if (it.length <=
+                        12
+                    ) {
+                        confirmPin = it
+                    }
+                },
+                "Confirm PIN",
+                error = pinErr,
+                keyboardOptions =
+                    KeyboardOptions(
+                        keyboardType = KeyboardType.NumberPassword,
+                    ),
+                visualTransformation = PasswordVisualTransformation(),
+            )
             Spacer(modifier = Modifier.height(8.dp))
             SubDebtButton("Enable app lock", {
                 if (newPin.length < 4 || newPin != confirmPin) {
@@ -84,7 +127,11 @@ fun PrivacySettingsSheet(
                 SubDebtButton("Disable lock", onDisablePin, variant = SubDebtButtonVariant.DESTRUCTIVE, modifier = Modifier.weight(1f))
             }
         }
-        Text("Short PINs protect app access only. Wallet uses Android Keystore AES-256-GCM; portable archives require an 8+ character passphrase.", style = MaterialTheme.typography.labelSmall, color = palette.textTertiary)
+        Text(
+            "Short PINs protect app access only. Wallet uses Android Keystore AES-256-GCM; portable archives require an 8+ character passphrase.",
+            style = MaterialTheme.typography.labelSmall,
+            color = palette.textTertiary,
+        )
 
         Spacer(modifier = Modifier.height(12.dp))
         HorizontalDivider(color = palette.divider)

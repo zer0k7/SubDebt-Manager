@@ -17,9 +17,8 @@ import java.util.UUID
 
 class DriveBackupWorker(
     appContext: Context,
-    params: WorkerParameters
+    params: WorkerParameters,
 ) : CoroutineWorker(appContext, params) {
-
     override suspend fun doWork(): Result {
         val app = applicationContext as SubDebtApplication
         val prefs = app.backupPreferencesStore.snapshot()
@@ -35,13 +34,25 @@ class DriveBackupWorker(
 
         val nowMs = System.currentTimeMillis()
         if (!prefs.isRecoveryReady) {
-            app.backupPreferencesStore.recordDriveOutcome(BackupStepStatus.FINISH_SETUP.label, "Set up a recovery passphrase first.", false, null, null)
+            app.backupPreferencesStore.recordDriveOutcome(
+                BackupStepStatus.FINISH_SETUP.label,
+                "Set up a recovery passphrase first.",
+                false,
+                null,
+                null,
+            )
             return Result.failure()
         }
 
         val token = GoogleDriveAuthHelper.trySilentToken(applicationContext)
         if (token.isNullOrBlank()) {
-            app.backupPreferencesStore.recordDriveOutcome(BackupStepStatus.RECONNECT_GOOGLE.label, "Google authorization expired. Open Backups to reconnect.", true, null, null)
+            app.backupPreferencesStore.recordDriveOutcome(
+                BackupStepStatus.RECONNECT_GOOGLE.label,
+                "Google authorization expired. Open Backups to reconnect.",
+                true,
+                null,
+                null,
+            )
             return Result.failure()
         }
 
@@ -50,29 +61,41 @@ class DriveBackupWorker(
         app.securityRepository.markInterruptedAutoBackupRuns(nowMs - 30 * 60_000L)
 
         app.backupPreferencesStore.recordDriveOutcome(BackupStepStatus.PREPARING.label, null, false, null, null)
-        val bundle = app.securityRepository.buildBackupBundle(false, localDay).getOrElse { err ->
-            app.backupPreferencesStore.recordDriveOutcome(BackupStepStatus.FAILED.label, err.message, false, null, null)
-            return Result.retry()
-        }
+        val bundle =
+            app.securityRepository.buildBackupBundle(false, localDay).getOrElse { err ->
+                app.backupPreferencesStore.recordDriveOutcome(BackupStepStatus.FAILED.label, err.message, false, null, null)
+                return Result.retry()
+            }
 
         val receiptsDir = File(applicationContext.noBackupFilesDir, "receipts")
         val walletBundleFile = File(applicationContext.noBackupFilesDir, PortableBackupWriter.WALLET_BUNDLE_FILE_NAME)
-        val built = when (val res = PortableBackupWriter.buildPortableArchive(
-            bundle.jsonPayload, bundle.dbRevision, prefs, prefs.driveIncludeWallet, receiptsDir, walletBundleFile
-        )) {
-            is PortableBuildResult.SetupRequired -> {
-                app.backupPreferencesStore.recordDriveOutcome(BackupStepStatus.FINISH_SETUP.label, res.reason, false, null, null)
-                return Result.failure()
+        val built =
+            when (
+                val res =
+                    PortableBackupWriter.buildPortableArchive(
+                        bundle.jsonPayload,
+                        bundle.dbRevision,
+                        prefs,
+                        prefs.driveIncludeWallet,
+                        receiptsDir,
+                        walletBundleFile,
+                    )
+            ) {
+                is PortableBuildResult.SetupRequired -> {
+                    app.backupPreferencesStore.recordDriveOutcome(BackupStepStatus.FINISH_SETUP.label, res.reason, false, null, null)
+                    return Result.failure()
+                }
+                is PortableBuildResult.Ready -> res
             }
-            is PortableBuildResult.Ready -> res
-        }
 
         val provider = GoogleDriveAppDataProvider(oauthRegistered = true, tokenProvider = { token })
         val remoteList = provider.listRemoteSnapshots().getOrNull()
-        val remoteExists = prefs.driveLastRemoteSnapshotId != null &&
-            remoteList?.any { it.snapshotId == prefs.driveLastRemoteSnapshotId } == true
+        val remoteExists =
+            prefs.driveLastRemoteSnapshotId != null &&
+                remoteList?.any { it.snapshotId == prefs.driveLastRemoteSnapshotId } == true
 
-        if (!isManual && BackupSchedulePolicy.shouldSkipDriveUpload(
+        if (!isManual &&
+            BackupSchedulePolicy.shouldSkipDriveUpload(
                 lastVerifiedRev = prefs.driveLastVerifiedRevision,
                 currentDbRev = built.dbRevision,
                 lastArchiveFormat = prefs.driveLastArchiveFormat,
@@ -85,7 +108,7 @@ class DriveBackupWorker(
                 currentWalletBundleRev = built.walletBundleRev,
                 lastReceiptRev = prefs.driveLastReceiptRev,
                 currentReceiptRev = built.receiptRev,
-                remoteCopyStillExists = remoteExists
+                remoteCopyStillExists = remoteExists,
             )
         ) {
             app.backupPreferencesStore.recordDriveOutcome(BackupStepStatus.NO_CHANGES.label, null, false, null, built.dbRevision)
@@ -98,16 +121,27 @@ class DriveBackupWorker(
         val fileName = BackupSchedulePolicy.buildFileName(nowMs, opId.takeLast(6))
         app.securityRepository.recordAutoBackupRun(
             DomainAutoBackupRun(
-                id = runId, destinationKind = DEST_DRIVE, destinationId = destId,
-                scheduleDay = localDay, scheduleGeneration = expectedGen, isManual = isManual,
-                fileName = fileName, docUriHash = BackupSchedulePolicy.sha256Hex(destId),
-                remoteOrDocRef = null, manifestSha256 = built.manifestSha256,
-                archiveFormat = built.archiveFormat, protectionVersion = built.protectionVersion.toLong(),
-                includesWallet = built.includesWallet, walletBundleRev = built.walletBundleRev,
-                receiptRev = built.receiptRev, dbRevision = built.dbRevision,
-                byteSize = built.archiveBytes.size.toLong(), status = "writing",
-                createdAtEpochMs = nowMs, updatedAtEpochMs = nowMs
-            )
+                id = runId,
+                destinationKind = DEST_DRIVE,
+                destinationId = destId,
+                scheduleDay = localDay,
+                scheduleGeneration = expectedGen,
+                isManual = isManual,
+                fileName = fileName,
+                docUriHash = BackupSchedulePolicy.sha256Hex(destId),
+                remoteOrDocRef = null,
+                manifestSha256 = built.manifestSha256,
+                archiveFormat = built.archiveFormat,
+                protectionVersion = built.protectionVersion.toLong(),
+                includesWallet = built.includesWallet,
+                walletBundleRev = built.walletBundleRev,
+                receiptRev = built.receiptRev,
+                dbRevision = built.dbRevision,
+                byteSize = built.archiveBytes.size.toLong(),
+                status = "writing",
+                createdAtEpochMs = nowMs,
+                updatedAtEpochMs = nowMs,
+            ),
         )
 
         app.backupPreferencesStore.recordDriveOutcome(BackupStepStatus.UPLOADING.label, null, false, null, null)
@@ -115,24 +149,41 @@ class DriveBackupWorker(
             onSuccess = { meta ->
                 app.securityRepository.recordAutoBackupRun(
                     DomainAutoBackupRun(
-                        id = runId, destinationKind = DEST_DRIVE, destinationId = destId,
-                        scheduleDay = localDay, scheduleGeneration = expectedGen, isManual = isManual,
-                        fileName = meta.fileName, docUriHash = BackupSchedulePolicy.sha256Hex(meta.snapshotId),
-                        remoteOrDocRef = meta.snapshotId, manifestSha256 = built.manifestSha256,
-                        archiveFormat = built.archiveFormat, protectionVersion = built.protectionVersion.toLong(),
-                        includesWallet = built.includesWallet, walletBundleRev = built.walletBundleRev,
-                        receiptRev = built.receiptRev, dbRevision = built.dbRevision,
-                        byteSize = meta.byteSize, status = "succeeded",
-                        createdAtEpochMs = nowMs, updatedAtEpochMs = System.currentTimeMillis()
-                    )
+                        id = runId,
+                        destinationKind = DEST_DRIVE,
+                        destinationId = destId,
+                        scheduleDay = localDay,
+                        scheduleGeneration = expectedGen,
+                        isManual = isManual,
+                        fileName = meta.fileName,
+                        docUriHash = BackupSchedulePolicy.sha256Hex(meta.snapshotId),
+                        remoteOrDocRef = meta.snapshotId,
+                        manifestSha256 = built.manifestSha256,
+                        archiveFormat = built.archiveFormat,
+                        protectionVersion = built.protectionVersion.toLong(),
+                        includesWallet = built.includesWallet,
+                        walletBundleRev = built.walletBundleRev,
+                        receiptRev = built.receiptRev,
+                        dbRevision = built.dbRevision,
+                        byteSize = meta.byteSize,
+                        status = "succeeded",
+                        createdAtEpochMs = nowMs,
+                        updatedAtEpochMs = System.currentTimeMillis(),
+                    ),
                 )
                 val statusLabel = if (built.isPartialWallet) BackupStepStatus.PARTIAL.label else BackupStepStatus.RECOVERABLE.label
                 app.backupPreferencesStore.recordDriveOutcome(
-                    status = statusLabel, error = built.statusNote, needsReconnect = false,
-                    uploadedMs = nowMs, verifiedRev = built.dbRevision,
-                    archiveFormat = built.archiveFormat, protectionVersion = built.protectionVersion,
-                    includesWallet = built.includesWallet, walletBundleRev = built.walletBundleRev,
-                    receiptRev = built.receiptRev, remoteSnapshotId = meta.snapshotId
+                    status = statusLabel,
+                    error = built.statusNote,
+                    needsReconnect = false,
+                    uploadedMs = nowMs,
+                    verifiedRev = built.dbRevision,
+                    archiveFormat = built.archiveFormat,
+                    protectionVersion = built.protectionVersion,
+                    includesWallet = built.includesWallet,
+                    walletBundleRev = built.walletBundleRev,
+                    receiptRev = built.receiptRev,
+                    remoteSnapshotId = meta.snapshotId,
                 )
                 if (prefs.driveAutoFrequency != DriveAutoFrequency.OFF) {
                     BackupScheduler.scheduleDriveAuto(applicationContext, prefs, alreadyVerifiedToday = true)
@@ -142,7 +193,13 @@ class DriveBackupWorker(
             onFailure = { err ->
                 when (err) {
                     is DriveAuthRequiredException -> {
-                        app.backupPreferencesStore.recordDriveOutcome(BackupStepStatus.RECONNECT_GOOGLE.label, err.message, true, null, null)
+                        app.backupPreferencesStore.recordDriveOutcome(
+                            BackupStepStatus.RECONNECT_GOOGLE.label,
+                            err.message,
+                            true,
+                            null,
+                            null,
+                        )
                         Result.failure()
                     }
                     is DriveQuotaExceededException -> {
@@ -150,11 +207,17 @@ class DriveBackupWorker(
                         Result.failure()
                     }
                     else -> {
-                        app.backupPreferencesStore.recordDriveOutcome(BackupStepStatus.FAILED.label, err.message ?: "Upload failed.", false, null, null)
+                        app.backupPreferencesStore.recordDriveOutcome(
+                            BackupStepStatus.FAILED.label,
+                            err.message ?: "Upload failed.",
+                            false,
+                            null,
+                            null,
+                        )
                         Result.retry()
                     }
                 }
-            }
+            },
         )
     }
 

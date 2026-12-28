@@ -36,7 +36,7 @@ fun PlanFormSheet(
     accounts: List<DomainAccountSummary>,
     onChange: ((PlanFormState) -> PlanFormState) -> Unit,
     onSubmit: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     if (!form.isOpen) return
     val palette = SubDebtThemeDefaults.palette
@@ -44,66 +44,129 @@ fun PlanFormSheet(
 
     AdaptiveEditorScaffold(
         onDismissRequest = onDismiss,
-        tabletopHeader = if (form.editingPlanId == null) "New plan · ₹${form.amountInput.ifBlank { "0" }}" else "${form.name} · ₹${form.amountInput.ifBlank { "0" }}"
+        tabletopHeader =
+            if (form.editingPlanId ==
+                null
+            ) {
+                "New plan · ₹${form.amountInput.ifBlank { "0" }}"
+            } else {
+                "${form.name} · ₹${form.amountInput.ifBlank { "0" }}"
+            },
     ) {
         Text(
             text = if (form.editingPlanId == null) "New plan or bill" else "Edit plan",
             style = MaterialTheme.typography.titleLarge,
-            color = palette.textPrimary
+            color = palette.textPrimary,
         )
         Spacer(modifier = Modifier.height(10.dp))
-        SubDebtTextField(form.name, { v -> onChange { it.copy(name = v) } }, "Name", placeholder = "Mobile recharge, Rent, Streaming", error = form.errorMessage)
+        SubDebtTextField(form.name, { v ->
+            onChange {
+                it.copy(name = v)
+            }
+        }, "Name", placeholder = "Mobile recharge, Rent, Streaming", error = form.errorMessage)
         Spacer(modifier = Modifier.height(10.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(DomainPlanKind.entries, key = { it.name }) { kind ->
-                FilterChip(form.kind == kind, { onChange { it.copy(kind = kind, isTrial = kind == DomainPlanKind.TRIAL) } }, { Text(kind.label) }, modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget))
+                FilterChip(form.kind == kind, {
+                    onChange {
+                        it.copy(kind = kind, isTrial = kind == DomainPlanKind.TRIAL)
+                    }
+                }, { Text(kind.label) }, modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget))
             }
         }
         Spacer(modifier = Modifier.height(10.dp))
-        SubDebtTextField(form.amountInput, { v -> onChange { it.copy(amountInput = v) } }, "Amount (INR)", leadingText = "₹", textStyle = SubDebtType.inputAmount, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+        SubDebtTextField(
+            form.amountInput,
+            { v ->
+                onChange {
+                    it.copy(amountInput = v)
+                }
+            },
+            "Amount (INR)",
+            leadingText = "₹",
+            textStyle = SubDebtType.inputAmount,
+            keyboardOptions =
+                KeyboardOptions(
+                    keyboardType = KeyboardType.Decimal,
+                ),
+        )
         Spacer(modifier = Modifier.height(10.dp))
         if (form.editingPlanId == null) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(DomainPlanScheduleKind.entries, key = { it.name }) { s ->
-                    FilterChip(form.scheduleKind == s, { onChange { it.copy(scheduleKind = s) } }, { Text(s.label) }, modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget))
+                    FilterChip(form.scheduleKind == s, {
+                        onChange { it.copy(scheduleKind = s) }
+                    }, { Text(s.label) }, modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget))
                 }
             }
             if (form.scheduleKind == DomainPlanScheduleKind.CUSTOM_DAYS) {
                 Spacer(modifier = Modifier.height(8.dp))
-                SubDebtTextField(form.customIntervalDays, { v -> onChange { it.copy(customIntervalDays = v) } }, "Interval days (e.g. 28)", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                SubDebtTextField(form.customIntervalDays, { v ->
+                    onChange {
+                        it.copy(customIntervalDays = v)
+                    }
+                }, "Interval days (e.g. 28)", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
             }
         }
         Spacer(modifier = Modifier.height(10.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SubDebtTextField(form.firstDueDate, { v -> onChange { it.copy(firstDueDate = v) } }, if (form.isTrial) "Trial end date" else "Due / expiry date", modifier = Modifier.weight(1f))
-            SubDebtTextField(form.cutoffLocalTime, { v -> onChange { it.copy(cutoffLocalTime = v) } }, "Cutoff HH:MM", placeholder = "Optional", modifier = Modifier.weight(1f))
+            SubDebtTextField(form.firstDueDate, { v ->
+                onChange {
+                    it.copy(firstDueDate = v)
+                }
+            }, if (form.isTrial) "Trial end date" else "Due / expiry date", modifier = Modifier.weight(1f))
+            SubDebtTextField(form.cutoffLocalTime, { v ->
+                onChange {
+                    it.copy(cutoffLocalTime = v)
+                }
+            }, "Cutoff HH:MM", placeholder = "Optional", modifier = Modifier.weight(1f))
         }
         Spacer(modifier = Modifier.height(8.dp))
-        Row(modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = metrics.minTouchTarget), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(
+            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = metrics.minTouchTarget),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
             Text("Shared cost", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
             Switch(form.isShared, { en -> onChange { it.copy(isShared = en) } })
         }
         if (form.isShared) {
-            SubDebtTextField(form.myShareInput, { v -> onChange { it.copy(myShareInput = v) } }, "Your share (INR)", leadingText = "₹", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+            SubDebtTextField(form.myShareInput, { v ->
+                onChange {
+                    it.copy(myShareInput = v)
+                }
+            }, "Your share (INR)", leadingText = "₹", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
         }
         Spacer(modifier = Modifier.height(8.dp))
         Text("Default account (optional)", style = MaterialTheme.typography.labelLarge, color = palette.textSecondary)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { FilterChip(form.accountId == null, { onChange { it.copy(accountId = null) } }, { Text("None") }, modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget)) }
+            item {
+                FilterChip(form.accountId == null, {
+                    onChange { it.copy(accountId = null) }
+                }, { Text("None") }, modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget))
+            }
             items(accounts.filter { !it.isArchived }, key = { it.id }) { acc ->
-                FilterChip(form.accountId == acc.id, { onChange { it.copy(accountId = acc.id) } }, { Text(acc.name) }, modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget))
+                FilterChip(form.accountId == acc.id, {
+                    onChange { it.copy(accountId = acc.id) }
+                }, { Text(acc.name) }, modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget))
             }
         }
         Spacer(modifier = Modifier.height(8.dp))
         Text("Reminder", style = MaterialTheme.typography.labelLarge, color = palette.textSecondary)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(DomainItemReminderMode.entries, key = { it.name }) { mode ->
-                FilterChip(form.reminderMode == mode, { onChange { it.copy(reminderMode = mode) } }, { Text(mode.label) }, modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget))
+                FilterChip(form.reminderMode == mode, {
+                    onChange { it.copy(reminderMode = mode) }
+                }, { Text(mode.label) }, modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget))
             }
         }
         if (form.reminderMode == DomainItemReminderMode.CUSTOM) {
             Spacer(modifier = Modifier.height(6.dp))
-            SubDebtTextField(form.reminderLeadDaysInput, { v -> onChange { it.copy(reminderLeadDaysInput = v) } }, "Lead days CSV (0 = due day)", placeholder = "0,1,3")
+            SubDebtTextField(form.reminderLeadDaysInput, { v ->
+                onChange {
+                    it.copy(reminderLeadDaysInput = v)
+                }
+            }, "Lead days CSV (0 = due day)", placeholder = "0,1,3")
         }
         Spacer(modifier = Modifier.height(8.dp))
         SubDebtTextField(form.category, { v -> onChange { it.copy(category = v) } }, "Category")
@@ -111,7 +174,7 @@ fun PlanFormSheet(
         Text(
             text = "Forecast dates never move money automatically. Confirm payments explicitly when paid.",
             style = MaterialTheme.typography.labelMedium,
-            color = palette.textTertiary
+            color = palette.textTertiary,
         )
         Spacer(modifier = Modifier.height(14.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

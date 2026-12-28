@@ -17,7 +17,7 @@ fun AmountText(
     modifier: Modifier = Modifier,
     style: TextStyle = SubDebtType.rowAmount,
     color: Color = SubDebtThemeDefaults.palette.textPrimary,
-    maxLines: Int = 1
+    maxLines: Int = 1,
 ) {
     Text(
         text = DisplayFormatters.formatMinorDisplay(amountMinor, currency),
@@ -25,6 +25,6 @@ fun AmountText(
         style = style,
         color = color,
         maxLines = maxLines,
-        overflow = TextOverflow.Ellipsis
+        overflow = TextOverflow.Ellipsis,
     )
 }

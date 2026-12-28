@@ -9,7 +9,7 @@ import javax.crypto.spec.PBEKeySpec
 data class PinHashEnvelope(
     val saltB64: String,
     val hashB64: String,
-    val iterations: Int
+    val iterations: Int,
 )
 
 object PinHasher {
@@ -18,7 +18,10 @@ object PinHasher {
     private const val SALT_BYTES = 16
     private const val KEY_BITS = 256
 
-    fun hashPin(pin: String, iterations: Int = DEFAULT_ITERATIONS): PinHashEnvelope {
+    fun hashPin(
+        pin: String,
+        iterations: Int = DEFAULT_ITERATIONS,
+    ): PinHashEnvelope {
         require(pin.length in 4..12) { "PIN must be 4 to 12 digits." }
         val salt = ByteArray(SALT_BYTES)
         SecureRandom().nextBytes(salt)
@@ -26,11 +29,14 @@ object PinHasher {
         return PinHashEnvelope(
             saltB64 = Base64.getEncoder().encodeToString(salt),
             hashB64 = Base64.getEncoder().encodeToString(derived),
-            iterations = iterations
+            iterations = iterations,
         )
     }
 
-    fun verifyPin(pin: String, envelope: PinHashEnvelope): Boolean {
+    fun verifyPin(
+        pin: String,
+        envelope: PinHashEnvelope,
+    ): Boolean {
         if (envelope.iterations !in 50_000..500_000) return false
         val salt = runCatching { Base64.getDecoder().decode(envelope.saltB64) }.getOrNull() ?: return false
         val expected = runCatching { Base64.getDecoder().decode(envelope.hashB64) }.getOrNull() ?: return false
@@ -39,7 +45,11 @@ object PinHasher {
         return MessageDigest.isEqual(actual, expected)
     }
 
-    private fun derive(chars: CharArray, salt: ByteArray, iterations: Int): ByteArray {
+    private fun derive(
+        chars: CharArray,
+        salt: ByteArray,
+        iterations: Int,
+    ): ByteArray {
         val spec = PBEKeySpec(chars, salt, iterations, KEY_BITS)
         try {
             return SecretKeyFactory.getInstance(ALGORITHM).generateSecret(spec).encoded

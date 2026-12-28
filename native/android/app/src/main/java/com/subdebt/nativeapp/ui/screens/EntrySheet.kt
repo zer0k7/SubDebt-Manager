@@ -53,7 +53,7 @@ fun EntrySheet(
     onDueDateChange: (String) -> Unit,
     onNoteChange: (String) -> Unit,
     onSubmit: (DomainOverpaymentChoice) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     if (!form.isOpen) return
     val palette = SubDebtThemeDefaults.palette
@@ -65,58 +65,64 @@ fun EntrySheet(
         runCatching { focusRequester.requestFocus() }
     }
 
-    val saveLabel = when {
-        form.settlementMode == DomainSettlementMode.TARGET_OBLIGATION -> "Save repayment"
-        form.settlementMode == DomainSettlementMode.FIFO_OLDEST_FIRST -> "Save settlement"
-        form.direction == DomainDirection.GAVE -> "Save gave"
-        else -> "Save got"
-    }
+    val saveLabel =
+        when {
+            form.settlementMode == DomainSettlementMode.TARGET_OBLIGATION -> "Save repayment"
+            form.settlementMode == DomainSettlementMode.FIFO_OLDEST_FIRST -> "Save settlement"
+            form.direction == DomainDirection.GAVE -> "Save gave"
+            else -> "Save got"
+        }
 
     BottomSheetScaffold(onDismissRequest = onDismiss) {
         Text(
             text = form.personName,
             style = MaterialTheme.typography.titleLarge,
-            color = palette.textPrimary
+            color = palette.textPrimary,
         )
         Text(
-            text = if (form.linkedAccountId == null) {
-                "Ledger-only entry. No account balance changes."
-            } else {
-                "Linked to account. Principal never counts as income or spending."
-            },
+            text =
+                if (form.linkedAccountId == null) {
+                    "Ledger-only entry. No account balance changes."
+                } else {
+                    "Linked to account. Principal never counts as income or spending."
+                },
             style = MaterialTheme.typography.labelMedium,
-            color = palette.textTertiary
+            color = palette.textTertiary,
         )
         Spacer(modifier = Modifier.height(14.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             val gaveSelected = form.direction == DomainDirection.GAVE
             FilterChip(
                 selected = gaveSelected,
                 onClick = { onDirectionChange(DomainDirection.GAVE) },
                 label = { Text("You gave") },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = palette.receivableSoft,
-                    selectedLabelColor = palette.receivable
-                ),
-                modifier = Modifier
-                    .weight(1f)
-                    .defaultMinSize(minHeight = metrics.minTouchTarget)
+                colors =
+                    FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = palette.receivableSoft,
+                        selectedLabelColor = palette.receivable,
+                    ),
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = metrics.minTouchTarget),
             )
             FilterChip(
                 selected = !gaveSelected,
                 onClick = { onDirectionChange(DomainDirection.GOT) },
                 label = { Text("You got") },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = palette.payableSoft,
-                    selectedLabelColor = palette.payable
-                ),
-                modifier = Modifier
-                    .weight(1f)
-                    .defaultMinSize(minHeight = metrics.minTouchTarget)
+                colors =
+                    FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = palette.payableSoft,
+                        selectedLabelColor = palette.payable,
+                    ),
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = metrics.minTouchTarget),
             )
         }
 
@@ -131,7 +137,7 @@ fun EntrySheet(
             textStyle = SubDebtType.inputAmount,
             error = form.errorMessage,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            modifier = Modifier.focusRequester(focusRequester)
+            modifier = Modifier.focusRequester(focusRequester),
         )
 
         if (activeAccounts.isNotEmpty()) {
@@ -143,7 +149,7 @@ fun EntrySheet(
                         selected = form.linkedAccountId == null,
                         onClick = { onLinkedAccountChange(null) },
                         label = { Text("Ledger only") },
-                        modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget)
+                        modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget),
                     )
                 }
                 items(activeAccounts, key = { it.id }) { acc ->
@@ -151,7 +157,7 @@ fun EntrySheet(
                         selected = form.linkedAccountId == acc.id,
                         onClick = { onLinkedAccountChange(acc.id) },
                         label = { Text(acc.name) },
-                        modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget)
+                        modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget),
                     )
                 }
             }
@@ -161,19 +167,19 @@ fun EntrySheet(
             Spacer(modifier = Modifier.height(10.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 FilterChip(
                     selected = form.settlementMode == DomainSettlementMode.FIFO_OLDEST_FIRST,
                     onClick = { onModeChange(DomainSettlementMode.FIFO_OLDEST_FIRST) },
                     label = { Text("Settle oldest first") },
-                    modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget)
+                    modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget),
                 )
                 FilterChip(
                     selected = form.settlementMode == DomainSettlementMode.NEW_OBLIGATION,
                     onClick = { onModeChange(DomainSettlementMode.NEW_OBLIGATION) },
                     label = { Text("Separate entry") },
-                    modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget)
+                    modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget),
                 )
             }
         }
@@ -181,22 +187,23 @@ fun EntrySheet(
         form.preview?.let { preview ->
             Spacer(modifier = Modifier.height(12.dp))
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(palette.accentSoft, RoundedCornerShape(metrics.radiusSmall))
-                    .border(BorderStroke(1.dp, palette.accent.copy(alpha = 0.25f)), RoundedCornerShape(metrics.radiusSmall))
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .background(palette.accentSoft, RoundedCornerShape(metrics.radiusSmall))
+                        .border(BorderStroke(1.dp, palette.accent.copy(alpha = 0.25f)), RoundedCornerShape(metrics.radiusSmall))
+                        .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
                     text = preview.summaryMessage,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = palette.textPrimary
+                    color = palette.textPrimary,
                 )
                 Text(
                     text = "Projected balance: ${DisplayFormatters.formatMinorDisplay(preview.projectedNetMinor, preview.currency)}",
                     style = MaterialTheme.typography.labelMedium,
-                    color = palette.textSecondary
+                    color = palette.textSecondary,
                 )
             }
         }
@@ -204,27 +211,29 @@ fun EntrySheet(
         form.pendingOverpaymentExcessMinor?.let { excessMinor ->
             Spacer(modifier = Modifier.height(12.dp))
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(palette.overdueSoft, RoundedCornerShape(metrics.radiusSmall))
-                    .border(BorderStroke(1.dp, palette.overdue.copy(alpha = 0.3f)), RoundedCornerShape(metrics.radiusSmall))
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .background(palette.overdueSoft, RoundedCornerShape(metrics.radiusSmall))
+                        .border(BorderStroke(1.dp, palette.overdue.copy(alpha = 0.3f)), RoundedCornerShape(metrics.radiusSmall))
+                        .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
                     text = "Extra ${DisplayFormatters.formatMinorDisplay(excessMinor, form.currency)} remains after clearing open entries.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = palette.textPrimary
+                    color = palette.textPrimary,
                 )
                 SubDebtButton(
-                    text = if (form.direction == DomainDirection.GOT) {
-                        "Record extra as new borrowing"
-                    } else {
-                        "Record extra as new loan"
-                    },
+                    text =
+                        if (form.direction == DomainDirection.GOT) {
+                            "Record extra as new borrowing"
+                        } else {
+                            "Record extra as new loan"
+                        },
                     onClick = { onSubmit(DomainOverpaymentChoice.CREATE_OPPOSITE_OBLIGATION) },
                     loading = form.isSubmitting,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
@@ -232,14 +241,14 @@ fun EntrySheet(
         Spacer(modifier = Modifier.height(12.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             SubDebtTextField(
                 value = form.effectiveDate,
                 onValueChange = onDateChange,
                 label = "Date (YYYY-MM-DD)",
                 placeholder = "2026-12-28",
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
             )
             if (form.settlementMode == DomainSettlementMode.NEW_OBLIGATION) {
                 SubDebtTextField(
@@ -247,7 +256,7 @@ fun EntrySheet(
                     onValueChange = onDueDateChange,
                     label = "Due date",
                     placeholder = "Optional",
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 )
             }
         }
@@ -256,26 +265,26 @@ fun EntrySheet(
             value = form.note,
             onValueChange = onNoteChange,
             label = "Note (optional)",
-            placeholder = "Purpose or short reminder"
+            placeholder = "Purpose or short reminder",
         )
         Spacer(modifier = Modifier.height(20.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             SubDebtButton(
                 text = "Cancel",
                 onClick = onDismiss,
                 variant = SubDebtButtonVariant.SECONDARY,
                 enabled = !form.isSubmitting,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
             )
             SubDebtButton(
                 text = saveLabel,
                 onClick = { onSubmit(DomainOverpaymentChoice.REJECT) },
                 variant = if (form.direction == DomainDirection.GAVE) SubDebtButtonVariant.GAVE else SubDebtButtonVariant.GOT,
                 loading = form.isSubmitting,
-                modifier = Modifier.weight(1.5f)
+                modifier = Modifier.weight(1.5f),
             )
         }
     }

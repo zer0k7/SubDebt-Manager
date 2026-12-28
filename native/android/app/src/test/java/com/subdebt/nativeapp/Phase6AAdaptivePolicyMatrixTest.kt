@@ -16,14 +16,23 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class Phase6AAdaptivePolicyMatrixTest {
-
     @Test
     fun twelveWindowSizesProduceConsistentLayoutDecisions() {
-        val sizes = listOf(
-            280 to 560, 320 to 480, 360 to 640, 412 to 915,
-            480 to 320, 740 to 360, 600 to 960, 802 to 802,
-            840 to 900, 1024 to 768, 1280 to 800, 1600 to 1000
-        )
+        val sizes =
+            listOf(
+                280 to 560,
+                320 to 480,
+                360 to 640,
+                412 to 915,
+                480 to 320,
+                740 to 360,
+                600 to 960,
+                802 to 802,
+                840 to 900,
+                1024 to 768,
+                1280 to 800,
+                1600 to 1000,
+            )
         sizes.forEach { (w, h) ->
             val spec = AdaptiveLayoutSpec.fromBounds(w.dp, h.dp, FoldPosture(), 1f)
             if (w < 600 && h >= 480) assertFalse("Expected dock at ${w}x$h", spec.useNavigationRail)
@@ -48,27 +57,29 @@ class Phase6AAdaptivePolicyMatrixTest {
     @Test
     fun layoutAndRenderingCapabilityAreCompletelyIndependent() {
         val wideLowRamLayout = AdaptiveLayoutSpec.fromBounds(1280.dp, 800.dp, FoldPosture(), 1f)
-        val wideLowRamGlass = GlassRenderingPolicy.decide(
-            role = GlassSurfaceRole.FLOATING_CONTROL,
-            userMode = GlassRenderMode.AUTO,
-            sdkInt = 34,
-            isLowRamDevice = true,
-            isHardwareAccelerated = true,
-            hasBackdropSource = true
-        )
+        val wideLowRamGlass =
+            GlassRenderingPolicy.decide(
+                role = GlassSurfaceRole.FLOATING_CONTROL,
+                userMode = GlassRenderMode.AUTO,
+                sdkInt = 34,
+                isLowRamDevice = true,
+                isHardwareAccelerated = true,
+                hasBackdropSource = true,
+            )
         assertTrue(wideLowRamLayout.useTwoPane)
         assertEquals(EffectiveGlassTreatment.LIGHTWEIGHT_GLASS, wideLowRamGlass.treatment)
         assertEquals(GlassDecisionReason.LOW_RAM_HINT, wideLowRamGlass.reason)
 
         val narrowCapableLayout = AdaptiveLayoutSpec.fromBounds(320.dp, 640.dp, FoldPosture(), 1f)
-        val narrowCapableGlass = GlassRenderingPolicy.decide(
-            role = GlassSurfaceRole.FLOATING_CONTROL,
-            userMode = GlassRenderMode.AUTO,
-            sdkInt = 34,
-            isLowRamDevice = false,
-            isHardwareAccelerated = true,
-            hasBackdropSource = true
-        )
+        val narrowCapableGlass =
+            GlassRenderingPolicy.decide(
+                role = GlassSurfaceRole.FLOATING_CONTROL,
+                userMode = GlassRenderMode.AUTO,
+                sdkInt = 34,
+                isLowRamDevice = false,
+                isHardwareAccelerated = true,
+                hasBackdropSource = true,
+            )
         assertTrue(narrowCapableLayout.useCompactMoreDock)
         assertEquals(EffectiveGlassTreatment.LIVE_GLASS, narrowCapableGlass.treatment)
         assertTrue(narrowCapableGlass.allowBlur)
@@ -101,18 +112,32 @@ class Phase6AAdaptivePolicyMatrixTest {
 
     @Test
     fun foldableBookAndTabletopPosturesMapCorrectly() {
-        val book = AdaptiveLayoutSpec.fromBounds(
-            740.dp, 820.dp,
-            FoldPosture(isSeparatingOrOccluding = true, orientation = HingeOrientation.VERTICAL, isBookMode = true, hingeThicknessDp = 20.dp)
-        )
+        val book =
+            AdaptiveLayoutSpec.fromBounds(
+                740.dp,
+                820.dp,
+                FoldPosture(
+                    isSeparatingOrOccluding = true,
+                    orientation = HingeOrientation.VERTICAL,
+                    isBookMode = true,
+                    hingeThicknessDp = 20.dp,
+                ),
+            )
         assertEquals(WidthClass.MEDIUM, book.widthClass)
         assertTrue(book.useTwoPane)
         assertTrue(book.foldPosture.isBookMode)
 
-        val tabletop = AdaptiveLayoutSpec.fromBounds(
-            700.dp, 700.dp,
-            FoldPosture(isSeparatingOrOccluding = true, orientation = HingeOrientation.HORIZONTAL, isTabletop = true, hingeThicknessDp = 18.dp)
-        )
+        val tabletop =
+            AdaptiveLayoutSpec.fromBounds(
+                700.dp,
+                700.dp,
+                FoldPosture(
+                    isSeparatingOrOccluding = true,
+                    orientation = HingeOrientation.HORIZONTAL,
+                    isTabletop = true,
+                    hingeThicknessDp = 18.dp,
+                ),
+            )
         assertTrue(tabletop.foldPosture.isTabletop)
     }
 }

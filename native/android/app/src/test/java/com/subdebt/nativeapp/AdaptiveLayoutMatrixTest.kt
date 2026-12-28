@@ -13,19 +13,20 @@ import org.junit.Test
 class AdaptiveLayoutMatrixTest {
     @Test
     fun allElevenMatrixSizesResolveExpectedClassesAndNavigation() {
-        val cases = listOf(
-            Triple(280, 560, WidthClass.VERY_NARROW),
-            Triple(320, 480, WidthClass.VERY_NARROW),
-            Triple(360, 640, WidthClass.COMPACT),
-            Triple(412, 915, WidthClass.COMPACT),
-            Triple(480, 320, WidthClass.COMPACT),
-            Triple(740, 360, WidthClass.MEDIUM),
-            Triple(600, 960, WidthClass.MEDIUM),
-            Triple(840, 900, WidthClass.EXPANDED),
-            Triple(1024, 768, WidthClass.EXPANDED),
-            Triple(1280, 800, WidthClass.LARGE),
-            Triple(1600, 1000, WidthClass.EXTRA_LARGE)
-        )
+        val cases =
+            listOf(
+                Triple(280, 560, WidthClass.VERY_NARROW),
+                Triple(320, 480, WidthClass.VERY_NARROW),
+                Triple(360, 640, WidthClass.COMPACT),
+                Triple(412, 915, WidthClass.COMPACT),
+                Triple(480, 320, WidthClass.COMPACT),
+                Triple(740, 360, WidthClass.MEDIUM),
+                Triple(600, 960, WidthClass.MEDIUM),
+                Triple(840, 900, WidthClass.EXPANDED),
+                Triple(1024, 768, WidthClass.EXPANDED),
+                Triple(1280, 800, WidthClass.LARGE),
+                Triple(1600, 1000, WidthClass.EXTRA_LARGE),
+            )
         for ((w, h, expectedClass) in cases) {
             val spec = AdaptiveLayoutSpec.fromBounds(w.dp, h.dp)
             assertEquals("width=$w", expectedClass, spec.widthClass)
@@ -52,25 +53,27 @@ class AdaptiveLayoutMatrixTest {
 
     @Test
     fun bookModeAndTabletopPosturesDetected() {
-        val book = FoldPosture(
-            isSeparatingOrOccluding = true,
-            orientation = HingeOrientation.VERTICAL,
-            isBookMode = true,
-            hingeStartDp = 380.dp,
-            hingeEndDp = 404.dp,
-            hingeThicknessDp = 24.dp
-        )
+        val book =
+            FoldPosture(
+                isSeparatingOrOccluding = true,
+                orientation = HingeOrientation.VERTICAL,
+                isBookMode = true,
+                hingeStartDp = 380.dp,
+                hingeEndDp = 404.dp,
+                hingeThicknessDp = 24.dp,
+            )
         val bookSpec = AdaptiveLayoutSpec.fromBounds(784.dp, 900.dp, book)
         assertTrue(bookSpec.useTwoPane)
 
-        val tabletop = FoldPosture(
-            isSeparatingOrOccluding = true,
-            orientation = HingeOrientation.HORIZONTAL,
-            isTabletop = true,
-            hingeStartDp = 380.dp,
-            hingeEndDp = 404.dp,
-            hingeThicknessDp = 24.dp
-        )
+        val tabletop =
+            FoldPosture(
+                isSeparatingOrOccluding = true,
+                orientation = HingeOrientation.HORIZONTAL,
+                isTabletop = true,
+                hingeStartDp = 380.dp,
+                hingeEndDp = 404.dp,
+                hingeThicknessDp = 24.dp,
+            )
         val tableSpec = AdaptiveLayoutSpec.fromBounds(700.dp, 780.dp, tabletop)
         assertFalse(tableSpec.useTwoPane)
         assertTrue(tableSpec.foldPosture.isTabletop)

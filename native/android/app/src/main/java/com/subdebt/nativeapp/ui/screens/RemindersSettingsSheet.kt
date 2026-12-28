@@ -37,21 +37,26 @@ fun RemindersSettingsSheet(
     onRepair: () -> Unit,
     onSendTest: () -> Unit,
     onCancelTest: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     if (!isOpen) return
     val palette = SubDebtThemeDefaults.palette
     val context = LocalContext.current
     val p = state.preferences
-    val notifPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) onRepair()
-    }
+    val notifPermissionLauncher =
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.RequestPermission(),
+        ) { granted ->
+            if (granted) onRepair()
+        }
 
     BottomSheetScaffold(onDismissRequest = onDismiss) {
         Text("Offline reminders", style = MaterialTheme.typography.titleLarge, color = palette.textPrimary)
-        Text("One-shot local alarms. No exact alarm permission or internet required.", style = MaterialTheme.typography.labelMedium, color = palette.textTertiary)
+        Text(
+            "One-shot local alarms. No exact alarm permission or internet required.",
+            style = MaterialTheme.typography.labelMedium,
+            color = palette.textTertiary,
+        )
         Spacer(modifier = Modifier.height(10.dp))
 
         if (!state.notificationsAllowed) {
@@ -62,42 +67,66 @@ fun RemindersSettingsSheet(
                     SubDebtButton(
                         text = "Allow notifications",
                         onClick = { notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
                     )
                 }
                 SubDebtButton(
                     text = "Open settings",
                     onClick = {
-                        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                        }
+                        val intent =
+                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                            }
                         context.startActivity(intent)
                     },
                     variant = SubDebtButtonVariant.SECONDARY,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 )
             }
             Spacer(modifier = Modifier.height(8.dp))
         }
         if (state.mutedChannels.isNotEmpty()) {
-            Text("Muted channels: ${state.mutedChannels.joinToString(", ")}", style = MaterialTheme.typography.labelMedium, color = palette.payable)
+            Text(
+                "Muted channels: ${state.mutedChannels.joinToString(", ")}",
+                style = MaterialTheme.typography.labelMedium,
+                color = palette.payable,
+            )
             Spacer(modifier = Modifier.height(6.dp))
         }
 
         ToggleRow("Master switch", p.masterEnabled) { en -> onUpdatePrefs { it.copy(masterEnabled = en) } }
         ToggleRow("Bills & recharges", p.billsRechargesEnabled) { en -> onUpdatePrefs { it.copy(billsRechargesEnabled = en) } }
-        ToggleRow("Subscriptions & trials", p.subscriptionsTrialsEnabled) { en -> onUpdatePrefs { it.copy(subscriptionsTrialsEnabled = en) } }
+        ToggleRow(
+            "Subscriptions & trials",
+            p.subscriptionsTrialsEnabled,
+        ) { en -> onUpdatePrefs { it.copy(subscriptionsTrialsEnabled = en) } }
         ToggleRow("Money I owe", p.debtsIOweEnabled) { en -> onUpdatePrefs { it.copy(debtsIOweEnabled = en) } }
         ToggleRow("Money owed to me", p.creditsOwedToMeEnabled) { en -> onUpdatePrefs { it.copy(creditsOwedToMeEnabled = en) } }
         ToggleRow("Monthly budget (80% / 100%)", p.monthlyBudgetEnabled) { en -> onUpdatePrefs { it.copy(monthlyBudgetEnabled = en) } }
         ToggleRow("Category budgets (80% / 100%)", p.categoryBudgetEnabled) { en -> onUpdatePrefs { it.copy(categoryBudgetEnabled = en) } }
 
         Spacer(modifier = Modifier.height(8.dp))
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Preferred time: ${p.preferredHour.toString().padStart(2, '0')}:${p.preferredMinute.toString().padStart(2, '0')}", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                "Preferred time: ${p.preferredHour.toString().padStart(2, '0')}:${p.preferredMinute.toString().padStart(2, '0')}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.textPrimary,
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SubDebtButton("-", { onUpdatePrefs { it.copy(preferredHour = (it.preferredHour + 23) % 24) } }, variant = SubDebtButtonVariant.SECONDARY)
-                SubDebtButton("+", { onUpdatePrefs { it.copy(preferredHour = (it.preferredHour + 1) % 24) } }, variant = SubDebtButtonVariant.SECONDARY)
+                SubDebtButton(
+                    "-",
+                    { onUpdatePrefs { it.copy(preferredHour = (it.preferredHour + 23) % 24) } },
+                    variant = SubDebtButtonVariant.SECONDARY,
+                )
+                SubDebtButton(
+                    "+",
+                    { onUpdatePrefs { it.copy(preferredHour = (it.preferredHour + 1) % 24) } },
+                    variant = SubDebtButtonVariant.SECONDARY,
+                )
             }
         }
 
@@ -127,20 +156,28 @@ fun RemindersSettingsSheet(
                 SubDebtButton("Test alert", onSendTest, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.weight(1f))
             }
         }
-        Text("Private preview hides amounts on the lock screen. Battery restrictions may delay alarms.", style = MaterialTheme.typography.labelMedium, color = palette.textTertiary)
+        Text(
+            "Private preview hides amounts on the lock screen. Battery restrictions may delay alarms.",
+            style = MaterialTheme.typography.labelMedium,
+            color = palette.textTertiary,
+        )
         Spacer(modifier = Modifier.height(12.dp))
         SubDebtButton("Done", onDismiss, modifier = Modifier.fillMaxWidth())
     }
 }
 
 @Composable
-private fun ToggleRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+private fun ToggleRow(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
     val palette = SubDebtThemeDefaults.palette
     val metrics = SubDebtThemeDefaults.metrics
     Row(
         modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = metrics.minTouchTarget),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
         Switch(checked = checked, onCheckedChange = onCheckedChange)

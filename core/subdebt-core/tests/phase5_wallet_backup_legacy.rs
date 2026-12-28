@@ -7,45 +7,63 @@ use subdebt_core::store::LedgerStore;
 #[test]
 fn schema_v5_wallet_ciphertext_and_backup_exclusions() {
     let mut store = LedgerStore::open_in_memory().unwrap();
-    assert_eq!(store.startup_info().unwrap().schema_version, CURRENT_SCHEMA_VERSION);
+    assert_eq!(
+        store.startup_info().unwrap().schema_version,
+        CURRENT_SCHEMA_VERSION
+    );
 
-    let w = store.upsert_wallet_item(&UpsertWalletItemCommand {
-        id: Some("w-test-1".into()),
-        category: "card".into(),
-        nickname: "Synthetic Test Card".into(),
-        issuer: Some("Demo Bank".into()),
-        masked_last4: Some("0000".into()),
-        ciphertext_b64: "AAAA".into(),
-        iv_b64: "BBBB".into(),
-        key_alias: "subdebt_wallet_v1".into(),
-        aad_version: 1,
-        needs_legacy_review: false,
-        timestamp_epoch_ms: 100,
-    }).unwrap();
+    let w = store
+        .upsert_wallet_item(&UpsertWalletItemCommand {
+            id: Some("w-test-1".into()),
+            category: "card".into(),
+            nickname: "Synthetic Test Card".into(),
+            issuer: Some("Demo Bank".into()),
+            masked_last4: Some("0000".into()),
+            ciphertext_b64: "AAAA".into(),
+            iv_b64: "BBBB".into(),
+            key_alias: "subdebt_wallet_v1".into(),
+            aad_version: 1,
+            needs_legacy_review: false,
+            timestamp_epoch_ms: 100,
+        })
+        .unwrap();
     assert_eq!(w.nickname, "Synthetic Test Card");
-    assert!(store.list_wallet_items(Some("AAAA"), None, false).unwrap().is_empty());
-    assert_eq!(store.list_wallet_items(Some("Synthetic"), None, false).unwrap().len(), 1);
+    assert!(store
+        .list_wallet_items(Some("AAAA"), None, false)
+        .unwrap()
+        .is_empty());
+    assert_eq!(
+        store
+            .list_wallet_items(Some("Synthetic"), None, false)
+            .unwrap()
+            .len(),
+        1
+    );
 
     let bundle_no_wallet = store.build_backup_bundle(false, "2026-12-28").unwrap();
     assert!(!bundle_no_wallet.json_payload.contains("ciphertext_b64"));
     let bundle_with_wallet = store.build_backup_bundle(true, "2026-12-28").unwrap();
-    assert!(bundle_with_wallet.json_payload.contains("Synthetic Test Card"));
+    assert!(bundle_with_wallet
+        .json_payload
+        .contains("Synthetic Test Card"));
     assert!(bundle_with_wallet.json_payload.contains("app_pin"));
     assert_eq!(bundle_with_wallet.manifest_sha256.len(), 64);
 
-    store.record_backup_snapshot(&BackupSnapshotRecord {
-        id: "snap-1".into(),
-        target_kind: "device".into(),
-        destination_label: "Local".into(),
-        is_portable: false,
-        includes_wallet: false,
-        manifest_sha256: bundle_no_wallet.manifest_sha256,
-        schema_version: CURRENT_SCHEMA_VERSION,
-        db_revision: bundle_no_wallet.db_revision,
-        status: "verified".into(),
-        error_message: None,
-        created_at_epoch_ms: 200,
-    }).unwrap();
+    store
+        .record_backup_snapshot(&BackupSnapshotRecord {
+            id: "snap-1".into(),
+            target_kind: "device".into(),
+            destination_label: "Local".into(),
+            is_portable: false,
+            includes_wallet: false,
+            manifest_sha256: bundle_no_wallet.manifest_sha256,
+            schema_version: CURRENT_SCHEMA_VERSION,
+            db_revision: bundle_no_wallet.db_revision,
+            status: "verified".into(),
+            error_message: None,
+            created_at_epoch_ms: 200,
+        })
+        .unwrap();
     assert_eq!(store.list_backup_snapshots().unwrap().len(), 1);
 }
 

@@ -40,7 +40,7 @@ fun EntryDetailSheet(
     onSaveCorrection: () -> Unit,
     onRequestConfirmReverse: (Boolean) -> Unit,
     onConfirmReverse: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     val item = form.item
     if (!form.isOpen || item == null) return
@@ -59,7 +59,7 @@ fun EntryDetailSheet(
                         "This marks the payment reversed, keeps it in history, and restores the linked balance."
                     } else {
                         "This voids the entry while keeping an audit record. Entries with active repayments cannot be voided until reversed."
-                    }
+                    },
                 )
             },
             confirmButton = {
@@ -71,7 +71,7 @@ fun EntryDetailSheet(
                 TextButton(onClick = { onRequestConfirmReverse(false) }) {
                     Text("Cancel")
                 }
-            }
+            },
         )
     }
 
@@ -79,20 +79,23 @@ fun EntryDetailSheet(
         Text(
             text = if (isPayment) "Payment trail" else "Entry details",
             style = MaterialTheme.typography.titleLarge,
-            color = palette.textPrimary
+            color = palette.textPrimary,
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = "This entry: ${DisplayFormatters.formatMinorDisplay(item.amountMinor, item.currency)} · ${DisplayFormatters.formatIsoDate(item.effectiveDate)}",
+            text = "This entry: ${DisplayFormatters.formatMinorDisplay(
+                item.amountMinor,
+                item.currency,
+            )} · ${DisplayFormatters.formatIsoDate(item.effectiveDate)}",
             style = MaterialTheme.typography.bodyMedium,
-            color = palette.textSecondary
+            color = palette.textSecondary,
         )
         item.lifetimeRepaidMinor?.let { repaid ->
             if (isPayment && repaid > item.amountMinor) {
                 Text(
                     text = "Lifetime repaid on linked entry: ${DisplayFormatters.formatMinorDisplay(repaid, item.currency)}",
                     style = MaterialTheme.typography.labelMedium,
-                    color = palette.textPrimary
+                    color = palette.textPrimary,
                 )
             }
         }
@@ -100,23 +103,29 @@ fun EntryDetailSheet(
         if (item.allocations.isNotEmpty()) {
             Spacer(modifier = Modifier.height(12.dp))
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(palette.surface, RoundedCornerShape(metrics.radiusSmall))
-                    .border(BorderStroke(1.dp, palette.divider), RoundedCornerShape(metrics.radiusSmall))
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .background(palette.surface, RoundedCornerShape(metrics.radiusSmall))
+                        .border(BorderStroke(1.dp, palette.divider), RoundedCornerShape(metrics.radiusSmall))
+                        .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
                     text = "Linked allocations",
                     style = MaterialTheme.typography.labelLarge,
-                    color = palette.textPrimary
+                    color = palette.textPrimary,
                 )
                 item.allocations.forEach { alloc ->
                     Text(
-                        text = "${DisplayFormatters.formatMinorDisplay(alloc.amountMinor, item.currency)} → ${alloc.obligationNote ?: DisplayFormatters.formatIsoDate(alloc.obligationEffectiveDate)}${if (!alloc.isActive) " (reversed)" else ""}",
+                        text = "${DisplayFormatters.formatMinorDisplay(
+                            alloc.amountMinor,
+                            item.currency,
+                        )} → ${alloc.obligationNote ?: DisplayFormatters.formatIsoDate(
+                            alloc.obligationEffectiveDate,
+                        )}${if (!alloc.isActive) " (reversed)" else ""}",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = if (alloc.isActive) palette.textSecondary else palette.textTertiary
+                        color = if (alloc.isActive) palette.textSecondary else palette.textTertiary,
                     )
                 }
             }
@@ -127,7 +136,7 @@ fun EntryDetailSheet(
             Text(
                 text = form.errorMessage,
                 style = MaterialTheme.typography.bodyMedium,
-                color = palette.payable
+                color = palette.payable,
             )
         }
 
@@ -138,45 +147,45 @@ fun EntryDetailSheet(
             Text(
                 text = "Correct entry",
                 style = MaterialTheme.typography.titleMedium,
-                color = palette.textPrimary
+                color = palette.textPrimary,
             )
             Spacer(modifier = Modifier.height(10.dp))
             SubDebtTextField(
                 value = form.newAmountInput,
                 onValueChange = onAmountChange,
                 label = "Corrected amount (${item.currency})",
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             )
             Spacer(modifier = Modifier.height(10.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 SubDebtTextField(
                     value = form.newEffectiveDate,
                     onValueChange = onDateChange,
                     label = "Date (YYYY-MM-DD)",
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 )
                 SubDebtTextField(
                     value = form.newDueDate,
                     onValueChange = onDueDateChange,
                     label = "Due date",
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 )
             }
             Spacer(modifier = Modifier.height(10.dp))
             SubDebtTextField(
                 value = form.newNote,
                 onValueChange = onNoteChange,
-                label = "Note"
+                label = "Note",
             )
             Spacer(modifier = Modifier.height(14.dp))
             SubDebtButton(
                 text = "Save correction",
                 onClick = onSaveCorrection,
                 loading = form.isSubmitting,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             )
         }
 
@@ -185,7 +194,7 @@ fun EntryDetailSheet(
             SubDebtTextField(
                 value = form.reverseReason,
                 onValueChange = onReasonChange,
-                label = "Reason (optional)"
+                label = "Reason (optional)",
             )
             Spacer(modifier = Modifier.height(10.dp))
             SubDebtButton(
@@ -193,7 +202,7 @@ fun EntryDetailSheet(
                 onClick = { onRequestConfirmReverse(true) },
                 variant = SubDebtButtonVariant.DESTRUCTIVE,
                 enabled = !form.isSubmitting,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             )
         }
 
@@ -202,7 +211,7 @@ fun EntryDetailSheet(
             text = "Close",
             onClick = onDismiss,
             variant = SubDebtButtonVariant.SECONDARY,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }

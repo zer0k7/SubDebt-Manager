@@ -22,93 +22,111 @@ object BackupScheduler {
     fun scheduleDailyFolder(
         context: Context,
         prefs: BackupAndLockPreferences,
-        alreadyVerifiedToday: Boolean = false
+        alreadyVerifiedToday: Boolean = false,
     ) {
         val wm = WorkManager.getInstance(context)
         if (!prefs.folderDailyEnabled || prefs.folderTreeUri.isNullOrBlank()) {
             wm.cancelUniqueWork(UNIQUE_FOLDER_AUTO)
             return
         }
-        val delayMs = BackupSchedulePolicy.nextTriggerDelayMs(
-            nowEpochMs = System.currentTimeMillis(),
-            preferredHour = prefs.folderHour,
-            preferredMinute = prefs.folderMinute,
-            alreadyVerifiedToday = alreadyVerifiedToday
-        )
-        val req = OneTimeWorkRequestBuilder<DailyFolderBackupWorker>()
-            .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
-            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
-            .setInputData(
-                workDataOf(
-                    DailyFolderBackupWorker.KEY_IS_MANUAL to false,
-                    DailyFolderBackupWorker.KEY_SCHEDULE_GEN to prefs.folderScheduleGeneration
-                )
+        val delayMs =
+            BackupSchedulePolicy.nextTriggerDelayMs(
+                nowEpochMs = System.currentTimeMillis(),
+                preferredHour = prefs.folderHour,
+                preferredMinute = prefs.folderMinute,
+                alreadyVerifiedToday = alreadyVerifiedToday,
             )
-            .build()
+        val req =
+            OneTimeWorkRequestBuilder<DailyFolderBackupWorker>()
+                .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
+                .setInputData(
+                    workDataOf(
+                        DailyFolderBackupWorker.KEY_IS_MANUAL to false,
+                        DailyFolderBackupWorker.KEY_SCHEDULE_GEN to prefs.folderScheduleGeneration,
+                    ),
+                ).build()
         wm.enqueueUniqueWork(UNIQUE_FOLDER_AUTO, ExistingWorkPolicy.REPLACE, req)
     }
 
-    fun runFolderBackupNow(context: Context, prefs: BackupAndLockPreferences) {
-        val req = OneTimeWorkRequestBuilder<DailyFolderBackupWorker>()
-            .setInputData(
-                workDataOf(
-                    DailyFolderBackupWorker.KEY_IS_MANUAL to true,
-                    DailyFolderBackupWorker.KEY_SCHEDULE_GEN to prefs.folderScheduleGeneration
-                )
-            )
-            .build()
+    fun runFolderBackupNow(
+        context: Context,
+        prefs: BackupAndLockPreferences,
+    ) {
+        val req =
+            OneTimeWorkRequestBuilder<DailyFolderBackupWorker>()
+                .setInputData(
+                    workDataOf(
+                        DailyFolderBackupWorker.KEY_IS_MANUAL to true,
+                        DailyFolderBackupWorker.KEY_SCHEDULE_GEN to prefs.folderScheduleGeneration,
+                    ),
+                ).build()
         WorkManager.getInstance(context).enqueueUniqueWork(UNIQUE_FOLDER_NOW, ExistingWorkPolicy.KEEP, req)
     }
 
     fun scheduleDriveAuto(
         context: Context,
         prefs: BackupAndLockPreferences,
-        alreadyVerifiedToday: Boolean = false
+        alreadyVerifiedToday: Boolean = false,
     ) {
         val wm = WorkManager.getInstance(context)
         if (prefs.driveAutoFrequency == DriveAutoFrequency.OFF || prefs.driveAccountEmail.isNullOrBlank() || prefs.driveNeedsReconnect) {
             wm.cancelUniqueWork(UNIQUE_DRIVE_AUTO)
             return
         }
-        val delayMs = when (prefs.driveAutoFrequency) {
-            DriveAutoFrequency.DAILY -> BackupSchedulePolicy.nextTriggerDelayMs(System.currentTimeMillis(), prefs.driveHour, prefs.driveMinute, alreadyVerifiedToday = alreadyVerifiedToday)
-            DriveAutoFrequency.WEEKLY -> TimeUnit.DAYS.toMillis(7)
-            DriveAutoFrequency.MONTHLY -> TimeUnit.DAYS.toMillis(30)
-            DriveAutoFrequency.OFF -> return
-        }
-        val constraints = Constraints.Builder()
-            .setRequiredNetworkType(if (prefs.driveWifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
-            .setRequiresCharging(prefs.driveRequireCharging)
-            .build()
-        val req = OneTimeWorkRequestBuilder<DriveBackupWorker>()
-            .setConstraints(constraints)
-            .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
-            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.MINUTES)
-            .setInputData(
-                workDataOf(
-                    DriveBackupWorker.KEY_IS_MANUAL to false,
-                    DriveBackupWorker.KEY_ACCOUNT_EMAIL to prefs.driveAccountEmail,
-                    DriveBackupWorker.KEY_SCHEDULE_GEN to prefs.driveScheduleGeneration
-                )
-            )
-            .build()
+        val delayMs =
+            when (prefs.driveAutoFrequency) {
+                DriveAutoFrequency.DAILY ->
+                    BackupSchedulePolicy.nextTriggerDelayMs(
+                        System.currentTimeMillis(),
+                        prefs.driveHour,
+                        prefs.driveMinute,
+                        alreadyVerifiedToday = alreadyVerifiedToday,
+                    )
+                DriveAutoFrequency.WEEKLY -> TimeUnit.DAYS.toMillis(7)
+                DriveAutoFrequency.MONTHLY -> TimeUnit.DAYS.toMillis(30)
+                DriveAutoFrequency.OFF -> return
+            }
+        val constraints =
+            Constraints
+                .Builder()
+                .setRequiredNetworkType(if (prefs.driveWifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
+                .setRequiresCharging(prefs.driveRequireCharging)
+                .build()
+        val req =
+            OneTimeWorkRequestBuilder<DriveBackupWorker>()
+                .setConstraints(constraints)
+                .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.MINUTES)
+                .setInputData(
+                    workDataOf(
+                        DriveBackupWorker.KEY_IS_MANUAL to false,
+                        DriveBackupWorker.KEY_ACCOUNT_EMAIL to prefs.driveAccountEmail,
+                        DriveBackupWorker.KEY_SCHEDULE_GEN to prefs.driveScheduleGeneration,
+                    ),
+                ).build()
         wm.enqueueUniqueWork(UNIQUE_DRIVE_AUTO, ExistingWorkPolicy.REPLACE, req)
     }
 
-    fun runDriveBackupNow(context: Context, prefs: BackupAndLockPreferences) {
-        val constraints = Constraints.Builder()
-            .setRequiredNetworkType(if (prefs.driveWifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
-            .build()
-        val req = OneTimeWorkRequestBuilder<DriveBackupWorker>()
-            .setConstraints(constraints)
-            .setInputData(
-                workDataOf(
-                    DriveBackupWorker.KEY_IS_MANUAL to true,
-                    DriveBackupWorker.KEY_ACCOUNT_EMAIL to (prefs.driveAccountEmail ?: ""),
-                    DriveBackupWorker.KEY_SCHEDULE_GEN to prefs.driveScheduleGeneration
-                )
-            )
-            .build()
+    fun runDriveBackupNow(
+        context: Context,
+        prefs: BackupAndLockPreferences,
+    ) {
+        val constraints =
+            Constraints
+                .Builder()
+                .setRequiredNetworkType(if (prefs.driveWifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
+                .build()
+        val req =
+            OneTimeWorkRequestBuilder<DriveBackupWorker>()
+                .setConstraints(constraints)
+                .setInputData(
+                    workDataOf(
+                        DriveBackupWorker.KEY_IS_MANUAL to true,
+                        DriveBackupWorker.KEY_ACCOUNT_EMAIL to (prefs.driveAccountEmail ?: ""),
+                        DriveBackupWorker.KEY_SCHEDULE_GEN to prefs.driveScheduleGeneration,
+                    ),
+                ).build()
         WorkManager.getInstance(context).enqueueUniqueWork(UNIQUE_DRIVE_NOW, ExistingWorkPolicy.KEEP, req)
     }
 

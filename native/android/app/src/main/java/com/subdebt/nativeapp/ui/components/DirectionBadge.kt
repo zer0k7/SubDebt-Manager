@@ -15,28 +15,30 @@ enum class BadgeTone {
     RECEIVABLE,
     PAYABLE,
     OVERDUE,
-    NEUTRAL
+    NEUTRAL,
 }
 
 @Composable
 fun DirectionBadge(
     label: String,
     tone: BadgeTone,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val palette = SubDebtThemeDefaults.palette
-    val (bg: Color, fg: Color) = when (tone) {
-        BadgeTone.RECEIVABLE -> palette.receivableSoft to palette.receivable
-        BadgeTone.PAYABLE -> palette.payableSoft to palette.payable
-        BadgeTone.OVERDUE -> palette.overdueSoft to palette.overdue
-        BadgeTone.NEUTRAL -> palette.neutralBadgeBg to palette.neutralBadgeText
-    }
+    val (bg: Color, fg: Color) =
+        when (tone) {
+            BadgeTone.RECEIVABLE -> palette.receivableSoft to palette.receivable
+            BadgeTone.PAYABLE -> palette.payableSoft to palette.payable
+            BadgeTone.OVERDUE -> palette.overdueSoft to palette.overdue
+            BadgeTone.NEUTRAL -> palette.neutralBadgeBg to palette.neutralBadgeText
+        }
     Text(
         text = label,
         style = MaterialTheme.typography.labelMedium,
         color = fg,
-        modifier = modifier
-            .background(bg, RoundedCornerShape(8.dp))
-            .padding(horizontal = 8.dp, vertical = 3.dp)
+        modifier =
+            modifier
+                .background(bg, RoundedCornerShape(8.dp))
+                .padding(horizontal = 8.dp, vertical = 3.dp),
     )
 }

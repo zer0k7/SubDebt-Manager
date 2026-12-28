@@ -28,7 +28,7 @@ fun QuickAddChooserSheet(
     onAddPlanPreset: (DomainPlanKind) -> Unit,
     onAddPerson: () -> Unit,
     onQuickLedgerEntry: (DomainDirection) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     if (!isOpen) return
     val palette = SubDebtThemeDefaults.palette
@@ -40,30 +40,68 @@ fun QuickAddChooserSheet(
             when (contextDestination) {
                 AppDestination.ACCOUNTS -> {
                     SubDebtButton("Record spending", { onAddMoneyEntry(MoneyEntryTab.EXPENSE) }, modifier = Modifier.fillMaxWidth())
-                    SubDebtButton("Record deposit / income", { onAddMoneyEntry(MoneyEntryTab.INCOME) }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
-                    SubDebtButton("Transfer between accounts", { onAddMoneyEntry(MoneyEntryTab.TRANSFER) }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
+                    SubDebtButton("Record deposit / income", {
+                        onAddMoneyEntry(MoneyEntryTab.INCOME)
+                    }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
+                    SubDebtButton("Transfer between accounts", {
+                        onAddMoneyEntry(MoneyEntryTab.TRANSFER)
+                    }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
                     SubDebtButton("Add account", onAddAccount, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
                 }
                 AppDestination.PEOPLE -> {
-                    SubDebtButton("You gave (pick person)", { onQuickLedgerEntry(DomainDirection.GAVE) }, modifier = Modifier.fillMaxWidth())
-                    SubDebtButton("You got (pick person)", { onQuickLedgerEntry(DomainDirection.GOT) }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
-                    SubDebtButton("Add person (khata)", onAddPerson, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
-                    SubDebtButton("Split a bill with people", { onAddMoneyEntry(MoneyEntryTab.SHARED_BILL) }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
+                    SubDebtButton(
+                        "You gave (pick person)",
+                        { onQuickLedgerEntry(DomainDirection.GAVE) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    SubDebtButton("You got (pick person)", {
+                        onQuickLedgerEntry(DomainDirection.GOT)
+                    }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
+                    SubDebtButton(
+                        "Add person (khata)",
+                        onAddPerson,
+                        variant = SubDebtButtonVariant.SECONDARY,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    SubDebtButton("Split a bill with people", {
+                        onAddMoneyEntry(MoneyEntryTab.SHARED_BILL)
+                    }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
                 }
                 AppDestination.PLANS -> {
                     SubDebtButton("One-off bill", { onAddPlanPreset(DomainPlanKind.BILL) }, modifier = Modifier.fillMaxWidth())
-                    SubDebtButton("28-day recharge", { onAddPlanPreset(DomainPlanKind.RECHARGE) }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
-                    SubDebtButton("Monthly subscription", { onAddPlanPreset(DomainPlanKind.SUBSCRIPTION) }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
-                    SubDebtButton("Free trial", { onAddPlanPreset(DomainPlanKind.TRIAL) }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
+                    SubDebtButton("28-day recharge", {
+                        onAddPlanPreset(DomainPlanKind.RECHARGE)
+                    }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
+                    SubDebtButton("Monthly subscription", {
+                        onAddPlanPreset(DomainPlanKind.SUBSCRIPTION)
+                    }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
+                    SubDebtButton("Free trial", {
+                        onAddPlanPreset(DomainPlanKind.TRIAL)
+                    }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
                 }
                 else -> {
                     SubDebtButton("Expense", { onAddMoneyEntry(MoneyEntryTab.EXPENSE) }, modifier = Modifier.fillMaxWidth())
-                    SubDebtButton("Income", { onAddMoneyEntry(MoneyEntryTab.INCOME) }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
-                    SubDebtButton("Transfer", { onAddMoneyEntry(MoneyEntryTab.TRANSFER) }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
-                    SubDebtButton("Ledger entry (You gave)", { onQuickLedgerEntry(DomainDirection.GAVE) }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
-                    SubDebtButton("Split bill", { onAddMoneyEntry(MoneyEntryTab.SHARED_BILL) }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
-                    SubDebtButton("Bill, recharge, or plan", { onAddPlanPreset(DomainPlanKind.BILL) }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
-                    SubDebtButton("Add person / account", onAddPerson, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
+                    SubDebtButton("Income", {
+                        onAddMoneyEntry(MoneyEntryTab.INCOME)
+                    }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
+                    SubDebtButton("Transfer", {
+                        onAddMoneyEntry(MoneyEntryTab.TRANSFER)
+                    }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
+                    SubDebtButton("Ledger entry (You gave)", {
+                        onQuickLedgerEntry(DomainDirection.GAVE)
+                    }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
+                    SubDebtButton("Split bill", {
+                        onAddMoneyEntry(MoneyEntryTab.SHARED_BILL)
+                    }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
+                    SubDebtButton("Bill, recharge, or plan", {
+                        onAddPlanPreset(DomainPlanKind.BILL)
+                    }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
+                    SubDebtButton(
+                        "Add person / account",
+                        onAddPerson,
+                        variant = SubDebtButtonVariant.SECONDARY,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
             Spacer(modifier = Modifier.height(4.dp))
@@ -82,7 +120,7 @@ fun MoreNavigationSheet(
     onOpenReports: () -> Unit,
     onOpenBackups: () -> Unit,
     onOpenSettings: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     if (!isOpen) return
     val palette = SubDebtThemeDefaults.palette
@@ -95,9 +133,19 @@ fun MoreNavigationSheet(
             SubDebtButton("Plans & bills", onOpenPlans, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
             SubDebtButton("Protected Wallet", onOpenWallet, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
             SubDebtButton("Tools & calculators", onOpenTools, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
-            SubDebtButton("Reports & statements", onOpenReports, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
+            SubDebtButton(
+                "Reports & statements",
+                onOpenReports,
+                variant = SubDebtButtonVariant.SECONDARY,
+                modifier = Modifier.fillMaxWidth(),
+            )
             SubDebtButton("Backups & restore", onOpenBackups, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
-            SubDebtButton("Settings & privacy", onOpenSettings, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
+            SubDebtButton(
+                "Settings & privacy",
+                onOpenSettings,
+                variant = SubDebtButtonVariant.SECONDARY,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }

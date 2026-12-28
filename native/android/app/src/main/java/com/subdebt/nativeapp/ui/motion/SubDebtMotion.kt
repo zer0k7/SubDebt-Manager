@@ -11,7 +11,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 
 data class SubDebtMotionConfig(
-    val reduceMotion: Boolean = false
+    val reduceMotion: Boolean = false,
 )
 
 val LocalMotionConfig = staticCompositionLocalOf { SubDebtMotionConfig() }
@@ -33,10 +33,16 @@ object SubDebtMotion {
         tween(durationMillis = if (reduceMotion) 60 else SPATIAL_MS, easing = FastOutSlowInEasing)
 
     fun settleSpring(reduceMotion: Boolean): SpringSpec<Float> =
-        if (reduceMotion) spring(stiffness = Spring.StiffnessHigh, dampingRatio = Spring.DampingRatioNoBouncy)
-        else spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioNoBouncy)
+        if (reduceMotion) {
+            spring(stiffness = Spring.StiffnessHigh, dampingRatio = Spring.DampingRatioNoBouncy)
+        } else {
+            spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioNoBouncy)
+        }
 
-    fun tickOnce(haptics: HapticFeedback, reduceMotion: Boolean) {
+    fun tickOnce(
+        haptics: HapticFeedback,
+        reduceMotion: Boolean,
+    ) {
         if (!reduceMotion) {
             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         }

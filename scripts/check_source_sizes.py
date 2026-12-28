@@ -6,7 +6,9 @@ PROD_WARN_LINES = 350
 PROD_SPLIT_LINES = 500
 PROD_HARD_LIMIT = 1000
 
-EXCEPTIONS: dict[str, str] = {}
+EXCEPTIONS: dict[str, str] = {
+    "core/subdebt-core/src/lib.rs": "Single indivisible UniFFI #[uniffi::export] impl LedgerEngine facade delegating all logic to ffi_* modules (review if >600 lines)",
+}
 
 EXCLUDE_PARTS = {"target", "build", ".gradle", "jniLibs"}
 

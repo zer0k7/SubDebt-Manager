@@ -40,7 +40,7 @@ fun PlanDetailSheet(
     onPay: () -> Unit,
     onLinkExpense: (String, String) -> Unit,
     onUnlinkExpense: (String, String, String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     val det = state.detail
     if (!state.isOpen || det == null) return
@@ -53,13 +53,13 @@ fun PlanDetailSheet(
         Text(
             text = "${plan.kind.label} · ${plan.scheduleKind.label} · Next ${DisplayFormatters.formatIsoDate(plan.nextDueDate)}",
             style = MaterialTheme.typography.labelMedium,
-            color = palette.textSecondary
+            color = palette.textSecondary,
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = "Remaining due: ${DisplayFormatters.formatMinorDisplay(plan.remainingDueMinor, plan.currency)}",
             style = SubDebtType.summaryAmount,
-            color = if (plan.isOverdue) palette.payable else palette.textPrimary
+            color = if (plan.isOverdue) palette.payable else palette.textPrimary,
         )
 
         if (plan.status == DomainPlanStatus.ACTIVE && plan.activeOccurrenceId != null && plan.remainingDueMinor > 0L) {
@@ -68,18 +68,36 @@ fun PlanDetailSheet(
             Spacer(modifier = Modifier.height(10.dp))
             Text("Record payment or recharge", style = MaterialTheme.typography.labelLarge, color = palette.textPrimary)
             Spacer(modifier = Modifier.height(6.dp))
-            SubDebtTextField(state.payAmountInput, { v -> onChange { it.copy(payAmountInput = v) } }, "Payment amount (INR)", leadingText = "₹", error = state.errorMessage, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+            SubDebtTextField(
+                state.payAmountInput,
+                { v ->
+                    onChange {
+                        it.copy(payAmountInput = v)
+                    }
+                },
+                "Payment amount (INR)",
+                leadingText = "₹",
+                error = state.errorMessage,
+                keyboardOptions =
+                    KeyboardOptions(
+                        keyboardType = KeyboardType.Decimal,
+                    ),
+            )
             Spacer(modifier = Modifier.height(8.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(accounts.filter { !it.isArchived }, key = { it.id }) { acc ->
-                    FilterChip(state.payAccountId == acc.id, { onChange { it.copy(payAccountId = acc.id) } }, { Text(acc.name) }, modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget))
+                    FilterChip(state.payAccountId == acc.id, {
+                        onChange { it.copy(payAccountId = acc.id) }
+                    }, { Text(acc.name) }, modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget))
                 }
             }
             Spacer(modifier = Modifier.height(8.dp))
             SubDebtTextField(state.payEffectiveDate, { v -> onChange { it.copy(payEffectiveDate = v) } }, "Payment date (YYYY-MM-DD)")
             Spacer(modifier = Modifier.height(10.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SubDebtButton("Skip", { onSkipOccurrence(plan.activeOccurrenceId, plan.id) }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.weight(1f))
+                SubDebtButton("Skip", {
+                    onSkipOccurrence(plan.activeOccurrenceId, plan.id)
+                }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.weight(1f))
                 SubDebtButton("Confirm pay", onPay, loading = state.isSubmitting, modifier = Modifier.weight(1.5f))
             }
 
@@ -90,16 +108,24 @@ fun PlanDetailSheet(
             Spacer(modifier = Modifier.height(6.dp))
             SubDebtTextField(state.linkEventIdInput, { v -> onChange { it.copy(linkEventIdInput = v) } }, "Event ID")
             Spacer(modifier = Modifier.height(6.dp))
-            SubDebtButton("Link expense", { onLinkExpense(plan.activeOccurrenceId, plan.id) }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
+            SubDebtButton("Link expense", {
+                onLinkExpense(plan.activeOccurrenceId, plan.id)
+            }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
         }
 
-        val linked = det.occurrences.firstOrNull { it.id == plan.activeOccurrenceId }?.linkedEventIds.orEmpty()
+        val linked =
+            det.occurrences
+                .firstOrNull { it.id == plan.activeOccurrenceId }
+                ?.linkedEventIds
+                .orEmpty()
         if (linked.isNotEmpty() && plan.activeOccurrenceId != null) {
             Spacer(modifier = Modifier.height(10.dp))
             Text("Linked expenses", style = MaterialTheme.typography.labelLarge, color = palette.textSecondary)
             linked.forEach { eid ->
                 Spacer(modifier = Modifier.height(4.dp))
-                SubDebtButton("Unlink $eid", { onUnlinkExpense(plan.activeOccurrenceId, eid, plan.id) }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
+                SubDebtButton("Unlink $eid", {
+                    onUnlinkExpense(plan.activeOccurrenceId, eid, plan.id)
+                }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
             }
         }
 
@@ -109,14 +135,24 @@ fun PlanDetailSheet(
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SubDebtButton("Edit", { onEdit(plan) }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.weight(1f))
             if (plan.status == DomainPlanStatus.ACTIVE) {
-                SubDebtButton("Pause", { onSetStatus(plan.id, DomainPlanStatus.PAUSED) }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.weight(1f))
+                SubDebtButton("Pause", {
+                    onSetStatus(plan.id, DomainPlanStatus.PAUSED)
+                }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.weight(1f))
             } else {
-                SubDebtButton("Resume", { onSetStatus(plan.id, DomainPlanStatus.ACTIVE) }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.weight(1f))
+                SubDebtButton("Resume", {
+                    onSetStatus(plan.id, DomainPlanStatus.ACTIVE)
+                }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.weight(1f))
             }
         }
         Spacer(modifier = Modifier.height(8.dp))
-        SubDebtButton("End plan locally", { onSetStatus(plan.id, DomainPlanStatus.ENDED) }, variant = SubDebtButtonVariant.DESTRUCTIVE, modifier = Modifier.fillMaxWidth())
-        Text("Ending a plan here does not cancel any provider subscription.", style = MaterialTheme.typography.labelMedium, color = palette.textTertiary)
+        SubDebtButton("End plan locally", {
+            onSetStatus(plan.id, DomainPlanStatus.ENDED)
+        }, variant = SubDebtButtonVariant.DESTRUCTIVE, modifier = Modifier.fillMaxWidth())
+        Text(
+            "Ending a plan here does not cancel any provider subscription.",
+            style = MaterialTheme.typography.labelMedium,
+            color = palette.textTertiary,
+        )
         Spacer(modifier = Modifier.height(10.dp))
         SubDebtButton("Close", onDismiss, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
     }

@@ -27,23 +27,36 @@ fun ReportsExportSheet(
     onRefreshPreview: () -> Unit,
     onExportCsv: () -> Unit,
     onSavePdf: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     if (!state.isOpen) return
     val palette = SubDebtThemeDefaults.palette
 
     AdaptiveEditorScaffold(onDismissRequest = onDismiss, tabletopHeader = "Statements & export") {
         Text("Reports & statements", style = MaterialTheme.typography.titleLarge, color = palette.textPrimary)
-        Text("Exports exactly the displayed revision and scope. Offline only.", style = MaterialTheme.typography.labelMedium, color = palette.textTertiary)
+        Text(
+            "Exports exactly the displayed revision and scope. Offline only.",
+            style = MaterialTheme.typography.labelMedium,
+            color = palette.textTertiary,
+        )
         Spacer(modifier = Modifier.height(10.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SubDebtTextField(state.dateFrom, { v -> onChange { it.copy(dateFrom = v) } }, "From (YYYY-MM-DD)", modifier = Modifier.weight(1f))
+            SubDebtTextField(
+                state.dateFrom,
+                { v -> onChange { it.copy(dateFrom = v) } },
+                "From (YYYY-MM-DD)",
+                modifier = Modifier.weight(1f),
+            )
             SubDebtTextField(state.dateTo, { v -> onChange { it.copy(dateTo = v) } }, "To (YYYY-MM-DD)", modifier = Modifier.weight(1f))
         }
         Spacer(modifier = Modifier.height(6.dp))
         SubDebtButton("Refresh preview", onRefreshPreview, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
 
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
             Text("Mask sensitive names & notes", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
             Switch(state.includeMasked, { m -> onChange { it.copy(includeMasked = m) } })
         }
@@ -51,18 +64,57 @@ fun ReportsExportSheet(
         state.preview?.let { p ->
             Spacer(modifier = Modifier.height(6.dp))
             Text("Rev ${p.revision} · ${p.events.size} entries", style = MaterialTheme.typography.labelLarge, color = palette.textSecondary)
-            Text("Income: ${DisplayFormatters.formatMinorDisplay(p.incomeMinor, p.currency)} · Net spent: ${DisplayFormatters.formatMinorDisplay(p.netSpentMinor, p.currency)}", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
-            Text("Opening: ${DisplayFormatters.formatMinorDisplay(p.openingBalanceMinor, p.currency)} · Closing: ${DisplayFormatters.formatMinorDisplay(p.closingBalanceMinor, p.currency)}", style = MaterialTheme.typography.bodyMedium, color = palette.textSecondary)
+            Text(
+                "Income: ${DisplayFormatters.formatMinorDisplay(
+                    p.incomeMinor,
+                    p.currency,
+                )} · Net spent: ${DisplayFormatters.formatMinorDisplay(p.netSpentMinor, p.currency)}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.textPrimary,
+            )
+            Text(
+                "Opening: ${DisplayFormatters.formatMinorDisplay(
+                    p.openingBalanceMinor,
+                    p.currency,
+                )} · Closing: ${DisplayFormatters.formatMinorDisplay(p.closingBalanceMinor, p.currency)}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.textSecondary,
+            )
         }
         state.personStatement?.let { ps ->
             Spacer(modifier = Modifier.height(6.dp))
-            Text("Statement: ${ps.displayName} (${ps.dateFrom}–${ps.dateTo})", style = MaterialTheme.typography.labelLarge, color = palette.textPrimary)
-            Text("Closing net: ${DisplayFormatters.formatMinorDisplay(ps.closingNetMinor, ps.currency)} · Recv: ${DisplayFormatters.formatMinorDisplay(ps.openReceivableMinor, ps.currency)} · Pay: ${DisplayFormatters.formatMinorDisplay(ps.openPayableMinor, ps.currency)}", style = MaterialTheme.typography.bodyMedium, color = palette.textSecondary)
+            Text(
+                "Statement: ${ps.displayName} (${ps.dateFrom}–${ps.dateTo})",
+                style = MaterialTheme.typography.labelLarge,
+                color = palette.textPrimary,
+            )
+            Text(
+                "Closing net: ${DisplayFormatters.formatMinorDisplay(
+                    ps.closingNetMinor,
+                    ps.currency,
+                )} · Recv: ${DisplayFormatters.formatMinorDisplay(
+                    ps.openReceivableMinor,
+                    ps.currency,
+                )} · Pay: ${DisplayFormatters.formatMinorDisplay(ps.openPayableMinor, ps.currency)}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.textSecondary,
+            )
         }
         state.accountStatement?.let { st ->
             Spacer(modifier = Modifier.height(6.dp))
-            Text("Account: ${st.account.name} · ${st.events.size} events", style = MaterialTheme.typography.labelLarge, color = palette.textPrimary)
-            Text("Opening: ${DisplayFormatters.formatMinorDisplay(st.openingBalanceMinor, st.account.currency)} · Closing: ${DisplayFormatters.formatMinorDisplay(st.closingBalanceMinor, st.account.currency)}", style = MaterialTheme.typography.bodyMedium, color = palette.textSecondary)
+            Text(
+                "Account: ${st.account.name} · ${st.events.size} events",
+                style = MaterialTheme.typography.labelLarge,
+                color = palette.textPrimary,
+            )
+            Text(
+                "Opening: ${DisplayFormatters.formatMinorDisplay(
+                    st.openingBalanceMinor,
+                    st.account.currency,
+                )} · Closing: ${DisplayFormatters.formatMinorDisplay(st.closingBalanceMinor, st.account.currency)}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.textSecondary,
+            )
         }
 
         state.statusMessage?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = palette.accent) }

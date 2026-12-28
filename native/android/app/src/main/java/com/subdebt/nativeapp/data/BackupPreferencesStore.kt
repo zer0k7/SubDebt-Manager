@@ -15,15 +15,18 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-enum class DriveAutoFrequency(val key: String, val label: String) {
+enum class DriveAutoFrequency(
+    val key: String,
+    val label: String,
+) {
     OFF("off", "Off"),
     DAILY("daily", "Daily"),
     WEEKLY("weekly", "Weekly"),
-    MONTHLY("monthly", "Monthly");
+    MONTHLY("monthly", "Monthly"),
+    ;
 
     companion object {
-        fun fromKey(key: String?): DriveAutoFrequency =
-            entries.firstOrNull { it.key == key } ?: OFF
+        fun fromKey(key: String?): DriveAutoFrequency = entries.firstOrNull { it.key == key } ?: OFF
     }
 }
 
@@ -72,14 +75,15 @@ data class BackupAndLockPreferences(
     val lockTimeoutSeconds: Int = 0,
     val pinSaltB64: String? = null,
     val pinHashB64: String? = null,
-    val pinIterations: Int = 100_000
+    val pinIterations: Int = 100_000,
 ) {
     val isRecoveryReady: Boolean
         get() = !recoveryPublicKeySpkiB64.isNullOrBlank() && !recoveryKeyEnvelopeB64.isNullOrBlank()
 
     val isWalletBundleStale: Boolean
-        get() = walletLocalModifiedEpochMs != null &&
-            (walletBundleUpdatedEpochMs == null || walletLocalModifiedEpochMs > walletBundleUpdatedEpochMs)
+        get() =
+            walletLocalModifiedEpochMs != null &&
+                (walletBundleUpdatedEpochMs == null || walletLocalModifiedEpochMs > walletBundleUpdatedEpochMs)
 
     fun toRecoverySetup(): RecoverySetupMaterial? {
         val pub = recoveryPublicKeySpkiB64 ?: return null
@@ -96,7 +100,9 @@ data class BackupAndLockPreferences(
 
 private val Context.backupLockDataStore: DataStore<Preferences> by preferencesDataStore(name = "subdebt_backup_lock_prefs")
 
-class BackupPreferencesStore(private val context: Context) {
+class BackupPreferencesStore(
+    private val context: Context,
+) {
     private object Keys {
         val FOLDER_URI = stringPreferencesKey("folder_tree_uri")
         val FOLDER_NAME = stringPreferencesKey("folder_display_name")
@@ -145,35 +151,56 @@ class BackupPreferencesStore(private val context: Context) {
         val PIN_ITER = intPreferencesKey("pin_iterations")
     }
 
-    val flow: Flow<BackupAndLockPreferences> = context.backupLockDataStore.data.map { p ->
-        BackupAndLockPreferences(
-            folderTreeUri = p[Keys.FOLDER_URI], folderDisplayName = p[Keys.FOLDER_NAME],
-            folderProviderLabel = p[Keys.FOLDER_PROVIDER], folderDailyEnabled = p[Keys.FOLDER_DAILY] ?: false,
-            folderHour = (p[Keys.FOLDER_HOUR] ?: 22).coerceIn(0, 23), folderMinute = (p[Keys.FOLDER_MINUTE] ?: 0).coerceIn(0, 59),
-            folderRetentionCount = p[Keys.FOLDER_RETENTION] ?: 14, folderIncludeWallet = p[Keys.FOLDER_WALLET] ?: false,
-            folderScheduleGeneration = p[Keys.FOLDER_GEN] ?: 1L, folderLastStatus = p[Keys.FOLDER_LAST_STATUS],
-            folderLastError = p[Keys.FOLDER_LAST_ERROR], folderLastWrittenFile = p[Keys.FOLDER_LAST_FILE],
-            folderLastRunEpochMs = p[Keys.FOLDER_LAST_RUN], driveAccountEmail = p[Keys.DRIVE_EMAIL],
-            driveAutoFrequency = DriveAutoFrequency.fromKey(p[Keys.DRIVE_FREQ]),
-            driveHour = (p[Keys.DRIVE_HOUR] ?: 22).coerceIn(0, 23), driveMinute = (p[Keys.DRIVE_MINUTE] ?: 0).coerceIn(0, 59),
-            driveWifiOnly = p[Keys.DRIVE_WIFI_ONLY] ?: true, driveRequireCharging = p[Keys.DRIVE_CHARGING] ?: false,
-            driveIncludeWallet = p[Keys.DRIVE_WALLET] ?: false, driveScheduleGeneration = p[Keys.DRIVE_GEN] ?: 1L,
-            driveLastStatus = p[Keys.DRIVE_LAST_STATUS], driveLastError = p[Keys.DRIVE_LAST_ERROR],
-            driveNeedsReconnect = p[Keys.DRIVE_RECONNECT] ?: false, driveLastUploadedEpochMs = p[Keys.DRIVE_LAST_UPLOAD],
-            driveLastVerifiedRevision = p[Keys.DRIVE_LAST_REV], driveLastArchiveFormat = p[Keys.DRIVE_LAST_FMT],
-            driveLastProtectionVersion = p[Keys.DRIVE_LAST_PROT_VER] ?: 0,
-            driveLastIncludesWallet = p[Keys.DRIVE_LAST_INC_WALLET] ?: false,
-            driveLastWalletBundleRev = p[Keys.DRIVE_LAST_WALLET_REV] ?: 0L,
-            driveLastReceiptRev = p[Keys.DRIVE_LAST_RECEIPT_REV] ?: 0L,
-            driveLastRemoteSnapshotId = p[Keys.DRIVE_LAST_REMOTE_ID],
-            recoveryPublicKeySpkiB64 = p[Keys.REC_PUB], recoveryKeyEnvelopeB64 = p[Keys.REC_ENV],
-            recoveryProtectionVersion = p[Keys.REC_VER] ?: 0, recoverySetupEpochMs = p[Keys.REC_MS],
-            walletBundleRev = p[Keys.W_BUNDLE_REV] ?: 0L, walletBundleUpdatedEpochMs = p[Keys.W_BUNDLE_MS],
-            walletBundleItemCount = p[Keys.W_BUNDLE_CNT] ?: 0, walletLocalModifiedEpochMs = p[Keys.W_MOD_MS],
-            isLockEnabled = p[Keys.LOCK_ENABLED] ?: false, lockTimeoutSeconds = p[Keys.LOCK_TIMEOUT] ?: 0,
-            pinSaltB64 = p[Keys.PIN_SALT], pinHashB64 = p[Keys.PIN_HASH], pinIterations = p[Keys.PIN_ITER] ?: 100_000
-        )
-    }
+    val flow: Flow<BackupAndLockPreferences> =
+        context.backupLockDataStore.data.map { p ->
+            BackupAndLockPreferences(
+                folderTreeUri = p[Keys.FOLDER_URI],
+                folderDisplayName = p[Keys.FOLDER_NAME],
+                folderProviderLabel = p[Keys.FOLDER_PROVIDER],
+                folderDailyEnabled = p[Keys.FOLDER_DAILY] ?: false,
+                folderHour = (p[Keys.FOLDER_HOUR] ?: 22).coerceIn(0, 23),
+                folderMinute = (p[Keys.FOLDER_MINUTE] ?: 0).coerceIn(0, 59),
+                folderRetentionCount = p[Keys.FOLDER_RETENTION] ?: 14,
+                folderIncludeWallet = p[Keys.FOLDER_WALLET] ?: false,
+                folderScheduleGeneration = p[Keys.FOLDER_GEN] ?: 1L,
+                folderLastStatus = p[Keys.FOLDER_LAST_STATUS],
+                folderLastError = p[Keys.FOLDER_LAST_ERROR],
+                folderLastWrittenFile = p[Keys.FOLDER_LAST_FILE],
+                folderLastRunEpochMs = p[Keys.FOLDER_LAST_RUN],
+                driveAccountEmail = p[Keys.DRIVE_EMAIL],
+                driveAutoFrequency = DriveAutoFrequency.fromKey(p[Keys.DRIVE_FREQ]),
+                driveHour = (p[Keys.DRIVE_HOUR] ?: 22).coerceIn(0, 23),
+                driveMinute = (p[Keys.DRIVE_MINUTE] ?: 0).coerceIn(0, 59),
+                driveWifiOnly = p[Keys.DRIVE_WIFI_ONLY] ?: true,
+                driveRequireCharging = p[Keys.DRIVE_CHARGING] ?: false,
+                driveIncludeWallet = p[Keys.DRIVE_WALLET] ?: false,
+                driveScheduleGeneration = p[Keys.DRIVE_GEN] ?: 1L,
+                driveLastStatus = p[Keys.DRIVE_LAST_STATUS],
+                driveLastError = p[Keys.DRIVE_LAST_ERROR],
+                driveNeedsReconnect = p[Keys.DRIVE_RECONNECT] ?: false,
+                driveLastUploadedEpochMs = p[Keys.DRIVE_LAST_UPLOAD],
+                driveLastVerifiedRevision = p[Keys.DRIVE_LAST_REV],
+                driveLastArchiveFormat = p[Keys.DRIVE_LAST_FMT],
+                driveLastProtectionVersion = p[Keys.DRIVE_LAST_PROT_VER] ?: 0,
+                driveLastIncludesWallet = p[Keys.DRIVE_LAST_INC_WALLET] ?: false,
+                driveLastWalletBundleRev = p[Keys.DRIVE_LAST_WALLET_REV] ?: 0L,
+                driveLastReceiptRev = p[Keys.DRIVE_LAST_RECEIPT_REV] ?: 0L,
+                driveLastRemoteSnapshotId = p[Keys.DRIVE_LAST_REMOTE_ID],
+                recoveryPublicKeySpkiB64 = p[Keys.REC_PUB],
+                recoveryKeyEnvelopeB64 = p[Keys.REC_ENV],
+                recoveryProtectionVersion = p[Keys.REC_VER] ?: 0,
+                recoverySetupEpochMs = p[Keys.REC_MS],
+                walletBundleRev = p[Keys.W_BUNDLE_REV] ?: 0L,
+                walletBundleUpdatedEpochMs = p[Keys.W_BUNDLE_MS],
+                walletBundleItemCount = p[Keys.W_BUNDLE_CNT] ?: 0,
+                walletLocalModifiedEpochMs = p[Keys.W_MOD_MS],
+                isLockEnabled = p[Keys.LOCK_ENABLED] ?: false,
+                lockTimeoutSeconds = p[Keys.LOCK_TIMEOUT] ?: 0,
+                pinSaltB64 = p[Keys.PIN_SALT],
+                pinHashB64 = p[Keys.PIN_HASH],
+                pinIterations = p[Keys.PIN_ITER] ?: 100_000,
+            )
+        }
 
     suspend fun snapshot(): BackupAndLockPreferences = flow.first()
 
@@ -186,7 +213,10 @@ class BackupPreferencesStore(private val context: Context) {
         }
     }
 
-    suspend fun recordWalletBundlePrepared(itemCount: Int, epochMs: Long) {
+    suspend fun recordWalletBundlePrepared(
+        itemCount: Int,
+        epochMs: Long,
+    ) {
         context.backupLockDataStore.edit {
             it[Keys.W_BUNDLE_REV] = (it[Keys.W_BUNDLE_REV] ?: 0L) + 1L
             it[Keys.W_BUNDLE_MS] = epochMs
@@ -198,22 +228,43 @@ class BackupPreferencesStore(private val context: Context) {
         context.backupLockDataStore.edit { it[Keys.W_MOD_MS] = epochMs }
     }
 
-    suspend fun setFolderDestination(uri: String, displayName: String, providerLabel: String) {
+    suspend fun setFolderDestination(
+        uri: String,
+        displayName: String,
+        providerLabel: String,
+    ) {
         context.backupLockDataStore.edit {
-            it[Keys.FOLDER_URI] = uri; it[Keys.FOLDER_NAME] = displayName; it[Keys.FOLDER_PROVIDER] = providerLabel
-            it[Keys.FOLDER_GEN] = (it[Keys.FOLDER_GEN] ?: 1L) + 1L; it.remove(Keys.FOLDER_LAST_ERROR)
+            it[Keys.FOLDER_URI] = uri
+            it[Keys.FOLDER_NAME] = displayName
+            it[Keys.FOLDER_PROVIDER] = providerLabel
+            it[Keys.FOLDER_GEN] = (it[Keys.FOLDER_GEN] ?: 1L) + 1L
+            it.remove(Keys.FOLDER_LAST_ERROR)
         }
     }
 
-    suspend fun setFolderSchedule(enabled: Boolean, hour: Int, minute: Int, retention: Int, includeWallet: Boolean) {
+    suspend fun setFolderSchedule(
+        enabled: Boolean,
+        hour: Int,
+        minute: Int,
+        retention: Int,
+        includeWallet: Boolean,
+    ) {
         context.backupLockDataStore.edit {
-            it[Keys.FOLDER_DAILY] = enabled; it[Keys.FOLDER_HOUR] = hour.coerceIn(0, 23); it[Keys.FOLDER_MINUTE] = minute.coerceIn(0, 59)
-            it[Keys.FOLDER_RETENTION] = retention; it[Keys.FOLDER_WALLET] = includeWallet
+            it[Keys.FOLDER_DAILY] = enabled
+            it[Keys.FOLDER_HOUR] = hour.coerceIn(0, 23)
+            it[Keys.FOLDER_MINUTE] = minute.coerceIn(0, 59)
+            it[Keys.FOLDER_RETENTION] = retention
+            it[Keys.FOLDER_WALLET] = includeWallet
             it[Keys.FOLDER_GEN] = (it[Keys.FOLDER_GEN] ?: 1L) + 1L
         }
     }
 
-    suspend fun recordFolderOutcome(status: String, error: String?, fileName: String?, epochMs: Long) {
+    suspend fun recordFolderOutcome(
+        status: String,
+        error: String?,
+        fileName: String?,
+        epochMs: Long,
+    ) {
         context.backupLockDataStore.edit {
             it[Keys.FOLDER_LAST_STATUS] = status
             if (error == null) it.remove(Keys.FOLDER_LAST_ERROR) else it[Keys.FOLDER_LAST_ERROR] = error
@@ -226,24 +277,42 @@ class BackupPreferencesStore(private val context: Context) {
         context.backupLockDataStore.edit {
             val prev = it[Keys.DRIVE_EMAIL]
             if (email == null) {
-                it.remove(Keys.DRIVE_EMAIL); it[Keys.DRIVE_FREQ] = DriveAutoFrequency.OFF.key
-                it[Keys.DRIVE_RECONNECT] = false; it.remove(Keys.DRIVE_LAST_REV); it.remove(Keys.DRIVE_LAST_REMOTE_ID)
+                it.remove(Keys.DRIVE_EMAIL)
+                it[Keys.DRIVE_FREQ] = DriveAutoFrequency.OFF.key
+                it[Keys.DRIVE_RECONNECT] = false
+                it.remove(Keys.DRIVE_LAST_REV)
+                it.remove(Keys.DRIVE_LAST_REMOTE_ID)
             } else {
                 it[Keys.DRIVE_EMAIL] = email
                 if (prev != null && prev != email) {
-                    it.remove(Keys.DRIVE_LAST_REV); it.remove(Keys.DRIVE_LAST_UPLOAD); it.remove(Keys.DRIVE_LAST_REMOTE_ID)
-                    it.remove(Keys.DRIVE_LAST_FMT); it.remove(Keys.DRIVE_LAST_PROT_VER)
+                    it.remove(Keys.DRIVE_LAST_REV)
+                    it.remove(Keys.DRIVE_LAST_UPLOAD)
+                    it.remove(Keys.DRIVE_LAST_REMOTE_ID)
+                    it.remove(Keys.DRIVE_LAST_FMT)
+                    it.remove(Keys.DRIVE_LAST_PROT_VER)
                 }
-                it[Keys.DRIVE_RECONNECT] = false; it.remove(Keys.DRIVE_LAST_ERROR)
+                it[Keys.DRIVE_RECONNECT] = false
+                it.remove(Keys.DRIVE_LAST_ERROR)
             }
             it[Keys.DRIVE_GEN] = (it[Keys.DRIVE_GEN] ?: 1L) + 1L
         }
     }
 
-    suspend fun setDriveSchedule(freq: DriveAutoFrequency, hour: Int, minute: Int, wifiOnly: Boolean, charging: Boolean, includeWallet: Boolean) {
+    suspend fun setDriveSchedule(
+        freq: DriveAutoFrequency,
+        hour: Int,
+        minute: Int,
+        wifiOnly: Boolean,
+        charging: Boolean,
+        includeWallet: Boolean,
+    ) {
         context.backupLockDataStore.edit {
-            it[Keys.DRIVE_FREQ] = freq.key; it[Keys.DRIVE_HOUR] = hour.coerceIn(0, 23); it[Keys.DRIVE_MINUTE] = minute.coerceIn(0, 59)
-            it[Keys.DRIVE_WIFI_ONLY] = wifiOnly; it[Keys.DRIVE_CHARGING] = charging; it[Keys.DRIVE_WALLET] = includeWallet
+            it[Keys.DRIVE_FREQ] = freq.key
+            it[Keys.DRIVE_HOUR] = hour.coerceIn(0, 23)
+            it[Keys.DRIVE_MINUTE] = minute.coerceIn(0, 59)
+            it[Keys.DRIVE_WIFI_ONLY] = wifiOnly
+            it[Keys.DRIVE_CHARGING] = charging
+            it[Keys.DRIVE_WALLET] = includeWallet
             it[Keys.DRIVE_GEN] = (it[Keys.DRIVE_GEN] ?: 1L) + 1L
         }
     }
@@ -259,7 +328,7 @@ class BackupPreferencesStore(private val context: Context) {
         includesWallet: Boolean? = null,
         walletBundleRev: Long? = null,
         receiptRev: Long? = null,
-        remoteSnapshotId: String? = null
+        remoteSnapshotId: String? = null,
     ) {
         context.backupLockDataStore.edit {
             it[Keys.DRIVE_LAST_STATUS] = status
@@ -276,17 +345,26 @@ class BackupPreferencesStore(private val context: Context) {
         }
     }
 
-    suspend fun savePinLock(envelope: PinHashEnvelope, timeoutSeconds: Int) {
+    suspend fun savePinLock(
+        envelope: PinHashEnvelope,
+        timeoutSeconds: Int,
+    ) {
         context.backupLockDataStore.edit {
-            it[Keys.LOCK_ENABLED] = true; it[Keys.LOCK_TIMEOUT] = timeoutSeconds.coerceAtLeast(0)
-            it[Keys.PIN_SALT] = envelope.saltB64; it[Keys.PIN_HASH] = envelope.hashB64; it[Keys.PIN_ITER] = envelope.iterations
+            it[Keys.LOCK_ENABLED] = true
+            it[Keys.LOCK_TIMEOUT] = timeoutSeconds.coerceAtLeast(0)
+            it[Keys.PIN_SALT] = envelope.saltB64
+            it[Keys.PIN_HASH] = envelope.hashB64
+            it[Keys.PIN_ITER] = envelope.iterations
         }
     }
 
     suspend fun clearPinLock() {
         context.backupLockDataStore.edit {
-            it[Keys.LOCK_ENABLED] = false; it[Keys.LOCK_TIMEOUT] = 0
-            it.remove(Keys.PIN_SALT); it.remove(Keys.PIN_HASH); it.remove(Keys.PIN_ITER)
+            it[Keys.LOCK_ENABLED] = false
+            it[Keys.LOCK_TIMEOUT] = 0
+            it.remove(Keys.PIN_SALT)
+            it.remove(Keys.PIN_HASH)
+            it.remove(Keys.PIN_ITER)
         }
     }
 }

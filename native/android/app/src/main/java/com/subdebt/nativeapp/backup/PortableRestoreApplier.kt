@@ -12,11 +12,14 @@ data class RestoredMediaSummary(
     val receiptsRestored: Int,
     val walletItemsRestored: Int,
     val walletMediaRestored: Int,
-    val skippedWalletPartial: Boolean
+    val skippedWalletPartial: Boolean,
 )
 
 object PortableRestoreApplier {
-    fun restoreEmbeddedReceipts(rawJson: String, receiptsDir: File): Int {
+    fun restoreEmbeddedReceipts(
+        rawJson: String,
+        receiptsDir: File,
+    ): Int {
         val root = JSONObject(rawJson)
         val arr = root.optJSONArray("embedded_receipts") ?: return 0
         receiptsDir.mkdirs()
@@ -43,7 +46,7 @@ object PortableRestoreApplier {
 
     fun extractPortableWalletBundle(
         rawJson: String,
-        passphrase: String
+        passphrase: String,
     ): PortableWalletBundle? {
         val root = JSONObject(rawJson)
         if (!root.optBoolean("includes_portable_wallet", false)) return null
@@ -62,7 +65,7 @@ object PortableRestoreApplier {
             WalletCryptoStore.seal(bytes, aad, WalletCryptoStore.KEY_ALIAS_MEDIA)
         },
         upsertItem: (DomainUpsertWalletItemRequest) -> Unit,
-        insertMedia: (DomainWalletMedia) -> Unit
+        insertMedia: (DomainWalletMedia) -> Unit,
     ): Pair<Int, Int> {
         walletMediaDir.mkdirs()
         var itemsCount = 0
@@ -80,8 +83,8 @@ object PortableRestoreApplier {
                     keyAlias = sealed.keyAlias,
                     aadVersion = sealed.aadVersion.toLong(),
                     needsLegacyReview = entry.needsLegacyReview,
-                    timestampEpochMs = entry.updatedAtEpochMs
-                )
+                    timestampEpochMs = entry.updatedAtEpochMs,
+                ),
             )
             itemsCount += 1
         }
@@ -106,8 +109,8 @@ object PortableRestoreApplier {
                     keyAlias = sealed.keyAlias,
                     mimeType = media.mimeType,
                     byteSize = media.rawBytes.size.toLong(),
-                    createdAtEpochMs = media.createdAtEpochMs
-                )
+                    createdAtEpochMs = media.createdAtEpochMs,
+                ),
             )
             mediaCount += 1
         }

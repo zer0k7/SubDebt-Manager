@@ -22,7 +22,7 @@ class ReportsController(
     private val scope: CoroutineScope,
     private val todayProvider: () -> String,
     private val nowProvider: () -> Long,
-    private val onDataChanged: () -> Unit
+    private val onDataChanged: () -> Unit,
 ) {
     private var diaryJob: Job? = null
     private var reportJob: Job? = null
@@ -46,14 +46,19 @@ class ReportsController(
         when (tab) {
             SpendTab.DAILY -> refreshDailyDiary()
             SpendTab.CALENDAR, SpendTab.INSIGHTS -> {
-                val date = uiState.value.spendDiary.selectedDate.ifBlank { todayProvider() }
+                val date =
+                    uiState.value.spendDiary.selectedDate
+                        .ifBlank { todayProvider() }
                 refreshMonthReport(date.take(7))
             }
             SpendTab.ALL -> Unit
         }
     }
 
-    fun selectDiaryDate(isoDate: String, markLiveIfToday: Boolean = true) {
+    fun selectDiaryDate(
+        isoDate: String,
+        markLiveIfToday: Boolean = true,
+    ) {
         val live = markLiveIfToday && isoDate == todayProvider()
         uiState.update { it.copy(spendDiary = it.spendDiary.copy(selectedDate = isoDate, isLiveToday = live)) }
         refreshDailyDiary()
@@ -63,48 +68,68 @@ class ReportsController(
     }
 
     fun shiftDiaryDay(deltaDays: Long) {
-        val cur = uiState.value.spendDiary.selectedDate.ifBlank { todayProvider() }
+        val cur =
+            uiState.value.spendDiary.selectedDate
+                .ifBlank { todayProvider() }
         val next = LocalDate.parse(cur).plusDays(deltaDays).toString()
         selectDiaryDate(next)
     }
 
     fun refreshDailyDiary() {
         diaryJob?.cancel()
-        val date = uiState.value.spendDiary.selectedDate.ifBlank { todayProvider() }
+        val date =
+            uiState.value.spendDiary.selectedDate
+                .ifBlank { todayProvider() }
         val tz = ZoneId.systemDefault().id
-        diaryJob = scope.launch {
-            uiState.update { it.copy(spendDiary = it.spendDiary.copy(isLoading = true, errorMessage = null)) }
-            repository.loadDailyDiary(DEFAULT_CURRENCY, date, tz).fold(
-                onSuccess = { snap ->
-                    uiState.update { it.copy(spendDiary = it.spendDiary.copy(isLoading = false, selectedDate = date, dailyDiary = snap, errorMessage = null)) }
-                },
-                onFailure = { err ->
-                    uiState.update { it.copy(spendDiary = it.spendDiary.copy(isLoading = false, errorMessage = err.toUserMessage())) }
-                }
-            )
-        }
+        diaryJob =
+            scope.launch {
+                uiState.update { it.copy(spendDiary = it.spendDiary.copy(isLoading = true, errorMessage = null)) }
+                repository.loadDailyDiary(DEFAULT_CURRENCY, date, tz).fold(
+                    onSuccess = { snap ->
+                        uiState.update {
+                            it.copy(
+                                spendDiary =
+                                    it.spendDiary.copy(
+                                        isLoading = false,
+                                        selectedDate = date,
+                                        dailyDiary = snap,
+                                        errorMessage = null,
+                                    ),
+                            )
+                        }
+                    },
+                    onFailure = { err ->
+                        uiState.update { it.copy(spendDiary = it.spendDiary.copy(isLoading = false, errorMessage = err.toUserMessage())) }
+                    },
+                )
+            }
     }
 
-    fun refreshMonthReport(monthKey: String = todayProvider().take(7), category: String? = null) {
+    fun refreshMonthReport(
+        monthKey: String = todayProvider().take(7),
+        category: String? = null,
+    ) {
         reportJob?.cancel()
         val ym = YearMonth.parse(monthKey)
-        val req = DomainReportRequest(
-            currency = DEFAULT_CURRENCY,
-            dateFrom = ym.atDay(1).toString(),
-            dateTo = ym.atEndOfMonth().toString(),
-            category = category,
-            timezoneId = ZoneId.systemDefault().id
-        )
-        reportJob = scope.launch {
-            repository.loadReport(req).fold(
-                onSuccess = { rep ->
-                    uiState.update { it.copy(spendDiary = it.spendDiary.copy(report = rep, errorMessage = null)) }
-                },
-                onFailure = { err ->
-                    uiState.update { it.copy(spendDiary = it.spendDiary.copy(errorMessage = err.toUserMessage())) }
-                }
+        val req =
+            DomainReportRequest(
+                currency = DEFAULT_CURRENCY,
+                dateFrom = ym.atDay(1).toString(),
+                dateTo = ym.atEndOfMonth().toString(),
+                category = category,
+                timezoneId = ZoneId.systemDefault().id,
             )
-        }
+        reportJob =
+            scope.launch {
+                repository.loadReport(req).fold(
+                    onSuccess = { rep ->
+                        uiState.update { it.copy(spendDiary = it.spendDiary.copy(report = rep, errorMessage = null)) }
+                    },
+                    onFailure = { err ->
+                        uiState.update { it.copy(spendDiary = it.spendDiary.copy(errorMessage = err.toUserMessage())) }
+                    },
+                )
+            }
     }
 
     fun openToolsScreen() {
@@ -128,7 +153,7 @@ class ReportsController(
         scope.launch {
             repository.calculateEmi(pMinor, rateBps, months).fold(
                 onSuccess = { res -> uiState.update { it.copy(tools = it.tools.copy(emiResult = res, errorMessage = null)) } },
-                onFailure = { err -> uiState.update { it.copy(tools = it.tools.copy(errorMessage = err.toUserMessage())) } }
+                onFailure = { err -> uiState.update { it.copy(tools = it.tools.copy(errorMessage = err.toUserMessage())) } },
             )
         }
     }
@@ -141,7 +166,7 @@ class ReportsController(
         scope.launch {
             repository.calculatePayoff(pMinor, rateBps, payMinor).fold(
                 onSuccess = { res -> uiState.update { it.copy(tools = it.tools.copy(payoffResult = res, errorMessage = null)) } },
-                onFailure = { err -> uiState.update { it.copy(tools = it.tools.copy(errorMessage = err.toUserMessage())) } }
+                onFailure = { err -> uiState.update { it.copy(tools = it.tools.copy(errorMessage = err.toUserMessage())) } },
             )
         }
     }
@@ -151,19 +176,41 @@ class ReportsController(
         val rateVal = t.fxRateInput.toDoubleOrNull()
         val amtMinor = ((t.fxAmountInput.toDoubleOrNull() ?: 0.0) * 100).roundToLong()
         if (rateVal == null || rateVal <= 0.0) {
-            uiState.update { it.copy(tools = it.tools.copy(errorMessage = "Enter a manual exchange rate first. No live rate is fetched offline.")) }
+            uiState.update {
+                it.copy(
+                    tools = it.tools.copy(errorMessage = "Enter a manual exchange rate first. No live rate is fetched offline."),
+                )
+            }
             return
         }
         val rateScaled = (rateVal * 1_000_000.0).roundToLong()
-        val rate = DomainManualFxRate(t.fxBase.uppercase(), t.fxQuote.uppercase(), rateScaled, todayProvider(), "User-entered offline rate", nowProvider())
+        val rate =
+            DomainManualFxRate(
+                t.fxBase.uppercase(),
+                t.fxQuote.uppercase(),
+                rateScaled,
+                todayProvider(),
+                "User-entered offline rate",
+                nowProvider(),
+            )
         scope.launch {
             repository.upsertManualFxRate(rate)
             repository.convertManualFx(amtMinor, rateScaled).fold(
                 onSuccess = { converted ->
-                    uiState.update { it.copy(tools = it.tools.copy(fxConvertedText = "${t.fxQuote.uppercase()} ${formatEditableAmount(converted, t.fxQuote)} (manual rate ${t.fxRateInput}, ${todayProvider()})")) }
+                    uiState.update {
+                        it.copy(
+                            tools =
+                                it.tools.copy(
+                                    fxConvertedText = "${t.fxQuote.uppercase()} ${formatEditableAmount(
+                                        converted,
+                                        t.fxQuote,
+                                    )} (manual rate ${t.fxRateInput}, ${todayProvider()})",
+                                ),
+                        )
+                    }
                     refreshFxRates()
                 },
-                onFailure = { err -> uiState.update { it.copy(tools = it.tools.copy(errorMessage = err.toUserMessage())) } }
+                onFailure = { err -> uiState.update { it.copy(tools = it.tools.copy(errorMessage = err.toUserMessage())) } },
             )
         }
     }
@@ -176,14 +223,18 @@ class ReportsController(
         }
     }
 
-    fun openReportsSheet(dateFrom: String? = null, dateTo: String? = null, maskDefault: Boolean = true) {
+    fun openReportsSheet(
+        dateFrom: String? = null,
+        dateTo: String? = null,
+        maskDefault: Boolean = true,
+    ) {
         val ym = YearMonth.parse(todayProvider().take(7))
         val from = dateFrom ?: ym.atDay(1).toString()
         val to = dateTo ?: ym.atEndOfMonth().toString()
         uiState.update {
             it.copy(
                 showMoreSheet = false,
-                reports = ReportsExportUiState(isOpen = true, dateFrom = from, dateTo = to, includeMasked = maskDefault)
+                reports = ReportsExportUiState(isOpen = true, dateFrom = from, dateTo = to, includeMasked = maskDefault),
             )
         }
         refreshReportPreview()
@@ -197,7 +248,7 @@ class ReportsController(
         scope.launch {
             repository.loadPersonStatement(personId, DEFAULT_CURRENCY, from, to).fold(
                 onSuccess = { st -> uiState.update { it.copy(reports = it.reports.copy(personStatement = st, errorMessage = null)) } },
-                onFailure = { err -> uiState.update { it.copy(reports = it.reports.copy(errorMessage = err.toUserMessage())) } }
+                onFailure = { err -> uiState.update { it.copy(reports = it.reports.copy(errorMessage = err.toUserMessage())) } },
             )
         }
     }
@@ -210,7 +261,7 @@ class ReportsController(
         scope.launch {
             repository.loadAccountStatement(accountId, from, to).fold(
                 onSuccess = { st -> uiState.update { it.copy(reports = it.reports.copy(accountStatement = st, errorMessage = null)) } },
-                onFailure = { err -> uiState.update { it.copy(reports = it.reports.copy(errorMessage = err.toUserMessage())) } }
+                onFailure = { err -> uiState.update { it.copy(reports = it.reports.copy(errorMessage = err.toUserMessage())) } },
             )
         }
     }
@@ -229,7 +280,7 @@ class ReportsController(
         scope.launch {
             repository.loadReport(DomainReportRequest(DEFAULT_CURRENCY, r.dateFrom, r.dateTo, timezoneId = ZoneId.systemDefault().id)).fold(
                 onSuccess = { snap -> uiState.update { it.copy(reports = it.reports.copy(preview = snap, errorMessage = null)) } },
-                onFailure = { err -> uiState.update { it.copy(reports = it.reports.copy(errorMessage = err.toUserMessage())) } }
+                onFailure = { err -> uiState.update { it.copy(reports = it.reports.copy(errorMessage = err.toUserMessage())) } },
             )
         }
     }
@@ -240,22 +291,52 @@ class ReportsController(
             uiState.update { it.copy(reports = it.reports.copy(isBusy = true, errorMessage = null)) }
             val req = DomainReportRequest(DEFAULT_CURRENCY, r.dateFrom, r.dateTo, timezoneId = ZoneId.systemDefault().id)
             repository.exportReportCsv(req, maskNames = r.includeMasked).fold(
-                onSuccess = { csv -> uiState.update { it.copy(reports = it.reports.copy(isBusy = false, lastCsvOutput = csv, statusMessage = "CSV ready to save via system picker.")) } },
-                onFailure = { err -> uiState.update { it.copy(reports = it.reports.copy(isBusy = false, errorMessage = err.toUserMessage())) } }
+                onSuccess = { csv ->
+                    uiState.update {
+                        it.copy(
+                            reports =
+                                it.reports.copy(
+                                    isBusy = false,
+                                    lastCsvOutput = csv,
+                                    statusMessage = "CSV ready to save via system picker.",
+                                ),
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    uiState.update { it.copy(reports = it.reports.copy(isBusy = false, errorMessage = err.toUserMessage())) }
+                },
             )
         }
     }
 
-    fun importCsvLines(accountId: String, sourceName: String, rows: List<DomainCsvImportRow>) {
+    fun importCsvLines(
+        accountId: String,
+        sourceName: String,
+        rows: List<DomainCsvImportRow>,
+    ) {
         val batchId = OperationIds.generate()
         scope.launch {
             uiState.update { it.copy(reports = it.reports.copy(isBusy = true, errorMessage = null)) }
             repository.importCsvBatch(DomainCsvImportRequest(batchId, sourceName, accountId, DEFAULT_CURRENCY, rows, nowProvider())).fold(
                 onSuccess = { res ->
-                    uiState.update { it.copy(reports = it.reports.copy(isBusy = false, lastImportResult = res, statusMessage = "Imported ${res.importedCount}, skipped ${res.skippedCount}, failed ${res.failedCount}.")) }
+                    uiState.update {
+                        it.copy(
+                            reports =
+                                it.reports.copy(
+                                    isBusy = false,
+                                    lastImportResult = res,
+                                    statusMessage =
+                                        "Imported ${res.importedCount}, skipped ${res.skippedCount}, " +
+                                            "failed ${res.failedCount}.",
+                                ),
+                        )
+                    }
                     onDataChanged()
                 },
-                onFailure = { err -> uiState.update { it.copy(reports = it.reports.copy(isBusy = false, errorMessage = err.toUserMessage())) } }
+                onFailure = { err ->
+                    uiState.update { it.copy(reports = it.reports.copy(isBusy = false, errorMessage = err.toUserMessage())) }
+                },
             )
         }
     }
@@ -268,16 +349,25 @@ class ReportsController(
         }
     }
 
-    fun attachReceiptMetadata(eventId: String, relativePath: String, mimeType: String, byteSize: Long, displayName: String) {
+    fun attachReceiptMetadata(
+        eventId: String,
+        relativePath: String,
+        mimeType: String,
+        byteSize: Long,
+        displayName: String,
+    ) {
         scope.launch {
             repository.addReceiptAttachment(eventId, relativePath, mimeType, byteSize, displayName, nowProvider()).fold(
                 onSuccess = { loadReceiptsForEvent(eventId) },
-                onFailure = { err -> uiState.update { it.copy(receipts = it.receipts.copy(errorMessage = err.toUserMessage())) } }
+                onFailure = { err -> uiState.update { it.copy(receipts = it.receipts.copy(errorMessage = err.toUserMessage())) } },
             )
         }
     }
 
-    fun removeReceipt(attachmentId: String, eventId: String) {
+    fun removeReceipt(
+        attachmentId: String,
+        eventId: String,
+    ) {
         scope.launch {
             repository.deleteReceiptAttachment(attachmentId).onSuccess { loadReceiptsForEvent(eventId) }
         }

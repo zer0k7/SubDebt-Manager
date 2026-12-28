@@ -76,5 +76,8 @@ fn large_history_pagination_fixture() {
     assert_eq!(page.timeline.len(), 50);
     assert!(page.has_more_timeline);
     assert_eq!(people.total_people_count, 1);
-    println!("large_history detail_ms={} people_ms={}", detail_ms, people_ms);
+    println!(
+        "large_history detail_ms={} people_ms={}",
+        detail_ms, people_ms
+    );
 }

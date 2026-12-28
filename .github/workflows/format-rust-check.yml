@@ -1,0 +1,51 @@
+name: Format Rust Check
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  rustfmt-patch:
+    name: Generate read-only rustfmt patch and diagnostics
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Setup Rust stable with rustfmt
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Run rustfmt check and capture reviewable patch
+        working-directory: core
+        run: |
+          set -euo pipefail
+          rustc --version | tee "$RUNNER_TEMP/rustfmt-diagnostics.txt"
+          rustfmt --version | tee -a "$RUNNER_TEMP/rustfmt-diagnostics.txt"
+          if cargo fmt --all -- --check >> "$RUNNER_TEMP/rustfmt-diagnostics.txt" 2>&1; then
+            echo "RUSTFMT_CLEAN" | tee -a "$RUNNER_TEMP/rustfmt-diagnostics.txt"
+            : > "$RUNNER_TEMP/rustfmt.patch"
+          else
+            cargo fmt --all
+            git diff -- core > "$RUNNER_TEMP/rustfmt.patch"
+            echo "RUSTFMT_DIFF_GENERATED" | tee -a "$RUNNER_TEMP/rustfmt-diagnostics.txt"
+          fi
+
+      - name: Upload patch and diagnostics artifacts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: subdebt-rustfmt-review-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/rustfmt.patch
+            ${{ runner.temp }}/rustfmt-diagnostics.txt
+          retention-days: 7

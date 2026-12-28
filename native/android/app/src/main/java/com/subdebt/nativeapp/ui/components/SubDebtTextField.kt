@@ -28,7 +28,7 @@ fun SubDebtTextField(
     textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
-    leadingText: String? = null
+    leadingText: String? = null,
 ) {
     val palette = SubDebtThemeDefaults.palette
     val shape = RoundedCornerShape(SubDebtThemeDefaults.metrics.radiusSmall)
@@ -39,41 +39,43 @@ fun SubDebtTextField(
             onValueChange = onValueChange,
             label = { Text(label) },
             placeholder = placeholder?.let { { Text(it, color = palette.textTertiary) } },
-            leadingIcon = leadingText?.let {
-                {
-                    Text(
-                        text = it,
-                        style = textStyle,
-                        color = palette.textSecondary,
-                        modifier = Modifier.padding(start = 12.dp)
-                    )
-                }
-            },
+            leadingIcon =
+                leadingText?.let {
+                    {
+                        Text(
+                            text = it,
+                            style = textStyle,
+                            color = palette.textSecondary,
+                            modifier = Modifier.padding(start = 12.dp),
+                        )
+                    }
+                },
             isError = !error.isNullOrBlank(),
             singleLine = singleLine,
             textStyle = textStyle,
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
             shape = shape,
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = palette.accent,
-                unfocusedBorderColor = palette.glassBorder,
-                focusedLabelColor = palette.accent,
-                unfocusedLabelColor = palette.textSecondary,
-                focusedTextColor = palette.textPrimary,
-                unfocusedTextColor = palette.textPrimary,
-                errorBorderColor = palette.payable,
-                errorLabelColor = palette.payable,
-                cursorColor = palette.accent
-            ),
-            modifier = Modifier.fillMaxWidth()
+            colors =
+                OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = palette.accent,
+                    unfocusedBorderColor = palette.glassBorder,
+                    focusedLabelColor = palette.accent,
+                    unfocusedLabelColor = palette.textSecondary,
+                    focusedTextColor = palette.textPrimary,
+                    unfocusedTextColor = palette.textPrimary,
+                    errorBorderColor = palette.payable,
+                    errorLabelColor = palette.payable,
+                    cursorColor = palette.accent,
+                ),
+            modifier = Modifier.fillMaxWidth(),
         )
         if (!error.isNullOrBlank()) {
             Text(
                 text = error,
                 color = palette.payable,
                 style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier.padding(top = 4.dp, start = 4.dp)
+                modifier = Modifier.padding(top = 4.dp, start = 4.dp),
             )
         }
     }

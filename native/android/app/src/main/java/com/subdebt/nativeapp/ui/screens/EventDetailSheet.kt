@@ -44,7 +44,7 @@ fun EventDetailSheet(
     onReasonChange: (String) -> Unit,
     onRequestConfirmReverse: (Boolean) -> Unit,
     onConfirmReverse: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     val ev = state.event
     if (!state.isOpen || ev == null) return
@@ -52,13 +52,14 @@ fun EventDetailSheet(
     val metrics = SubDebtThemeDefaults.metrics
     val context = LocalContext.current
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            ReceiptStorageHelper.copyFromPickerUri(context, uri, "Receipt_${ev.effectiveDate}").onSuccess { stored ->
-                onAttachReceipt(ev.id, stored.relativePath, stored.mimeType, stored.byteSize, stored.displayName)
+    val picker =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) {
+                ReceiptStorageHelper.copyFromPickerUri(context, uri, "Receipt_${ev.effectiveDate}").onSuccess { stored ->
+                    onAttachReceipt(ev.id, stored.relativePath, stored.mimeType, stored.byteSize, stored.displayName)
+                }
             }
         }
-    }
 
     if (state.showConfirmReverse) {
         AlertDialog(
@@ -66,26 +67,47 @@ fun EventDetailSheet(
             title = { Text("Reverse entry?") },
             text = { Text("This preserves the original row in history and reverses its effect on balances and budgets.") },
             confirmButton = { TextButton(onClick = onConfirmReverse) { Text("Reverse", color = palette.payable) } },
-            dismissButton = { TextButton(onClick = { onRequestConfirmReverse(false) }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { onRequestConfirmReverse(false) }) { Text("Cancel") } },
         )
     }
 
-    AdaptiveEditorScaffold(onDismissRequest = onDismiss, tabletopHeader = "${ev.kind.label} · ${DisplayFormatters.formatMinorDisplay(ev.grossAmountMinor, ev.currency)}") {
+    AdaptiveEditorScaffold(
+        onDismissRequest = onDismiss,
+        tabletopHeader = "${ev.kind.label} · ${DisplayFormatters.formatMinorDisplay(ev.grossAmountMinor, ev.currency)}",
+    ) {
         Text(ev.kind.label, style = MaterialTheme.typography.titleLarge, color = palette.textPrimary)
         Spacer(modifier = Modifier.height(6.dp))
-        Text("${DisplayFormatters.formatMinorDisplay(ev.grossAmountMinor, ev.currency)} · ${DisplayFormatters.formatIsoDate(ev.effectiveDate)}", style = SubDebtType.summaryAmount, color = palette.textPrimary)
+        Text(
+            "${DisplayFormatters.formatMinorDisplay(
+                ev.grossAmountMinor,
+                ev.currency,
+            )} · ${DisplayFormatters.formatIsoDate(ev.effectiveDate)}",
+            style = SubDebtType.summaryAmount,
+            color = palette.textPrimary,
+        )
         Text("Self-recorded offline entry. Not bank-verified.", style = MaterialTheme.typography.labelSmall, color = palette.textTertiary)
         ev.note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = palette.textSecondary) }
 
         if (ev.participants.isNotEmpty()) {
             Spacer(modifier = Modifier.height(10.dp))
             Column(
-                modifier = Modifier.fillMaxWidth().background(palette.surface, RoundedCornerShape(metrics.radiusSmall)).border(BorderStroke(1.dp, palette.divider), RoundedCornerShape(metrics.radiusSmall)).padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .background(
+                            palette.surface,
+                            RoundedCornerShape(metrics.radiusSmall),
+                        ).border(BorderStroke(1.dp, palette.divider), RoundedCornerShape(metrics.radiusSmall))
+                        .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text("Shared participants", style = MaterialTheme.typography.labelLarge, color = palette.textPrimary)
                 ev.participants.forEach { p ->
-                    Text("${p.personName}: ${DisplayFormatters.formatMinorDisplay(p.amountMinor, ev.currency)}", style = MaterialTheme.typography.bodyMedium, color = palette.textSecondary)
+                    Text(
+                        "${p.personName}: ${DisplayFormatters.formatMinorDisplay(p.amountMinor, ev.currency)}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.textSecondary,
+                    )
                 }
             }
         }
@@ -94,16 +116,37 @@ fun EventDetailSheet(
         Text("Receipts (${attachments.size})", style = MaterialTheme.typography.labelLarge, color = palette.textSecondary)
         attachments.forEach { att ->
             val exists = ReceiptStorageHelper.resolveFile(context, att.relativePath) != null
-            Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(if (exists) "${att.displayName} (${att.byteSize / 1024} KB)" else "${att.displayName} (file missing)", style = MaterialTheme.typography.bodySmall, color = if (exists) palette.textPrimary else palette.payable, modifier = Modifier.weight(1f))
-                TextButton(onClick = { ReceiptStorageHelper.deleteFile(context, att.relativePath); onRemoveReceipt(att.id, ev.id) }) { Text("Remove", color = palette.payable) }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    if (exists) "${att.displayName} (${att.byteSize / 1024} KB)" else "${att.displayName} (file missing)",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (exists) palette.textPrimary else palette.payable,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = {
+                    ReceiptStorageHelper.deleteFile(context, att.relativePath)
+                    onRemoveReceipt(att.id, ev.id)
+                }) { Text("Remove", color = palette.payable) }
             }
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SubDebtButton("Attach receipt", { picker.launch(arrayOf("image/*", "application/pdf")) }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.weight(1f))
+            SubDebtButton("Attach receipt", {
+                picker.launch(arrayOf("image/*", "application/pdf"))
+            }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.weight(1f))
             SubDebtButton("Share summary", {
-                val summary = "SubDebt record (self-recorded): ${ev.kind.label} ${DisplayFormatters.formatMinorDisplay(ev.grossAmountMinor, ev.currency)} on ${ev.effectiveDate}"
-                val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, summary) }
+                val summary = "SubDebt record (self-recorded): ${ev.kind.label} ${DisplayFormatters.formatMinorDisplay(
+                    ev.grossAmountMinor,
+                    ev.currency,
+                )} on ${ev.effectiveDate}"
+                val send =
+                    Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, summary)
+                    }
                 context.startActivity(Intent.createChooser(send, "Share receipt summary"))
             }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.weight(1f))
         }
@@ -114,13 +157,20 @@ fun EventDetailSheet(
         }
         if (!ev.isReversed && ev.refundableMinor > 0L) {
             Spacer(modifier = Modifier.height(12.dp))
-            SubDebtButton("Record refund (up to ${DisplayFormatters.formatMinorDisplay(ev.refundableMinor, ev.currency)})", onRefund, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
+            SubDebtButton(
+                "Record refund (up to ${DisplayFormatters.formatMinorDisplay(ev.refundableMinor, ev.currency)})",
+                onRefund,
+                variant = SubDebtButtonVariant.SECONDARY,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
         if (!ev.isReversed) {
             Spacer(modifier = Modifier.height(10.dp))
             SubDebtTextField(state.reverseReason, onReasonChange, "Reversal reason (optional)")
             Spacer(modifier = Modifier.height(8.dp))
-            SubDebtButton("Reverse entry", { onRequestConfirmReverse(true) }, variant = SubDebtButtonVariant.DESTRUCTIVE, loading = state.isSubmitting, modifier = Modifier.fillMaxWidth())
+            SubDebtButton("Reverse entry", {
+                onRequestConfirmReverse(true)
+            }, variant = SubDebtButtonVariant.DESTRUCTIVE, loading = state.isSubmitting, modifier = Modifier.fillMaxWidth())
         }
         Spacer(modifier = Modifier.height(10.dp))
         SubDebtButton("Close", onDismiss, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())

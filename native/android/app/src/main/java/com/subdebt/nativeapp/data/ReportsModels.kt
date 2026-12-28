@@ -9,7 +9,7 @@ data class DomainReportRequest(
     val personId: String? = null,
     val search: String? = null,
     val timezoneId: String = "Asia/Kolkata",
-    val includeReversed: Boolean = false
+    val includeReversed: Boolean = false,
 )
 
 data class DomainCategoryBreakdownRow(
@@ -18,7 +18,7 @@ data class DomainCategoryBreakdownRow(
     val refundedMinor: Long,
     val netSpentMinor: Long,
     val sharePercent: Int,
-    val entryCount: Int
+    val entryCount: Int,
 )
 
 data class DomainDailySeriesPoint(
@@ -28,14 +28,14 @@ data class DomainDailySeriesPoint(
     val netSpentMinor: Long,
     val incomeMinor: Long,
     val expenseCount: Int,
-    val hasRecords: Boolean
+    val hasRecords: Boolean,
 )
 
 data class DomainForecastMonthRow(
     val monthKey: String,
     val knownChargesMinor: Long,
     val conditionalTrialMinor: Long,
-    val itemCount: Int
+    val itemCount: Int,
 )
 
 data class DomainReportSnapshot(
@@ -58,7 +58,7 @@ data class DomainReportSnapshot(
     val categories: List<DomainCategoryBreakdownRow>,
     val dailySeries: List<DomainDailySeriesPoint>,
     val events: List<DomainFinancialEvent>,
-    val forecast12m: List<DomainForecastMonthRow>
+    val forecast12m: List<DomainForecastMonthRow>,
 )
 
 data class DomainDailyDiarySnapshot(
@@ -71,7 +71,7 @@ data class DomainDailyDiarySnapshot(
     val expenseCount: Int,
     val hasRecords: Boolean,
     val entries: List<DomainFinancialEvent>,
-    val categories: List<DomainCategoryBreakdownRow>
+    val categories: List<DomainCategoryBreakdownRow>,
 )
 
 data class DomainPersonStatement(
@@ -86,7 +86,7 @@ data class DomainPersonStatement(
     val openReceivableMinor: Long,
     val openPayableMinor: Long,
     val timeline: List<DomainTimelineItem>,
-    val openObligations: List<DomainObligation>
+    val openObligations: List<DomainObligation>,
 )
 
 data class DomainAccountStatement(
@@ -100,7 +100,7 @@ data class DomainAccountStatement(
     val withdrawalsMinor: Long,
     val feesMinor: Long,
     val adjustmentsMinor: Long,
-    val events: List<DomainFinancialEvent>
+    val events: List<DomainFinancialEvent>,
 )
 
 data class DomainReceiptAttachment(
@@ -110,7 +110,7 @@ data class DomainReceiptAttachment(
     val mimeType: String,
     val byteSize: Long,
     val displayName: String,
-    val createdAtEpochMs: Long
+    val createdAtEpochMs: Long,
 )
 
 data class DomainManualFxRate(
@@ -119,14 +119,14 @@ data class DomainManualFxRate(
     val rateScaled: Long,
     val asOfDate: String,
     val note: String?,
-    val updatedAtEpochMs: Long
+    val updatedAtEpochMs: Long,
 )
 
 data class DomainReportPreset(
     val id: String,
     val name: String,
     val configJson: String,
-    val updatedAtEpochMs: Long
+    val updatedAtEpochMs: Long,
 )
 
 data class DomainEmiResult(
@@ -134,14 +134,14 @@ data class DomainEmiResult(
     val totalPaymentMinor: Long,
     val totalInterestMinor: Long,
     val finalInstallmentMinor: Long,
-    val months: Int
+    val months: Int,
 )
 
 data class DomainPayoffResult(
     val monthsToPayoff: Int,
     val totalPaidMinor: Long,
     val totalInterestMinor: Long,
-    val finalPaymentMinor: Long
+    val finalPaymentMinor: Long,
 )
 
 data class DomainCsvImportRow(
@@ -151,7 +151,7 @@ data class DomainCsvImportRow(
     val currency: String,
     val amountInput: String,
     val category: String,
-    val note: String?
+    val note: String?,
 )
 
 data class DomainCsvImportRequest(
@@ -160,7 +160,7 @@ data class DomainCsvImportRequest(
     val accountId: String,
     val currency: String,
     val rows: List<DomainCsvImportRow>,
-    val createdAtEpochMs: Long
+    val createdAtEpochMs: Long,
 )
 
 data class DomainCsvImportResult(
@@ -169,5 +169,5 @@ data class DomainCsvImportResult(
     val skippedCount: Int,
     val failedCount: Int,
     val errors: List<String>,
-    val netTotalMinor: Long
+    val netTotalMinor: Long,
 )

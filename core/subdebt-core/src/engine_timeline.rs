@@ -19,15 +19,20 @@ pub fn build_timeline(
         .iter()
         .map(|o| (o.id.as_str(), o))
         .collect();
-    let (mut allocs_by_payment, mut allocs_by_obligation) = group_allocations(allocations, &ob_by_id);
+    let (mut allocs_by_payment, mut allocs_by_obligation) =
+        group_allocations(allocations, &ob_by_id);
 
     let mut raw: Vec<TimelineItem> = Vec::new();
     for ob in obligation_views.iter().filter(|o| o.person_id == person_id) {
-        let linked = allocs_by_obligation.remove(ob.id.as_str()).unwrap_or_default();
+        let linked = allocs_by_obligation
+            .remove(ob.id.as_str())
+            .unwrap_or_default();
         raw.push(obligation_to_timeline(ob, linked));
     }
     for pay in payments.iter().filter(|p| p.person_id == person_id) {
-        let linked = allocs_by_payment.remove(pay.id.as_str()).unwrap_or_default();
+        let linked = allocs_by_payment
+            .remove(pay.id.as_str())
+            .unwrap_or_default();
         raw.push(payment_to_timeline(pay, linked));
     }
 
@@ -69,8 +74,14 @@ fn group_allocations<'a>(
             obligation_lifetime_repaid_minor: ob.allocated_minor,
             obligation_remaining_minor: ob.remaining_minor,
         };
-        by_pay.entry(alloc.payment_id.as_str()).or_default().push(view.clone());
-        by_ob.entry(alloc.obligation_id.as_str()).or_default().push(view);
+        by_pay
+            .entry(alloc.payment_id.as_str())
+            .or_default()
+            .push(view.clone());
+        by_ob
+            .entry(alloc.obligation_id.as_str())
+            .or_default()
+            .push(view);
     }
     (by_pay, by_ob)
 }
@@ -145,13 +156,19 @@ fn payment_to_timeline(pay: &StoredPayment, allocations: Vec<AllocationView>) ->
 fn apply_running_balances(items: &mut [TimelineItem]) -> Result<(), LedgerError> {
     let mut running_by_currency: HashMap<String, i64> = HashMap::new();
     for item in items.iter_mut() {
-        let current = running_by_currency.get(&item.currency).copied().unwrap_or(0);
+        let current = running_by_currency
+            .get(&item.currency)
+            .copied()
+            .unwrap_or(0);
         let next = if item.is_voided || item.is_reversed {
             current
         } else {
             let delta = match item.direction {
                 EntryDirection::Gave => item.amount_minor,
-                EntryDirection::Got => item.amount_minor.checked_neg().ok_or(LedgerError::AmountOverflow)?,
+                EntryDirection::Got => item
+                    .amount_minor
+                    .checked_neg()
+                    .ok_or(LedgerError::AmountOverflow)?,
             };
             checked_add(current, delta)?
         };
@@ -197,9 +214,15 @@ pub fn build_settlement_preview_message(
             action
         ));
     } else if projected_net_minor > 0 {
-        parts.push(format!("You’ll still collect {}.", format_minor(projected_net_minor, currency)));
+        parts.push(format!(
+            "You’ll still collect {}.",
+            format_minor(projected_net_minor, currency)
+        ));
     } else if projected_net_minor < 0 {
-        parts.push(format!("You’ll still pay {}.", format_minor(projected_net_minor.abs(), currency)));
+        parts.push(format!(
+            "You’ll still pay {}.",
+            format_minor(projected_net_minor.abs(), currency)
+        ));
     } else {
         parts.push("This clears the balance.".to_string());
     }
@@ -224,7 +247,9 @@ pub fn build_settlement_preview(
     )?;
     let delta = match direction {
         EntryDirection::Gave => requested_amount_minor,
-        EntryDirection::Got => requested_amount_minor.checked_neg().ok_or(LedgerError::AmountOverflow)?,
+        EntryDirection::Got => requested_amount_minor
+            .checked_neg()
+            .ok_or(LedgerError::AmountOverflow)?,
     };
     let projected_net_minor = checked_add(current_net_minor, delta)?;
     let summary_message = build_settlement_preview_message(

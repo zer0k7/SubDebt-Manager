@@ -24,34 +24,38 @@ import com.subdebt.nativeapp.ui.theme.SubDebtThemeDefaults
 fun HeroCardSurface(
     modifier: Modifier = Modifier,
     verticalSpacing: Dp = 6.dp,
-    content: @Composable ColumnScope.() -> Unit
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     val palette = SubDebtThemeDefaults.palette
     val metrics = SubDebtThemeDefaults.metrics
     val shape = RoundedCornerShape(metrics.radiusLarge)
     val treatment = SubDebtThemeDefaults.resolveGlassTreatment(GlassSurfaceRole.HERO_HEADER, hasBackdropSource = false)
-    val bgBrush = remember(palette.heroTintTop, palette.heroTintBottom) {
-        Brush.verticalGradient(listOf(palette.heroTintTop, palette.heroTintBottom))
-    }
-    val rimBrush = remember(palette.glassHighlightStart, palette.glassHighlightEnd) {
-        Brush.linearGradient(listOf(palette.glassHighlightStart, palette.glassHighlightEnd))
-    }
-    val borderStroke = if (treatment == EffectiveGlassTreatment.SOLID) {
-        BorderStroke(1.dp, palette.divider)
-    } else {
-        BorderStroke(1.dp, rimBrush)
-    }
+    val bgBrush =
+        remember(palette.heroTintTop, palette.heroTintBottom) {
+            Brush.verticalGradient(listOf(palette.heroTintTop, palette.heroTintBottom))
+        }
+    val rimBrush =
+        remember(palette.glassHighlightStart, palette.glassHighlightEnd) {
+            Brush.linearGradient(listOf(palette.glassHighlightStart, palette.glassHighlightEnd))
+        }
+    val borderStroke =
+        if (treatment == EffectiveGlassTreatment.SOLID) {
+            BorderStroke(1.dp, palette.divider)
+        } else {
+            BorderStroke(1.dp, rimBrush)
+        }
 
     Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(if (treatment == EffectiveGlassTreatment.SOLID) palette.surface else palette.surfaceElevated, shape)
-            .then(if (treatment != EffectiveGlassTreatment.SOLID) Modifier.background(bgBrush, shape) else Modifier)
-            .border(borderStroke, shape)
-            .padding(metrics.cardPadding),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(if (treatment == EffectiveGlassTreatment.SOLID) palette.surface else palette.surfaceElevated, shape)
+                .then(if (treatment != EffectiveGlassTreatment.SOLID) Modifier.background(bgBrush, shape) else Modifier)
+                .border(borderStroke, shape)
+                .padding(metrics.cardPadding),
         verticalArrangement = Arrangement.spacedBy(verticalSpacing),
-        content = content
+        content = content,
     )
 }
 
@@ -59,19 +63,20 @@ fun HeroCardSurface(
 fun GroupedInfoCard(
     modifier: Modifier = Modifier,
     verticalSpacing: Dp = 6.dp,
-    content: @Composable ColumnScope.() -> Unit
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     val palette = SubDebtThemeDefaults.palette
     val metrics = SubDebtThemeDefaults.metrics
     val shape = RoundedCornerShape(metrics.radiusMedium)
     Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(palette.surface, shape)
-            .border(BorderStroke(1.dp, palette.divider), shape)
-            .padding(metrics.cardPadding),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(palette.surface, shape)
+                .border(BorderStroke(1.dp, palette.divider), shape)
+                .padding(metrics.cardPadding),
         verticalArrangement = Arrangement.spacedBy(verticalSpacing),
-        content = content
+        content = content,
     )
 }

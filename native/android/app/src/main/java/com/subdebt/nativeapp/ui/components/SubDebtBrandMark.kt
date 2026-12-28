@@ -17,13 +17,14 @@ import com.subdebt.nativeapp.ui.theme.SubDebtThemeDefaults
 @Composable
 fun SubDebtBrandMark(
     modifier: Modifier = Modifier,
-    size: Dp = 44.dp
+    size: Dp = 44.dp,
 ) {
     val palette = SubDebtThemeDefaults.palette
     Canvas(
-        modifier = modifier
-            .size(size)
-            .semantics { contentDescription = "SubDebt mark" }
+        modifier =
+            modifier
+                .size(size)
+                .semantics { contentDescription = "SubDebt mark" },
     ) {
         val w = this.size.width
         val h = this.size.height
@@ -31,24 +32,24 @@ fun SubDebtBrandMark(
         drawRoundRect(
             color = palette.accent,
             size = this.size,
-            cornerRadius = corner
+            cornerRadius = corner,
         )
         drawRoundRect(
             color = Color(0xFFF5F7F6),
             topLeft = Offset(w * 0.2f, h * 0.22f),
             size = Size(w * 0.6f, h * 0.56f),
-            cornerRadius = CornerRadius(w * 0.1f, h * 0.1f)
+            cornerRadius = CornerRadius(w * 0.1f, h * 0.1f),
         )
         drawRoundRect(
             color = palette.accent,
             topLeft = Offset(w * 0.5f, h * 0.41f),
             size = Size(w * 0.34f, h * 0.18f),
-            cornerRadius = CornerRadius(w * 0.09f, h * 0.09f)
+            cornerRadius = CornerRadius(w * 0.09f, h * 0.09f),
         )
         drawCircle(
             color = Color(0xFFF5F7F6),
             radius = w * 0.045f,
-            center = Offset(w * 0.58f, h * 0.5f)
+            center = Offset(w * 0.58f, h * 0.5f),
         )
     }
 }

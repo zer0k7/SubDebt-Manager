@@ -72,7 +72,10 @@ pub fn run_migrations(conn: &mut Connection) -> Result<(), LedgerError> {
     Ok(())
 }
 
-pub(super) fn record_version(conn: &rusqlite::Transaction<'_>, version: i64) -> Result<(), LedgerError> {
+pub(super) fn record_version(
+    conn: &rusqlite::Transaction<'_>,
+    version: i64,
+) -> Result<(), LedgerError> {
     conn.execute(
         "INSERT INTO schema_migrations (version, applied_at_epoch_ms) VALUES (?1, ?2)",
         params![version, 0i64],

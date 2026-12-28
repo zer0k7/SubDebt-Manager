@@ -1,15 +1,14 @@
 package com.subdebt.nativeapp.state
 
+import com.subdebt.nativeapp.data.ActivityFilter
 import com.subdebt.nativeapp.data.DomainAccountPassbook
 import com.subdebt.nativeapp.data.DomainAccountSummary
 import com.subdebt.nativeapp.data.DomainAccountType
 import com.subdebt.nativeapp.data.DomainActivitySnapshot
 import com.subdebt.nativeapp.data.DomainAdjustmentDirection
-import com.subdebt.nativeapp.data.DomainCategorySplitInput
 import com.subdebt.nativeapp.data.DomainCurrencyTotal
 import com.subdebt.nativeapp.data.DomainDirection
 import com.subdebt.nativeapp.data.DomainEvenSplitPreview
-import com.subdebt.nativeapp.data.DomainEventKind
 import com.subdebt.nativeapp.data.DomainFinancialEvent
 import com.subdebt.nativeapp.data.DomainOverpaymentChoice
 import com.subdebt.nativeapp.data.DomainOverviewSnapshot
@@ -19,7 +18,6 @@ import com.subdebt.nativeapp.data.DomainPersonListItem
 import com.subdebt.nativeapp.data.DomainSettlementMode
 import com.subdebt.nativeapp.data.DomainSettlementPreview
 import com.subdebt.nativeapp.data.DomainTimelineItem
-import com.subdebt.nativeapp.data.ActivityFilter
 import com.subdebt.nativeapp.data.OnboardingGoal
 import com.subdebt.nativeapp.data.OperationIds
 
@@ -29,29 +27,33 @@ enum class AppPhase {
     OPENING_DB,
     ONBOARDING,
     READY,
-    RECOVERABLE_ERROR
+    RECOVERABLE_ERROR,
 }
 
-enum class AppDestination(val label: String) {
+enum class AppDestination(
+    val label: String,
+) {
     OVERVIEW("Home"),
     ACCOUNTS("Accounts"),
     ACTIVITY("Spend"),
     PEOPLE("People"),
-    PLANS("Plans")
+    PLANS("Plans"),
 }
 
-enum class MoneyEntryTab(val label: String) {
+enum class MoneyEntryTab(
+    val label: String,
+) {
     EXPENSE("Spending"),
     INCOME("Income"),
     TRANSFER("Transfer"),
     SHARED_BILL("Split bill"),
-    ADJUSTMENT("Adjust")
+    ADJUSTMENT("Adjust"),
 }
 
 data class OverviewUiState(
     val isLoading: Boolean = true,
     val snapshot: DomainOverviewSnapshot? = null,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
 )
 
 data class AccountsUiState(
@@ -60,14 +62,14 @@ data class AccountsUiState(
     val selectedAccountId: String? = null,
     val passbook: DomainAccountPassbook? = null,
     val passbookSearch: String = "",
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
 )
 
 data class ActivityUiState(
     val isLoading: Boolean = true,
     val filter: ActivityFilter = ActivityFilter(),
     val snapshot: DomainActivitySnapshot? = null,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
 )
 
 data class PeopleUiState(
@@ -78,7 +80,7 @@ data class PeopleUiState(
     val people: List<DomainPersonListItem> = emptyList(),
     val totalPeopleCount: Int = 0,
     val hasMore: Boolean = false,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
 )
 
 data class AccountFormState(
@@ -91,7 +93,7 @@ data class AccountFormState(
     val allowOverdraft: Boolean = false,
     val operationId: String = OperationIds.generate(),
     val isSubmitting: Boolean = false,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
 )
 
 data class MoneyEventFormState(
@@ -115,7 +117,7 @@ data class MoneyEventFormState(
     val evenSplitPreview: DomainEvenSplitPreview? = null,
     val operationId: String = OperationIds.generate(),
     val isSubmitting: Boolean = false,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
 )
 
 data class RefundFormState(
@@ -128,7 +130,7 @@ data class RefundFormState(
     val categoryAllocations: Map<String, String> = emptyMap(),
     val operationId: String = OperationIds.generate(),
     val isSubmitting: Boolean = false,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
 )
 
 data class BudgetFormState(
@@ -138,7 +140,7 @@ data class BudgetFormState(
     val capInput: String = "",
     val operationId: String = OperationIds.generate(),
     val isSubmitting: Boolean = false,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
 )
 
 data class EventDetailSheetState(
@@ -147,7 +149,7 @@ data class EventDetailSheetState(
     val reverseReason: String = "",
     val showConfirmReverse: Boolean = false,
     val isSubmitting: Boolean = false,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
 )
 
 data class NewPersonFormState(
@@ -156,7 +158,7 @@ data class NewPersonFormState(
     val phone: String = "",
     val operationId: String = OperationIds.generate(),
     val isSubmitting: Boolean = false,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
 )
 
 data class EntryFormState(
@@ -177,7 +179,7 @@ data class EntryFormState(
     val pendingOverpaymentExcessMinor: Long? = null,
     val operationId: String = OperationIds.generate(),
     val isSubmitting: Boolean = false,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
 ) {
     companion object {
         const val DEFAULT_CURRENCY_CODE = "INR"
@@ -195,7 +197,7 @@ data class CorrectionFormState(
     val showConfirmReverse: Boolean = false,
     val operationId: String = OperationIds.generate(),
     val isSubmitting: Boolean = false,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
 )
 
 data class PersonDetailUiState(
@@ -203,12 +205,12 @@ data class PersonDetailUiState(
     val detail: DomainPersonDetail? = null,
     val showOpenBreakdown: Boolean = true,
     val hasMoreTimeline: Boolean = false,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
 )
 
 data class OnboardingUiState(
     val selectedGoal: OnboardingGoal? = null,
-    val isInterrupted: Boolean = false
+    val isInterrupted: Boolean = false,
 )
 
 data class RootUiState(
@@ -244,5 +246,5 @@ data class RootUiState(
     val showMoreSheet: Boolean = false,
     val showQuickAddChooser: Boolean = false,
     val bannerMessage: String? = null,
-    val pendingOverpaymentChoice: DomainOverpaymentChoice = DomainOverpaymentChoice.REJECT
+    val pendingOverpaymentChoice: DomainOverpaymentChoice = DomainOverpaymentChoice.REJECT,
 )

@@ -7,7 +7,9 @@ use chrono_tz::Tz;
 use crate::error::LedgerError;
 use crate::plans_engine::{add_days, parse_ymd};
 use crate::plans_model::{ItemReminderMode, PlanKind};
-use crate::reminders_model::{GroupedAlarmSlot, PlannedReminder, ReminderChannel, ReminderPreferences};
+use crate::reminders_model::{
+    GroupedAlarmSlot, PlannedReminder, ReminderChannel, ReminderPreferences,
+};
 
 pub fn resolve_lead_days(
     kind: PlanKind,
@@ -77,8 +79,10 @@ pub fn local_datetime_to_epoch_ms(
         return Err(LedgerError::validation("invalid_reminder_time"));
     }
     let (y, m, d) = parse_ymd(iso_date)?;
-    let date = NaiveDate::from_ymd_opt(y, m, d).ok_or_else(|| LedgerError::validation("invalid_calendar_day"))?;
-    let time = NaiveTime::from_hms_opt(hour, minute, 0).ok_or_else(|| LedgerError::validation("invalid_reminder_time"))?;
+    let date = NaiveDate::from_ymd_opt(y, m, d)
+        .ok_or_else(|| LedgerError::validation("invalid_calendar_day"))?;
+    let time = NaiveTime::from_hms_opt(hour, minute, 0)
+        .ok_or_else(|| LedgerError::validation("invalid_reminder_time"))?;
     let naive = NaiveDateTime::new(date, time);
     let trimmed = tz_id.trim();
 
@@ -115,7 +119,8 @@ fn parse_explicit_offset_minutes(raw: &str) -> Result<i64, ()> {
     if raw == "UTC" || raw == "GMT" || raw == "Z" {
         return Ok(0);
     }
-    if raw.len() == 6 && (raw.starts_with('+') || raw.starts_with('-')) && raw.as_bytes()[3] == b':' {
+    if raw.len() == 6 && (raw.starts_with('+') || raw.starts_with('-')) && raw.as_bytes()[3] == b':'
+    {
         let sign = if raw.starts_with('-') { -1i64 } else { 1i64 };
         let h = raw[1..3].parse::<i64>().map_err(|_| ())?;
         let m = raw[4..6].parse::<i64>().map_err(|_| ())?;
@@ -143,7 +148,10 @@ pub fn is_after_cutoff(
     if fire_date < due_date {
         return false;
     }
-    let Some(raw) = cutoff_local_time.map(str::trim).filter(|s| s.len() == 5 && s.as_bytes()[2] == b':') else {
+    let Some(raw) = cutoff_local_time
+        .map(str::trim)
+        .filter(|s| s.len() == 5 && s.as_bytes()[2] == b':')
+    else {
         return false;
     };
     let (Ok(ch), Ok(cm)) = (raw[0..2].parse::<u32>(), raw[3..5].parse::<u32>()) else {
@@ -164,7 +172,11 @@ pub fn evaluate_budget_threshold(
     let clamped = net_spent_minor.max(0);
     let pct = ((clamped as i128 * 100) / (cap_minor as i128)) as u32;
     if pct >= 100 {
-        if !already_100 { (Some(100), true, true) } else { (None, true, true) }
+        if !already_100 {
+            (Some(100), true, true)
+        } else {
+            (None, true, true)
+        }
     } else if pct >= 80 && !already_80 && !already_100 {
         (Some(80), true, false)
     } else {
@@ -172,10 +184,15 @@ pub fn evaluate_budget_threshold(
     }
 }
 
-pub fn group_reminders_by_slot(items: &[PlannedReminder], generation: u64) -> Vec<GroupedAlarmSlot> {
+pub fn group_reminders_by_slot(
+    items: &[PlannedReminder],
+    generation: u64,
+) -> Vec<GroupedAlarmSlot> {
     let mut map: BTreeMap<(ReminderChannel, i64), Vec<&PlannedReminder>> = BTreeMap::new();
     for item in items {
-        map.entry((item.channel, item.fire_at_epoch_ms)).or_default().push(item);
+        map.entry((item.channel, item.fire_at_epoch_ms))
+            .or_default()
+            .push(item);
     }
     let mut out = Vec::with_capacity(map.len());
     for ((channel, fire_at), group) in map {
@@ -203,7 +220,11 @@ pub fn group_reminders_by_slot(items: &[PlannedReminder], generation: u64) -> Ve
             logical_keys: group.iter().map(|g| g.logical_key.clone()).collect(),
             summary_title,
             summary_private_body,
-            primary_route_kind: if count == 1 { first.route_kind.clone() } else { "plans".to_string() },
+            primary_route_kind: if count == 1 {
+                first.route_kind.clone()
+            } else {
+                "plans".to_string()
+            },
             primary_item_id: first.item_id.clone(),
         });
     }

@@ -4,7 +4,7 @@ data class CloudProviderCapability(
     val providerId: String,
     val displayName: String,
     val isConfigured: Boolean,
-    val unavailableReason: String? = null
+    val unavailableReason: String? = null,
 )
 
 data class CloudRemoteSnapshotMeta(
@@ -12,14 +12,23 @@ data class CloudRemoteSnapshotMeta(
     val fileName: String,
     val revision: Long,
     val uploadedAtEpochMs: Long,
-    val byteSize: Long
+    val byteSize: Long,
 )
 
 interface CloudBackupProvider {
     val capability: CloudProviderCapability
-    suspend fun uploadEncryptedSnapshot(fileName: String, encryptedBytes: ByteArray, revision: Long): Result<CloudRemoteSnapshotMeta>
+
+    suspend fun uploadEncryptedSnapshot(
+        fileName: String,
+        encryptedBytes: ByteArray,
+        revision: Long,
+    ): Result<CloudRemoteSnapshotMeta>
+
     suspend fun listRemoteSnapshots(): Result<List<CloudRemoteSnapshotMeta>>
+
     suspend fun downloadSnapshot(snapshotId: String): Result<ByteArray>
+
     suspend fun deleteRemoteSnapshot(snapshotId: String): Result<Unit>
+
     suspend fun disconnect(): Result<Unit>
 }

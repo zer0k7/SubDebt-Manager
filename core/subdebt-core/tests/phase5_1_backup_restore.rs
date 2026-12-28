@@ -14,7 +14,11 @@ fn make_run(id: &str, day: &str, status: &str, ts: i64) -> AutoBackupRunRecord {
         is_manual: false,
         file_name: format!("SubDebt-{day}-2200-{id}.sdbk"),
         doc_uri_hash: "h".to_string(),
-        remote_or_doc_ref: if status == "failed" { None } else { Some(format!("content://doc/{id}")) },
+        remote_or_doc_ref: if status == "failed" {
+            None
+        } else {
+            Some(format!("content://doc/{id}"))
+        },
         manifest_sha256: "m".to_string(),
         archive_format: "SDAR_V2".to_string(),
         protection_version: 2,
@@ -72,11 +76,15 @@ fn schema_v6_exports_and_restores_merge_and_replace_atomically() {
         })
         .expect("expense");
 
-    let bundle = source.build_backup_bundle(false, "2027-01-02").expect("bundle");
+    let bundle = source
+        .build_backup_bundle(false, "2027-01-02")
+        .expect("bundle");
     assert_eq!(bundle.schema_version, 7);
 
     let mut target = LedgerStore::open_in_memory().expect("open target");
-    let preview = target.preview_native_backup_bundle(&bundle.json_payload).expect("preview");
+    let preview = target
+        .preview_native_backup_bundle(&bundle.json_payload)
+        .expect("preview");
     assert!(preview.has_full_tables);
     assert_eq!(preview.people_count, 1);
     assert_eq!(preview.accounts_count, 1);
@@ -110,9 +118,15 @@ fn invalid_backup_bundle_never_modifies_live_db() {
             timestamp_epoch_ms: 1_700_000_000_000,
         })
         .expect("seed");
-    assert!(store.restore_native_backup_bundle("{\"format\":\"wrong\"}", "replace", 10).is_err());
     assert!(store
-        .restore_native_backup_bundle("{\"format\":\"subdebt_native_backup_v2\",\"schema_version\":999}", "replace", 10)
+        .restore_native_backup_bundle("{\"format\":\"wrong\"}", "replace", 10)
+        .is_err());
+    assert!(store
+        .restore_native_backup_bundle(
+            "{\"format\":\"subdebt_native_backup_v2\",\"schema_version\":999}",
+            "replace",
+            10
+        )
         .is_err());
     assert_eq!(store.startup_info().expect("info").people_count, 1);
 }
@@ -120,9 +134,15 @@ fn invalid_backup_bundle_never_modifies_live_db() {
 #[test]
 fn auto_backup_runs_enforce_daily_idempotency_and_prune_tracking() {
     let mut store = LedgerStore::open_in_memory().expect("open");
-    store.record_auto_backup_run(&make_run("run-failed", "2027-01-10", "failed", 100)).expect("failed run");
-    store.record_auto_backup_run(&make_run("run-ok", "2027-01-10", "succeeded", 200)).expect("succeeded catch-up");
-    store.record_auto_backup_run(&make_run("run-dup", "2027-01-10", "succeeded", 300)).expect("dup attempt ignored");
+    store
+        .record_auto_backup_run(&make_run("run-failed", "2027-01-10", "failed", 100))
+        .expect("failed run");
+    store
+        .record_auto_backup_run(&make_run("run-ok", "2027-01-10", "succeeded", 200))
+        .expect("succeeded catch-up");
+    store
+        .record_auto_backup_run(&make_run("run-dup", "2027-01-10", "succeeded", 300))
+        .expect("dup attempt ignored");
 
     let runs = store.list_auto_backup_runs("folder").expect("list");
     assert_eq!(runs.len(), 1);

@@ -7,8 +7,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -24,7 +24,7 @@ import com.subdebt.nativeapp.ui.theme.SubDebtThemeDefaults
 fun BottomSheetScaffold(
     onDismissRequest: () -> Unit,
     isPrivate: Boolean = false,
-    content: @Composable ColumnScope.() -> Unit
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     val palette = SubDebtThemeDefaults.palette
     val metrics = SubDebtThemeDefaults.metrics
@@ -38,17 +38,18 @@ fun BottomSheetScaffold(
         shape = RoundedCornerShape(topStart = metrics.radiusLarge, topEnd = metrics.radiusLarge),
         containerColor = if (treatment == EffectiveGlassTreatment.SOLID) palette.surface else palette.surfaceElevated,
         contentColor = palette.textPrimary,
-        scrimColor = palette.scrim
+        scrimColor = palette.scrim,
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 24.dp)
-                .navigationBarsPadding()
-                .imePadding(),
-            content = content
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 24.dp)
+                    .navigationBarsPadding()
+                    .imePadding(),
+            content = content,
         )
     }
 }

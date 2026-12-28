@@ -26,7 +26,7 @@ fun AdaptiveEditorScaffold(
     onDismissRequest: () -> Unit,
     tabletopHeader: String? = null,
     isPrivate: Boolean = false,
-    content: @Composable ColumnScope.() -> Unit
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     val spec = LocalAdaptiveSpec.current
     val palette = SubDebtThemeDefaults.palette
@@ -34,13 +34,14 @@ fun AdaptiveEditorScaffold(
     if (spec.useFullScreenEditor || spec.foldPosture.isTabletop) {
         Dialog(onDismissRequest = onDismissRequest, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(if (isPrivate) palette.surface else palette.surfaceElevated)
-                    .systemBarsPadding()
-                    .imePadding()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 12.dp)
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .background(if (isPrivate) palette.surface else palette.surfaceElevated)
+                        .systemBarsPadding()
+                        .imePadding()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
             ) {
                 if (spec.foldPosture.isTabletop && !tabletopHeader.isNullOrBlank()) {
                     Text(tabletopHeader, style = SubDebtType.summaryAmount, color = palette.textPrimary)

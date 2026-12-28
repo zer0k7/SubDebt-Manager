@@ -25,7 +25,7 @@ import com.subdebt.nativeapp.ui.util.DisplayFormatters
 @Composable
 fun SummaryStrip(
     totals: List<DomainCurrencyTotal>,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val palette = SubDebtThemeDefaults.palette
     val metrics = SubDebtThemeDefaults.metrics
@@ -34,12 +34,13 @@ fun SummaryStrip(
     if (totals.isEmpty()) return
 
     Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(palette.surface, shape)
-            .border(BorderStroke(1.dp, palette.divider), shape)
-            .padding(metrics.cardPadding),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .background(palette.surface, shape)
+                .border(BorderStroke(1.dp, palette.divider), shape)
+                .padding(metrics.cardPadding),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         totals.forEachIndexed { index, total ->
             if (index > 0) {
@@ -50,59 +51,63 @@ fun SummaryStrip(
                     Text(
                         text = total.currency,
                         style = MaterialTheme.typography.labelMedium,
-                        color = palette.textTertiary
+                        color = palette.textTertiary,
                     )
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "To collect",
                             style = MaterialTheme.typography.labelMedium,
-                            color = palette.textSecondary
+                            color = palette.textSecondary,
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         AmountText(
                             amountMinor = total.grossToCollectMinor,
                             currency = total.currency,
                             style = SubDebtType.summaryAmount,
-                            color = palette.receivable
+                            color = palette.receivable,
                         )
                         Text(
                             text = "${total.openReceivableCount} open",
                             style = MaterialTheme.typography.labelMedium,
-                            color = palette.textTertiary
+                            color = palette.textTertiary,
                         )
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "To pay",
                             style = MaterialTheme.typography.labelMedium,
-                            color = palette.textSecondary
+                            color = palette.textSecondary,
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         AmountText(
                             amountMinor = total.grossToPayMinor,
                             currency = total.currency,
                             style = SubDebtType.summaryAmount,
-                            color = palette.payable
+                            color = palette.payable,
                         )
                         Text(
                             text = "${total.openPayableCount} open",
                             style = MaterialTheme.typography.labelMedium,
-                            color = palette.textTertiary
+                            color = palette.textTertiary,
                         )
                     }
                 }
-                val byPersonDiffers = total.personNetToCollectMinor != total.grossToCollectMinor ||
-                    total.personNetToPayMinor != total.grossToPayMinor
+                val byPersonDiffers =
+                    total.personNetToCollectMinor != total.grossToCollectMinor ||
+                        total.personNetToPayMinor != total.grossToPayMinor
                 if (byPersonDiffers) {
                     Text(
-                        text = "By person: ${DisplayFormatters.formatMinorDisplay(total.personNetToCollectMinor, total.currency)} to collect, ${DisplayFormatters.formatMinorDisplay(total.personNetToPayMinor, total.currency)} to pay",
+                        text = "By person: ${DisplayFormatters.formatMinorDisplay(
+                            total.personNetToCollectMinor,
+                            total.currency,
+                        )} to collect, ${DisplayFormatters.formatMinorDisplay(total.personNetToPayMinor, total.currency)} to pay",
                         style = MaterialTheme.typography.labelMedium,
-                        color = palette.textSecondary
+                        color = palette.textSecondary,
                     )
                 }
             }

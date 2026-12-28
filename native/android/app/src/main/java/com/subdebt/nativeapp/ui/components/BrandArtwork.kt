@@ -25,46 +25,49 @@ import com.subdebt.nativeapp.ui.theme.SubDebtThemeDefaults
 fun BrandArtwork(
     brand: BrandEntry,
     size: Dp = 36.dp,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val palette = SubDebtThemeDefaults.palette
     val shape = RoundedCornerShape((size.value * 0.26f).dp)
     if (brand.drawableRes != null) {
         Box(
-            modifier = modifier
-                .size(size)
-                .clip(shape)
-                .background(Color.White)
-                .border(0.5.dp, palette.divider, shape),
-            contentAlignment = Alignment.Center
+            modifier =
+                modifier
+                    .size(size)
+                    .clip(shape)
+                    .background(Color.White)
+                    .border(0.5.dp, palette.divider, shape),
+            contentAlignment = Alignment.Center,
         ) {
             Image(
                 painter = painterResource(id = brand.drawableRes),
                 contentDescription = brand.displayName,
                 contentScale = ContentScale.Fit,
                 colorFilter = null,
-                modifier = Modifier.size(size * 0.8f)
+                modifier = Modifier.size(size * 0.8f),
             )
         }
     } else {
-        val fontSize = when {
-            brand.monogram.length >= 4 -> (size.value * 0.24f).sp
-            brand.monogram.length == 3 -> (size.value * 0.28f).sp
-            else -> (size.value * 0.36f).sp
-        }
+        val fontSize =
+            when {
+                brand.monogram.length >= 4 -> (size.value * 0.24f).sp
+                brand.monogram.length == 3 -> (size.value * 0.28f).sp
+                else -> (size.value * 0.36f).sp
+            }
         Box(
-            modifier = modifier
-                .size(size)
-                .clip(shape)
-                .background(Color(brand.badgeBgHex)),
-            contentAlignment = Alignment.Center
+            modifier =
+                modifier
+                    .size(size)
+                    .clip(shape)
+                    .background(Color(brand.badgeBgHex)),
+            contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = brand.monogram,
                 color = Color(brand.badgeFgHex),
                 fontSize = fontSize,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1
+                maxLines = 1,
             )
         }
     }

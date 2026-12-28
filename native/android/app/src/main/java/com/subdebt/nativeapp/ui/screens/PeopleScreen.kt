@@ -47,12 +47,13 @@ import com.subdebt.nativeapp.ui.components.SubDebtTextField
 import com.subdebt.nativeapp.ui.components.SummaryStrip
 import com.subdebt.nativeapp.ui.theme.SubDebtThemeDefaults
 
-private val peopleFilters = listOf(
-    DomainPeopleFilter.ALL to "All",
-    DomainPeopleFilter.TO_COLLECT to "To collect",
-    DomainPeopleFilter.TO_PAY to "To pay",
-    DomainPeopleFilter.SETTLED to "Settled"
-)
+private val peopleFilters =
+    listOf(
+        DomainPeopleFilter.ALL to "All",
+        DomainPeopleFilter.TO_COLLECT to "To collect",
+        DomainPeopleFilter.TO_PAY to "To pay",
+        DomainPeopleFilter.SETTLED to "Settled",
+    )
 
 @Composable
 fun PeopleScreen(
@@ -63,7 +64,7 @@ fun PeopleScreen(
     onAddPerson: () -> Unit,
     onOpenPerson: (String) -> Unit,
     onLoadMore: () -> Unit,
-    onOpenCustomize: () -> Unit
+    onOpenCustomize: () -> Unit,
 ) {
     val palette = SubDebtThemeDefaults.palette
     val metrics = SubDebtThemeDefaults.metrics
@@ -73,22 +74,24 @@ fun PeopleScreen(
     val bottomPad = if (spec.useNavigationRail) navBottom + 24.dp else navBottom + metrics.bottomBarReserved
 
     LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(palette.background),
-        contentPadding = PaddingValues(
-            start = metrics.screenHorizontal,
-            end = metrics.screenHorizontal,
-            top = statusTop + if (spec.isCompactHeight) 8.dp else 16.dp,
-            bottom = bottomPad
-        ),
-        verticalArrangement = Arrangement.spacedBy(metrics.rowGap)
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .background(palette.background),
+        contentPadding =
+            PaddingValues(
+                start = metrics.screenHorizontal,
+                end = metrics.screenHorizontal,
+                top = statusTop + if (spec.isCompactHeight) 8.dp else 16.dp,
+                bottom = bottomPad,
+            ),
+        verticalArrangement = Arrangement.spacedBy(metrics.rowGap),
     ) {
         item(key = "header") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -96,25 +99,26 @@ fun PeopleScreen(
                         style = MaterialTheme.typography.headlineMedium,
                         color = palette.textPrimary,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = "Khata & linked repayments",
                         style = MaterialTheme.typography.labelMedium,
-                        color = palette.textSecondary
+                        color = palette.textSecondary,
                     )
                 }
                 IconButton(
                     onClick = onOpenCustomize,
-                    modifier = Modifier.defaultMinSize(
-                        minWidth = metrics.minTouchTarget,
-                        minHeight = metrics.minTouchTarget
-                    )
+                    modifier =
+                        Modifier.defaultMinSize(
+                            minWidth = metrics.minTouchTarget,
+                            minHeight = metrics.minTouchTarget,
+                        ),
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Tune,
                         contentDescription = "Customize appearance",
-                        tint = palette.textPrimary
+                        tint = palette.textPrimary,
                     )
                 }
             }
@@ -132,7 +136,7 @@ fun PeopleScreen(
                     value = state.searchQuery,
                     onValueChange = onSearchChange,
                     label = "Search people",
-                    placeholder = "Name or phone"
+                    placeholder = "Name or phone",
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(peopleFilters, key = { it.first.name }) { (filter, label) ->
@@ -141,17 +145,19 @@ fun PeopleScreen(
                             selected = selected,
                             onClick = { onFilterChange(filter) },
                             label = { Text(label) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = palette.accentSoft,
-                                selectedLabelColor = palette.accent
-                            ),
-                            border = FilterChipDefaults.filterChipBorder(
-                                enabled = true,
-                                selected = selected,
-                                borderColor = palette.divider,
-                                selectedBorderColor = palette.accent
-                            ),
-                            modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget)
+                            colors =
+                                FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = palette.accentSoft,
+                                    selectedLabelColor = palette.accent,
+                                ),
+                            border =
+                                FilterChipDefaults.filterChipBorder(
+                                    enabled = true,
+                                    selected = selected,
+                                    borderColor = palette.divider,
+                                    selectedBorderColor = palette.accent,
+                                ),
+                            modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget),
                         )
                     }
                 }
@@ -164,11 +170,12 @@ fun PeopleScreen(
                     text = state.errorMessage,
                     style = MaterialTheme.typography.bodyMedium,
                     color = palette.payable,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(palette.payableSoft, RoundedCornerShape(metrics.radiusSmall))
-                        .border(BorderStroke(1.dp, palette.payable.copy(alpha = 0.25f)), RoundedCornerShape(metrics.radiusSmall))
-                        .padding(12.dp)
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .background(palette.payableSoft, RoundedCornerShape(metrics.radiusSmall))
+                            .border(BorderStroke(1.dp, palette.payable.copy(alpha = 0.25f)), RoundedCornerShape(metrics.radiusSmall))
+                            .padding(12.dp),
                 )
             }
         }
@@ -177,10 +184,11 @@ fun PeopleScreen(
             state.isLoading && state.people.isEmpty() -> {
                 item(key = "loading") {
                     Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 48.dp),
-                        contentAlignment = Alignment.Center
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 48.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
                         CircularProgressIndicator(color = palette.accent)
                     }
@@ -192,7 +200,7 @@ fun PeopleScreen(
                         title = "No matching people",
                         body = "Try clearing your search or filter to view everyone in your ledger.",
                         actionLabel = "Reset search",
-                        onAction = onResetSearch
+                        onAction = onResetSearch,
                     )
                 }
             }
@@ -202,7 +210,7 @@ fun PeopleScreen(
                         title = "Start your first khata",
                         body = "Add a person to track money given, received, and partial settlements offline.",
                         actionLabel = "Add person",
-                        onAction = onAddPerson
+                        onAction = onAddPerson,
                     )
                 }
             }
@@ -210,7 +218,7 @@ fun PeopleScreen(
                 items(state.people, key = { it.person.id }) { item ->
                     PersonRow(
                         item = item,
-                        onClick = { onOpenPerson(item.person.id) }
+                        onClick = { onOpenPerson(item.person.id) },
                     )
                 }
                 item(key = "add_person_footer") {
@@ -219,7 +227,7 @@ fun PeopleScreen(
                         text = "Add person",
                         onClick = onAddPerson,
                         variant = SubDebtButtonVariant.SECONDARY,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
                 if (state.hasMore) {
@@ -228,7 +236,7 @@ fun PeopleScreen(
                             text = "Load more",
                             onClick = onLoadMore,
                             variant = SubDebtButtonVariant.SECONDARY,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
                 }

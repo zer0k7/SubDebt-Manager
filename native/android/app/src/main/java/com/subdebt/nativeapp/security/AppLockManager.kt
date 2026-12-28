@@ -13,31 +13,38 @@ data class LockSessionState(
     val cooldownUntilElapsedMs: Long = 0L,
     val lastBackgroundElapsedMs: Long? = null,
     val timeoutSeconds: Int = 0,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
 )
 
 class AppLockManager(
-    private val elapsedMsProvider: () -> Long = { System.nanoTime() / 1_000_000L }
+    private val elapsedMsProvider: () -> Long = { System.nanoTime() / 1_000_000L },
 ) {
     private val _state = MutableStateFlow(LockSessionState())
     val state: StateFlow<LockSessionState> = _state.asStateFlow()
 
-    fun configure(enabled: Boolean, timeoutSeconds: Int, lockImmediately: Boolean = false) {
+    fun configure(
+        enabled: Boolean,
+        timeoutSeconds: Int,
+        lockImmediately: Boolean = false,
+    ) {
         _state.update {
             it.copy(
                 isLockEnabled = enabled,
                 timeoutSeconds = timeoutSeconds.coerceAtLeast(0),
                 isLocked = enabled && (lockImmediately || it.isLocked),
                 sessionGeneration = it.sessionGeneration + 1L,
-                errorMessage = null
+                errorMessage = null,
             )
         }
     }
 
     fun lockNow() {
         _state.update {
-            if (!it.isLockEnabled) it
-            else it.copy(isLocked = true, sessionGeneration = it.sessionGeneration + 1L, errorMessage = null)
+            if (!it.isLockEnabled) {
+                it
+            } else {
+                it.copy(isLocked = true, sessionGeneration = it.sessionGeneration + 1L, errorMessage = null)
+            }
         }
     }
 
@@ -59,15 +66,20 @@ class AppLockManager(
 
     fun isInCooldown(): Boolean = elapsedMsProvider() < _state.value.cooldownUntilElapsedMs
 
-    fun remainingCooldownSeconds(): Long =
-        ((_state.value.cooldownUntilElapsedMs - elapsedMsProvider()).coerceAtLeast(0L) + 999L) / 1_000L
+    fun remainingCooldownSeconds(): Long = ((_state.value.cooldownUntilElapsedMs - elapsedMsProvider()).coerceAtLeast(0L) + 999L) / 1_000L
 
     fun unlockWithGeneration(expectedGeneration: Long): Boolean {
         var unlocked = false
         _state.update {
             if (it.sessionGeneration == expectedGeneration && !isInCooldown()) {
                 unlocked = true
-                it.copy(isLocked = false, failedAttempts = 0, cooldownUntilElapsedMs = 0L, lastBackgroundElapsedMs = null, errorMessage = null)
+                it.copy(
+                    isLocked = false,
+                    failedAttempts = 0,
+                    cooldownUntilElapsedMs = 0L,
+                    lastBackgroundElapsedMs = null,
+                    errorMessage = null,
+                )
             } else {
                 it
             }
@@ -79,16 +91,17 @@ class AppLockManager(
         var nextAttempts = 0
         _state.update {
             nextAttempts = it.failedAttempts + 1
-            val cooldownMs = when {
-                nextAttempts >= 8 -> 60_000L
-                nextAttempts >= 5 -> 30_000L
-                nextAttempts >= 3 -> 5_000L
-                else -> 0L
-            }
+            val cooldownMs =
+                when {
+                    nextAttempts >= 8 -> 60_000L
+                    nextAttempts >= 5 -> 30_000L
+                    nextAttempts >= 3 -> 5_000L
+                    else -> 0L
+                }
             it.copy(
                 failedAttempts = nextAttempts,
                 cooldownUntilElapsedMs = if (cooldownMs > 0L) elapsedMsProvider() + cooldownMs else it.cooldownUntilElapsedMs,
-                errorMessage = if (cooldownMs > 0L) "Too many attempts. Try again in ${cooldownMs / 1000}s." else "Incorrect PIN."
+                errorMessage = if (cooldownMs > 0L) "Too many attempts. Try again in ${cooldownMs / 1000}s." else "Incorrect PIN.",
             )
         }
         return nextAttempts

@@ -5,7 +5,7 @@
 ## 1. Fast Representative CI Set (`.github/workflows/native-phase1-test.yml`)
 1. Guards: `check_source_sizes.py --self-test`, `check_source_sizes.py`, `check_brand_catalog.py`, `check_route_inventory.py`, `ktlint` (failing on error).
 2. Rust: `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test --workspace` (schemas v1–v7, khata, money, plans, reminders, reports, `phase5_1_backup_restore`, `phase5_2_portability`).
-3. Native build: `armeabi-v7a`, `arm64-v8a`, `x86_64`, API 26 minSdk, 16 KB ELF + `zipalign -c -P 16 -v 4`, UniFFI bindings, `testDebugUnitTest` (including `Phase6AAdaptivePolicyMatrixTest`, `Phase5_5GlassPolicyTest`, `Phase5_4UpdatesAndChartsTest`, `Phase5_3TelegramBrandsAndFixesTest`, `Phase5_2RecoveryEndToEndTest`), `lintDebug`, `assembleDebug`, `assembleDebugAndroidTest`.
+3. Native build: `armeabi-v7a`, `arm64-v8a`, `x86_64`, API 26 minSdk, 16 KB ELF + `zipalign -c -P 16 -v 4`, UniFFI bindings, `testDebugUnitTest` (including `Phase6AAdaptivePolicyMatrixTest`, `Phase55GlassPolicyTest`, `Phase54UpdatesAndChartsTest`, `Phase53TelegramBrandsAndFixesTest`, `Phase52RecoveryEndToEndTest`), `lintDebug`, `assembleDebug`, `assembleDebugAndroidTest`.
 4. Identity artifact: inspect `apk-identity.txt` (`com.subdebt.app.phase1test`, public SHA-1/SHA-256).
 
 ## 2. Emulator Matrix

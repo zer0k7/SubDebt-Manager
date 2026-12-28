@@ -44,32 +44,43 @@ fun AccountFormSheet(
     onOpeningChange: (String) -> Unit,
     onOverdraftChange: (Boolean) -> Unit,
     onSubmit: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     if (!form.isOpen) return
     val palette = SubDebtThemeDefaults.palette
     val metrics = SubDebtThemeDefaults.metrics
     var showLogoPicker by remember { mutableStateOf(false) }
     var selectedBrandOverride by remember { mutableStateOf<String?>(null) }
-    val resolvedBrand = remember(form.name, form.accountType, selectedBrandOverride) {
-        val fallback = when (form.accountType) {
-            DomainAccountType.CASH -> "generic_cash"
-            DomainAccountType.WALLET -> "generic_wallet"
-            else -> "generic_bank"
+    val resolvedBrand =
+        remember(form.name, form.accountType, selectedBrandOverride) {
+            val fallback =
+                when (form.accountType) {
+                    DomainAccountType.CASH -> "generic_cash"
+                    DomainAccountType.WALLET -> "generic_wallet"
+                    else -> "generic_bank"
+                }
+            BrandResolver.resolve(overrideBrandId = selectedBrandOverride, displayName = form.name, fallbackGenericId = fallback)
         }
-        BrandResolver.resolve(overrideBrandId = selectedBrandOverride, displayName = form.name, fallbackGenericId = fallback)
-    }
 
     BottomSheetScaffold(onDismissRequest = onDismiss) {
         Text(
             text = if (form.editingAccountId == null) "New account" else "Edit account",
             style = MaterialTheme.typography.titleLarge,
-            color = palette.textPrimary
+            color = palette.textPrimary,
         )
         Spacer(modifier = Modifier.height(10.dp))
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             BrandArtwork(brand = resolvedBrand, size = 40.dp)
-            Text(resolvedBrand.displayName, style = MaterialTheme.typography.bodyMedium, color = palette.textSecondary, modifier = Modifier.weight(1f))
+            Text(
+                resolvedBrand.displayName,
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.textSecondary,
+                modifier = Modifier.weight(1f),
+            )
             SubDebtButton(stringResource(R.string.brand_change_logo), { showLogoPicker = true }, variant = SubDebtButtonVariant.SECONDARY)
         }
         Spacer(modifier = Modifier.height(10.dp))
@@ -78,7 +89,7 @@ fun AccountFormSheet(
             onValueChange = onNameChange,
             label = "Account name",
             placeholder = "Bank, Cash, or Wallet",
-            error = form.errorMessage
+            error = form.errorMessage,
         )
         if (form.editingAccountId == null) {
             Spacer(modifier = Modifier.height(10.dp))
@@ -88,7 +99,7 @@ fun AccountFormSheet(
                         selected = form.accountType == type,
                         onClick = { onTypeChange(type) },
                         label = { Text(type.label) },
-                        modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget)
+                        modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget),
                     )
                 }
             }
@@ -99,12 +110,12 @@ fun AccountFormSheet(
                 label = "Opening balance (INR)",
                 leadingText = "₹",
                 textStyle = SubDebtType.inputAmount,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             )
             Text(
                 text = "Opening money is neither income nor spending.",
                 style = MaterialTheme.typography.labelMedium,
-                color = palette.textTertiary
+                color = palette.textTertiary,
             )
         }
         Spacer(modifier = Modifier.height(10.dp))
@@ -112,13 +123,13 @@ fun AccountFormSheet(
             value = form.maskedIdentifier,
             onValueChange = onMaskedIdChange,
             label = "Masked identifier (optional)",
-            placeholder = "Last 4 digits only"
+            placeholder = "Last 4 digits only",
         )
         Spacer(modifier = Modifier.height(10.dp))
         Row(
             modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = metrics.minTouchTarget),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text("Allow negative balance", style = MaterialTheme.typography.bodyLarge, color = palette.textPrimary)
             Switch(checked = form.allowOverdraft, onCheckedChange = onOverdraftChange)
@@ -134,6 +145,6 @@ fun AccountFormSheet(
         isOpen = showLogoPicker,
         selectedBrandId = selectedBrandOverride ?: resolvedBrand.id,
         onSelect = { entry -> selectedBrandOverride = entry?.id },
-        onDismiss = { showLogoPicker = false }
+        onDismiss = { showLogoPicker = false },
     )
 }

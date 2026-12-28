@@ -64,30 +64,33 @@ class SubDebtApplication : Application() {
         reminderScheduler = AndroidReminderScheduler(applicationContext)
         reminderNotifier = AndroidReminderNotifier(applicationContext)
         reminderNotifier.ensureChannels()
-        reminderReconciler = ReminderReconciler(
-            repository = ledgerRepository,
-            scheduler = reminderScheduler,
-            notifier = reminderNotifier
-        )
+        reminderReconciler =
+            ReminderReconciler(
+                repository = ledgerRepository,
+                scheduler = reminderScheduler,
+                notifier = reminderNotifier,
+            )
         updatePreferencesStore = UpdatePreferencesStore(applicationContext)
-        val installerPkg = runCatching {
-            if (android.os.Build.VERSION.SDK_INT >= 30) {
-                packageManager.getInstallSourceInfo(packageName).installingPackageName
-            } else {
-                @Suppress("DEPRECATION")
-                packageManager.getInstallerPackageName(packageName)
-            }
-        }.getOrNull()
+        val installerPkg =
+            runCatching {
+                if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    packageManager.getInstallSourceInfo(packageName).installingPackageName
+                } else {
+                    @Suppress("DEPRECATION")
+                    packageManager.getInstallerPackageName(packageName)
+                }
+            }.getOrNull()
         val dist = DistributionPolicy.detectDistribution(packageName, BuildConfig.DEBUG, installerPkg)
-        updateCoordinator = AppUpdateCoordinator(
-            installedPackage = packageName,
-            installedVersionName = BuildConfig.VERSION_NAME,
-            installedVersionCode = BuildConfig.VERSION_CODE.toLong(),
-            distribution = dist,
-            prefsStore = updatePreferencesStore,
-            playAdapter = PlayInAppUpdatesAdapter(applicationContext),
-            scope = appScope
-        )
+        updateCoordinator =
+            AppUpdateCoordinator(
+                installedPackage = packageName,
+                installedVersionName = BuildConfig.VERSION_NAME,
+                installedVersionCode = BuildConfig.VERSION_CODE.toLong(),
+                distribution = dist,
+                prefsStore = updatePreferencesStore,
+                playAdapter = PlayInAppUpdatesAdapter(applicationContext),
+                scope = appScope,
+            )
         updateCoordinator.hydrate()
     }
 

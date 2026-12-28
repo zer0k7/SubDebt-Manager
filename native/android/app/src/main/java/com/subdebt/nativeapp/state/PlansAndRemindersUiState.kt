@@ -4,8 +4,8 @@ import com.subdebt.nativeapp.data.DomainItemReminderMode
 import com.subdebt.nativeapp.data.DomainPlanDetailSnapshot
 import com.subdebt.nativeapp.data.DomainPlanKind
 import com.subdebt.nativeapp.data.DomainPlanScheduleKind
-import com.subdebt.nativeapp.data.DomainPlansSnapshot
 import com.subdebt.nativeapp.data.DomainPlannedReminder
+import com.subdebt.nativeapp.data.DomainPlansSnapshot
 import com.subdebt.nativeapp.data.DomainReminderPreferences
 import com.subdebt.nativeapp.data.DomainReminderRegistryEntry
 import com.subdebt.nativeapp.data.OperationIds
@@ -14,7 +14,7 @@ data class PlansUiState(
     val isLoading: Boolean = true,
     val snapshot: DomainPlansSnapshot? = null,
     val searchQuery: String = "",
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
 )
 
 data class PlanFormState(
@@ -39,7 +39,7 @@ data class PlanFormState(
     val reminderLeadDaysInput: String = "1",
     val operationId: String = OperationIds.generate(),
     val isSubmitting: Boolean = false,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
 )
 
 data class PlanDetailSheetState(
@@ -54,7 +54,7 @@ data class PlanDetailSheetState(
     val linkEventIdInput: String = "",
     val linkAmountInput: String = "",
     val isSubmitting: Boolean = false,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
 )
 
 data class RemindersUiState(
@@ -66,5 +66,5 @@ data class RemindersUiState(
     val mutedChannels: List<String> = emptyList(),
     val lastSyncSummary: String? = null,
     val testReminderActive: Boolean = false,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
 )

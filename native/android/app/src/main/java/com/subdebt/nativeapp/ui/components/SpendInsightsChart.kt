@@ -45,7 +45,7 @@ fun SpendInsightsChart(
     currency: String,
     selectedDate: String,
     onCommitDate: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     if (points.isEmpty()) return
     val palette = SubDebtThemeDefaults.palette
@@ -54,41 +54,61 @@ fun SpendInsightsChart(
     val haptics = LocalHapticFeedback.current
     val shape = RoundedCornerShape(metrics.radiusLarge)
 
-    val committedIndex = remember(points, selectedDate) {
-        points.indexOfFirst { it.date == selectedDate }.takeIf { it >= 0 } ?: points.lastIndex
-    }
+    val committedIndex =
+        remember(points, selectedDate) {
+            points.indexOfFirst { it.date == selectedDate }.takeIf { it >= 0 } ?: points.lastIndex
+        }
     var previewIndex by remember { mutableStateOf<Int?>(null) }
     val activeIdx = (previewIndex ?: committedIndex).coerceIn(0, points.lastIndex)
     val activePoint = points[activeIdx]
     val maxVal = remember(points) { points.maxOfOrNull { it.netSpentMinor.coerceAtLeast(0L) }?.coerceAtLeast(1L) ?: 1L }
 
-    fun indexForX(x: Float, widthPx: Float): Int {
+    fun indexForX(
+        x: Float,
+        widthPx: Float,
+    ): Int {
         if (points.size <= 1 || widthPx <= 0f) return 0
         return ((x / widthPx) * (points.size - 1)).roundToInt().coerceIn(0, points.size - 1)
     }
 
     Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(palette.surface, shape)
-            .border(BorderStroke(1.dp, palette.divider), shape)
-            .padding(metrics.cardPadding)
-            .semantics {
-                contentDescription = "Cash flow chart. Selected ${activePoint.date}: ${DisplayFormatters.formatMinorDisplay(activePoint.netSpentMinor, currency)}"
-            },
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .background(palette.surface, shape)
+                .border(BorderStroke(1.dp, palette.divider), shape)
+                .padding(metrics.cardPadding)
+                .semantics {
+                    contentDescription =
+                        "Cash flow chart. Selected ${activePoint.date}: ${DisplayFormatters.formatMinorDisplay(
+                            activePoint.netSpentMinor,
+                            currency,
+                        )}"
+                },
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Column {
                 Text(
-                    text = if (previewIndex != null) "Preview · ${DisplayFormatters.formatIsoDate(activePoint.date)}" else DisplayFormatters.formatIsoDate(activePoint.date),
+                    text =
+                        if (previewIndex !=
+                            null
+                        ) {
+                            "Preview · ${DisplayFormatters.formatIsoDate(activePoint.date)}"
+                        } else {
+                            DisplayFormatters.formatIsoDate(activePoint.date)
+                        },
                     style = MaterialTheme.typography.labelMedium,
-                    color = palette.textSecondary
+                    color = palette.textSecondary,
                 )
                 Text(
                     text = DisplayFormatters.formatMinorDisplay(activePoint.netSpentMinor, currency),
                     style = SubDebtType.summaryAmount,
-                    color = palette.payable
+                    color = palette.payable,
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -108,33 +128,33 @@ fun SpendInsightsChart(
         val guideColor = palette.divider
 
         Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(112.dp)
-                .pointerInput(points) {
-                    detectTapGestures { offset ->
-                        val idx = indexForX(offset.x, size.width.toFloat())
-                        SubDebtMotion.tickOnce(haptics, motion.reduceMotion)
-                        onCommitDate(points[idx].date)
-                    }
-                }
-                .pointerInput(points) {
-                    detectHorizontalDragGestures(
-                        onDragCancel = { previewIndex = null },
-                        onDragEnd = {
-                            val idx = previewIndex
-                            previewIndex = null
-                            if (idx != null) onCommitDate(points[idx].date)
-                        },
-                        onHorizontalDrag = { change, _ ->
-                            val idx = indexForX(change.position.x, size.width.toFloat())
-                            if (idx != previewIndex) {
-                                previewIndex = idx
-                                SubDebtMotion.tickOnce(haptics, motion.reduceMotion)
-                            }
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(112.dp)
+                    .pointerInput(points) {
+                        detectTapGestures { offset ->
+                            val idx = indexForX(offset.x, size.width.toFloat())
+                            SubDebtMotion.tickOnce(haptics, motion.reduceMotion)
+                            onCommitDate(points[idx].date)
                         }
-                    )
-                }
+                    }.pointerInput(points) {
+                        detectHorizontalDragGestures(
+                            onDragCancel = { previewIndex = null },
+                            onDragEnd = {
+                                val idx = previewIndex
+                                previewIndex = null
+                                if (idx != null) onCommitDate(points[idx].date)
+                            },
+                            onHorizontalDrag = { change, _ ->
+                                val idx = indexForX(change.position.x, size.width.toFloat())
+                                if (idx != previewIndex) {
+                                    previewIndex = idx
+                                    SubDebtMotion.tickOnce(haptics, motion.reduceMotion)
+                                }
+                            },
+                        )
+                    },
         ) {
             val w = size.width
             val h = size.height

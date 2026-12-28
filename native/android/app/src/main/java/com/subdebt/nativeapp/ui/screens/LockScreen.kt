@@ -34,24 +34,29 @@ fun LockScreen(
     lockState: LockSessionState,
     canUseBiometrics: Boolean,
     onUnlockPin: (String) -> Boolean,
-    onRequestBiometrics: () -> Unit
+    onRequestBiometrics: () -> Unit,
 ) {
     SecureWindowEffect(enabled = true)
     val palette = SubDebtThemeDefaults.palette
     var pinInput by remember { mutableStateOf("") }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(palette.background)
-            .padding(horizontal = 28.dp),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .background(palette.background)
+                .padding(horizontal = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+        verticalArrangement = Arrangement.Center,
     ) {
         SubDebtBrandMark(size = 56.dp)
         Spacer(modifier = Modifier.height(16.dp))
         Text("SubDebt is locked", style = MaterialTheme.typography.headlineMedium, color = palette.textPrimary)
-        Text("Unlock to view balances, ledger entries, and wallet items.", style = MaterialTheme.typography.bodyMedium, color = palette.textSecondary)
+        Text(
+            "Unlock to view balances, ledger entries, and wallet items.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = palette.textSecondary,
+        )
         Spacer(modifier = Modifier.height(20.dp))
         SubDebtTextField(
             value = pinInput,
@@ -59,7 +64,7 @@ fun LockScreen(
             label = "App PIN",
             error = lockState.errorMessage,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-            visualTransformation = PasswordVisualTransformation()
+            visualTransformation = PasswordVisualTransformation(),
         )
         Spacer(modifier = Modifier.height(14.dp))
         SubDebtButton(
@@ -68,7 +73,7 @@ fun LockScreen(
                 val ok = onUnlockPin(pinInput)
                 if (!ok) pinInput = ""
             },
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         )
         if (canUseBiometrics) {
             Spacer(modifier = Modifier.height(10.dp))
@@ -76,14 +81,14 @@ fun LockScreen(
                 text = "Use biometric / device credential",
                 onClick = onRequestBiometrics,
                 variant = SubDebtButtonVariant.SECONDARY,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             )
         }
         Spacer(modifier = Modifier.height(14.dp))
         Text(
             text = "Resetting an app PIN never grants access to encrypted wallet items.",
             style = MaterialTheme.typography.labelSmall,
-            color = palette.textTertiary
+            color = palette.textTertiary,
         )
     }
 }

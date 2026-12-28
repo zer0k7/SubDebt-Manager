@@ -60,32 +60,45 @@ class Phase5SecurityAndBackupTest {
     }
 
     @Test
-    fun fakeCloudProviderHandlesOfflineAndDisconnectSafely() = runTest {
-        val provider = FakeCloudProvider(offline = true)
-        assertTrue(provider.uploadEncryptedSnapshot("b.sdbk", byteArrayOf(1, 2), 1L).isFailure)
-        provider.offline = false
-        val uploaded = provider.uploadEncryptedSnapshot("b.sdbk", byteArrayOf(1, 2), 5L).getOrThrow()
-        assertEquals(5L, uploaded.revision)
-        assertTrue(provider.disconnect().isSuccess)
-        assertEquals(1, provider.remoteItems.size)
-    }
+    fun fakeCloudProviderHandlesOfflineAndDisconnectSafely() =
+        runTest {
+            val provider = FakeCloudProvider(offline = true)
+            assertTrue(provider.uploadEncryptedSnapshot("b.sdbk", byteArrayOf(1, 2), 1L).isFailure)
+            provider.offline = false
+            val uploaded = provider.uploadEncryptedSnapshot("b.sdbk", byteArrayOf(1, 2), 5L).getOrThrow()
+            assertEquals(5L, uploaded.revision)
+            assertTrue(provider.disconnect().isSuccess)
+            assertEquals(1, provider.remoteItems.size)
+        }
 
-    private class FakeCloudProvider(var offline: Boolean) : CloudBackupProvider {
+    private class FakeCloudProvider(
+        var offline: Boolean,
+    ) : CloudBackupProvider {
         val remoteItems = mutableListOf<CloudRemoteSnapshotMeta>()
         override val capability = CloudProviderCapability("fake", "Fake Cloud", true)
-        override suspend fun uploadEncryptedSnapshot(fileName: String, encryptedBytes: ByteArray, revision: Long): Result<CloudRemoteSnapshotMeta> =
-            if (offline) Result.failure(IllegalStateException("offline"))
-            else {
+
+        override suspend fun uploadEncryptedSnapshot(
+            fileName: String,
+            encryptedBytes: ByteArray,
+            revision: Long,
+        ): Result<CloudRemoteSnapshotMeta> =
+            if (offline) {
+                Result.failure(IllegalStateException("offline"))
+            } else {
                 val meta = CloudRemoteSnapshotMeta("id-${remoteItems.size + 1}", fileName, revision, 1L, encryptedBytes.size.toLong())
                 remoteItems.add(meta)
                 Result.success(meta)
             }
+
         override suspend fun listRemoteSnapshots(): Result<List<CloudRemoteSnapshotMeta>> = Result.success(remoteItems.toList())
+
         override suspend fun downloadSnapshot(snapshotId: String): Result<ByteArray> = Result.success(byteArrayOf())
+
         override suspend fun deleteRemoteSnapshot(snapshotId: String): Result<Unit> {
             remoteItems.removeAll { it.snapshotId == snapshotId }
             return Result.success(Unit)
         }
+
         override suspend fun disconnect(): Result<Unit> = Result.success(Unit)
     }
 }

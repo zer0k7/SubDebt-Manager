@@ -31,7 +31,7 @@ fun RefundSheet(
     accounts: List<DomainAccountSummary>,
     onChange: ((RefundFormState) -> RefundFormState) -> Unit,
     onSubmit: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     val orig = form.originalEvent
     if (!form.isOpen || orig == null) return
@@ -40,10 +40,14 @@ fun RefundSheet(
 
     AdaptiveEditorScaffold(
         onDismissRequest = onDismiss,
-        tabletopHeader = "Refund · ₹${form.amountInput.ifBlank { "0" }}"
+        tabletopHeader = "Refund · ₹${form.amountInput.ifBlank { "0" }}",
     ) {
         Text("Record refund", style = MaterialTheme.typography.titleLarge, color = palette.textPrimary)
-        Text("Refunds reduce net spending and are never booked as income.", style = MaterialTheme.typography.labelMedium, color = palette.textTertiary)
+        Text(
+            "Refunds reduce net spending and are never booked as income.",
+            style = MaterialTheme.typography.labelMedium,
+            color = palette.textTertiary,
+        )
         Spacer(modifier = Modifier.height(12.dp))
         SubDebtTextField(
             value = form.amountInput,
@@ -51,13 +55,17 @@ fun RefundSheet(
             label = "Refund amount (max ${DisplayFormatters.formatMinorDisplay(orig.refundableMinor, orig.currency)})",
             leadingText = "₹",
             error = form.errorMessage,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         )
 
         if (orig.refundableCategories.size > 1) {
             Spacer(modifier = Modifier.height(12.dp))
             Text("Allocate refund by category", style = MaterialTheme.typography.labelLarge, color = palette.textSecondary)
-            Text("Leave blank to apply automatically within remaining category caps.", style = MaterialTheme.typography.labelMedium, color = palette.textTertiary)
+            Text(
+                "Leave blank to apply automatically within remaining category caps.",
+                style = MaterialTheme.typography.labelMedium,
+                color = palette.textTertiary,
+            )
             orig.refundableCategories.forEach { catBal ->
                 Spacer(modifier = Modifier.height(8.dp))
                 SubDebtTextField(
@@ -67,7 +75,7 @@ fun RefundSheet(
                     },
                     label = "${catBal.category} (left ${DisplayFormatters.formatMinorDisplay(catBal.refundableMinor, orig.currency)})",
                     leadingText = "₹",
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 )
             }
         }
@@ -79,7 +87,7 @@ fun RefundSheet(
                     selected = form.targetAccountId == acc.id,
                     onClick = { onChange { it.copy(targetAccountId = acc.id) } },
                     label = { Text(acc.name) },
-                    modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget)
+                    modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget),
                 )
             }
         }
@@ -87,13 +95,13 @@ fun RefundSheet(
         SubDebtTextField(
             value = form.effectiveDate,
             onValueChange = { v -> onChange { it.copy(effectiveDate = v) } },
-            label = "Refund date (YYYY-MM-DD)"
+            label = "Refund date (YYYY-MM-DD)",
         )
         Spacer(modifier = Modifier.height(10.dp))
         SubDebtTextField(
             value = form.note,
             onValueChange = { v -> onChange { it.copy(note = v) } },
-            label = "Note (optional)"
+            label = "Note (optional)",
         )
         Spacer(modifier = Modifier.height(16.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

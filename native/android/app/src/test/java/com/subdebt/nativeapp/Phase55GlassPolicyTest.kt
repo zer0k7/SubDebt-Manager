@@ -7,8 +7,7 @@ import com.subdebt.nativeapp.ui.theme.GlassSurfaceRole
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-class Phase5_5GlassPolicyTest {
-
+class Phase55GlassPolicyTest {
     @Test
     fun privateAndContentRolesAlwaysStaySolid() {
         listOf(GlassRenderMode.AUTO, GlassRenderMode.LIGHTWEIGHT, GlassRenderMode.SOLID).forEach { mode ->
@@ -19,8 +18,8 @@ class Phase5_5GlassPolicyTest {
                     userMode = mode,
                     sdkInt = 35,
                     isLowRamDevice = false,
-                    hasBackdropSource = true
-                )
+                    hasBackdropSource = true,
+                ),
             )
             assertEquals(
                 EffectiveGlassTreatment.SOLID,
@@ -29,8 +28,8 @@ class Phase5_5GlassPolicyTest {
                     userMode = mode,
                     sdkInt = 35,
                     isLowRamDevice = false,
-                    hasBackdropSource = true
-                )
+                    hasBackdropSource = true,
+                ),
             )
         }
     }
@@ -44,8 +43,8 @@ class Phase5_5GlassPolicyTest {
                 userMode = GlassRenderMode.AUTO,
                 sdkInt = 30,
                 isLowRamDevice = false,
-                hasBackdropSource = true
-            )
+                hasBackdropSource = true,
+            ),
         )
         assertEquals(
             EffectiveGlassTreatment.LIGHTWEIGHT_GLASS,
@@ -54,8 +53,8 @@ class Phase5_5GlassPolicyTest {
                 userMode = GlassRenderMode.AUTO,
                 sdkInt = 34,
                 isLowRamDevice = true,
-                hasBackdropSource = true
-            )
+                hasBackdropSource = true,
+            ),
         )
     }
 
@@ -68,8 +67,8 @@ class Phase5_5GlassPolicyTest {
                 userMode = GlassRenderMode.AUTO,
                 sdkInt = 34,
                 isLowRamDevice = false,
-                hasBackdropSource = true
-            )
+                hasBackdropSource = true,
+            ),
         )
         assertEquals(
             EffectiveGlassTreatment.LIVE_GLASS,
@@ -78,8 +77,8 @@ class Phase5_5GlassPolicyTest {
                 userMode = GlassRenderMode.AUTO,
                 sdkInt = 31,
                 isLowRamDevice = false,
-                hasBackdropSource = true
-            )
+                hasBackdropSource = true,
+            ),
         )
     }
 
@@ -96,8 +95,8 @@ class Phase5_5GlassPolicyTest {
                 sdkInt = 34,
                 isLowRamDevice = false,
                 hasBackdropSource = true,
-                legacyReducedEffects = true
-            )
+                legacyReducedEffects = true,
+            ),
         )
     }
 }

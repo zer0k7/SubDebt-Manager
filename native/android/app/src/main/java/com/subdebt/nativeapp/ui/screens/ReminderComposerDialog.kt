@@ -21,7 +21,7 @@ fun ReminderComposerSheet(
     isOpen: Boolean,
     draftText: String,
     onDraftChange: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     if (!isOpen) return
     val palette = SubDebtThemeDefaults.palette
@@ -29,15 +29,20 @@ fun ReminderComposerSheet(
 
     BottomSheetScaffold(onDismissRequest = onDismiss) {
         Text("Compose payment reminder", style = MaterialTheme.typography.titleLarge, color = palette.textPrimary)
-        Text("Nothing is sent automatically. Sharing opens Android's share chooser only when you tap Share.", style = MaterialTheme.typography.labelSmall, color = palette.textTertiary)
+        Text(
+            "Nothing is sent automatically. Sharing opens Android's share chooser only when you tap Share.",
+            style = MaterialTheme.typography.labelSmall,
+            color = palette.textTertiary,
+        )
         Spacer(modifier = Modifier.height(10.dp))
         SubDebtTextField(draftText, onDraftChange, "Reminder message", singleLine = false)
         Spacer(modifier = Modifier.height(12.dp))
         SubDebtButton("Share reminder", {
-            val send = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_TEXT, draftText)
-            }
+            val send =
+                Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, draftText)
+                }
             context.startActivity(Intent.createChooser(send, "Share payment reminder"))
         }, modifier = Modifier.fillMaxWidth())
         Spacer(modifier = Modifier.height(8.dp))

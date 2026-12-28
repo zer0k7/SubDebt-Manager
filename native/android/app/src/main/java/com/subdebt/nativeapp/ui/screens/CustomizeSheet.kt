@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -36,8 +38,6 @@ import com.subdebt.nativeapp.ui.components.TelegramLinkLauncher
 import com.subdebt.nativeapp.ui.theme.GlassSurfaceRole
 import com.subdebt.nativeapp.ui.theme.SubDebtThemeDefaults
 import com.subdebt.nativeapp.ui.theme.SubDebtType
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 
 @Composable
 fun CustomizeSheet(
@@ -58,7 +58,7 @@ fun CustomizeSheet(
     onShowTelegramHomeAgain: () -> Unit = {},
     onTelegramOpened: () -> Unit = {},
     onOpenAboutUpdates: () -> Unit = {},
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     if (!isOpen) return
     val palette = SubDebtThemeDefaults.palette
@@ -69,7 +69,7 @@ fun CustomizeSheet(
         Text(
             text = "Customize",
             style = MaterialTheme.typography.titleLarge,
-            color = palette.textPrimary
+            color = palette.textPrimary,
         )
         Spacer(modifier = Modifier.height(14.dp))
 
@@ -81,7 +81,7 @@ fun CustomizeSheet(
                     selected = preferences.appearanceMode == mode,
                     onClick = { onAppearanceChange(mode) },
                     label = { Text(mode.label) },
-                    modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget)
+                    modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget),
                 )
             }
         }
@@ -95,7 +95,7 @@ fun CustomizeSheet(
                     selected = preferences.accentOption == option,
                     onClick = { onAccentChange(option) },
                     label = { Text(option.label) },
-                    modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget)
+                    modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget),
                 )
             }
         }
@@ -109,7 +109,7 @@ fun CustomizeSheet(
                     selected = preferences.rowDensity == density,
                     onClick = { onDensityChange(density) },
                     label = { Text(density.label) },
-                    modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget)
+                    modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget),
                 )
             }
         }
@@ -123,7 +123,7 @@ fun CustomizeSheet(
                     selected = preferences.glassRenderMode == mode,
                     onClick = { onGlassRenderModeChange(mode) },
                     label = { Text(mode.label) },
-                    modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget)
+                    modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget),
                 )
             }
         }
@@ -131,19 +131,19 @@ fun CustomizeSheet(
         Text(
             text = "${preferences.glassRenderMode.summary} Active: ${activeTreatment.label}.",
             style = MaterialTheme.typography.labelMedium,
-            color = palette.textTertiary
+            color = palette.textTertiary,
         )
         Spacer(modifier = Modifier.height(8.dp))
         GlassSurface(
             backdrop = null,
             role = GlassSurfaceRole.FLOATING_CONTROL,
             shape = RoundedCornerShape(metrics.radiusMedium),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("Preview (sample)", style = MaterialTheme.typography.labelMedium, color = palette.textSecondary)
                 Text("₹1,250.00", style = SubDebtType.rowAmount, color = palette.textPrimary)
@@ -152,11 +152,12 @@ fun CustomizeSheet(
 
         Spacer(modifier = Modifier.height(10.dp))
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = metrics.minTouchTarget),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = metrics.minTouchTarget),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text("Reduce motion", style = MaterialTheme.typography.bodyLarge, color = palette.textPrimary)
             Switch(checked = preferences.reduceMotion, onCheckedChange = onReduceMotionChange)
@@ -167,49 +168,58 @@ fun CustomizeSheet(
         Spacer(modifier = Modifier.height(14.dp))
         SubDebtButton(
             text = "Privacy & security",
-            onClick = { onDismiss(); onOpenPrivacy() },
+            onClick = {
+                onDismiss()
+                onOpenPrivacy()
+            },
             variant = SubDebtButtonVariant.SECONDARY,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         )
         Spacer(modifier = Modifier.height(8.dp))
         SubDebtButton(
             text = "Protected Wallet",
-            onClick = { onDismiss(); onOpenWallet() },
+            onClick = {
+                onDismiss()
+                onOpenWallet()
+            },
             variant = SubDebtButtonVariant.SECONDARY,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         )
         Spacer(modifier = Modifier.height(8.dp))
         SubDebtButton(
             text = "Backups & restore",
-            onClick = { onDismiss(); onOpenBackups() },
+            onClick = {
+                onDismiss()
+                onOpenBackups()
+            },
             variant = SubDebtButtonVariant.SECONDARY,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         )
         Spacer(modifier = Modifier.height(8.dp))
         SubDebtButton(
             text = "Offline reminders",
             onClick = onOpenReminders,
             variant = SubDebtButtonVariant.SECONDARY,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         )
         Spacer(modifier = Modifier.height(8.dp))
         SubDebtButton(
             text = "Restore hidden Home sections",
             onClick = onRestoreHomeSections,
             variant = SubDebtButtonVariant.SECONDARY,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         )
         Spacer(modifier = Modifier.height(8.dp))
         SubDebtButton(
             text = "Show introduction again",
             onClick = onShowIntroAgain,
             variant = SubDebtButtonVariant.SECONDARY,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         )
         Text(
             text = "Never deletes or resets any local records.",
             style = MaterialTheme.typography.labelMedium,
-            color = palette.textTertiary
+            color = palette.textTertiary,
         )
 
         Spacer(modifier = Modifier.height(14.dp))
@@ -219,22 +229,29 @@ fun CustomizeSheet(
             Text(stringResource(R.string.telegram_about_title), style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
             SubDebtButton(
                 text = "About & updates (v${BuildConfig.VERSION_NAME})",
-                onClick = { onDismiss(); onOpenAboutUpdates() },
-                modifier = Modifier.fillMaxWidth()
+                onClick = {
+                    onDismiss()
+                    onOpenAboutUpdates()
+                },
+                modifier = Modifier.fillMaxWidth(),
             )
-            Text("Community · ${OfficialLinks.TELEGRAM_CHANNEL_NAME} (${OfficialLinks.TELEGRAM_HANDLE})", style = MaterialTheme.typography.labelMedium, color = palette.textSecondary)
+            Text(
+                "Community · ${OfficialLinks.TELEGRAM_CHANNEL_NAME} (${OfficialLinks.TELEGRAM_HANDLE})",
+                style = MaterialTheme.typography.labelMedium,
+                color = palette.textSecondary,
+            )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SubDebtButton(
                     text = stringResource(R.string.telegram_join_action),
                     onClick = { if (TelegramLinkLauncher.openChannel(context)) onTelegramOpened() },
                     variant = SubDebtButtonVariant.SECONDARY,
-                    modifier = Modifier.weight(1.2f)
+                    modifier = Modifier.weight(1.2f),
                 )
                 SubDebtButton(
                     text = stringResource(R.string.telegram_copy_link),
                     onClick = { TelegramLinkLauncher.copyLink(context) },
                     variant = SubDebtButtonVariant.SECONDARY,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 )
             }
             if (preferences.telegramHomeDismissed || preferences.telegramOpenedOnce) {
@@ -242,7 +259,7 @@ fun CustomizeSheet(
                     text = stringResource(R.string.telegram_show_home_card),
                     onClick = onShowTelegramHomeAgain,
                     variant = SubDebtButtonVariant.SECONDARY,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
@@ -251,7 +268,7 @@ fun CustomizeSheet(
         SubDebtButton(
             text = "Done",
             onClick = onDismiss,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }

@@ -2,13 +2,18 @@ pub(crate) mod accounts_repo;
 mod auto_backup_repo;
 mod backup_repo;
 mod backup_restore;
+mod backup_schema;
 pub(crate) mod budgets_repo;
+pub(crate) mod journal_helpers;
 pub(crate) mod journal_repo;
 pub(crate) mod money_queries;
+mod money_query_loaders;
 pub(crate) mod people_queries;
 mod people_repo;
+pub(crate) mod people_tx;
 mod portability_repo;
 mod reports_repo;
+mod refund_helpers;
 mod splits_refunds_repo;
 mod wallet_repo;
 

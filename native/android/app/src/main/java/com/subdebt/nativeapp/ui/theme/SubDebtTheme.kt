@@ -62,64 +62,69 @@ object SubDebtThemeDefaults {
     @ReadOnlyComposable
     fun resolveGlassTreatment(
         role: GlassSurfaceRole,
-        hasBackdropSource: Boolean
-    ): EffectiveGlassTreatment = GlassRenderingPolicy.resolve(
-        role = role,
-        userMode = LocalGlassRenderMode.current,
-        sdkInt = Build.VERSION.SDK_INT,
-        isLowRamDevice = LocalIsLowRamDevice.current,
-        hasBackdropSource = hasBackdropSource,
-        legacyReducedEffects = LocalReducedEffects.current
-    )
+        hasBackdropSource: Boolean,
+    ): EffectiveGlassTreatment =
+        GlassRenderingPolicy.resolve(
+            role = role,
+            userMode = LocalGlassRenderMode.current,
+            sdkInt = Build.VERSION.SDK_INT,
+            isLowRamDevice = LocalIsLowRamDevice.current,
+            hasBackdropSource = hasBackdropSource,
+            legacyReducedEffects = LocalReducedEffects.current,
+        )
 }
 
 @Composable
 fun SubDebtTheme(
     preferences: AppPreferences,
-    content: @Composable () -> Unit
+    content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
-    val isLowRam = remember(context) {
-        runCatching {
-            (context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice ?: false
-        }.getOrDefault(false)
-    }
-    val isDark = when (preferences.appearanceMode) {
-        AppearanceMode.SYSTEM -> isSystemInDarkTheme()
-        AppearanceMode.LIGHT -> false
-        AppearanceMode.DARK -> true
-    }
-    val palette = if (isDark) {
-        SubDebtColors.dark(preferences.accentOption)
-    } else {
-        SubDebtColors.light(preferences.accentOption)
-    }
+    val isLowRam =
+        remember(context) {
+            runCatching {
+                (context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice ?: false
+            }.getOrDefault(false)
+        }
+    val isDark =
+        when (preferences.appearanceMode) {
+            AppearanceMode.SYSTEM -> isSystemInDarkTheme()
+            AppearanceMode.LIGHT -> false
+            AppearanceMode.DARK -> true
+        }
+    val palette =
+        if (isDark) {
+            SubDebtColors.dark(preferences.accentOption)
+        } else {
+            SubDebtColors.light(preferences.accentOption)
+        }
     val metrics = SubDebtSpacing.forDensity(preferences.rowDensity)
-    val colorScheme = if (isDark) {
-        darkColorScheme(
-            primary = palette.accent,
-            onPrimary = palette.onAccent,
-            background = palette.background,
-            onBackground = palette.textPrimary,
-            surface = palette.surface,
-            onSurface = palette.textPrimary,
-            surfaceVariant = palette.surfaceElevated,
-            onSurfaceVariant = palette.textSecondary,
-            error = palette.payable
-        )
-    } else {
-        lightColorScheme(
-            primary = palette.accent,
-            onPrimary = palette.onAccent,
-            background = palette.background,
-            onBackground = palette.textPrimary,
-            surface = palette.surface,
-            onSurface = palette.textPrimary,
-            surfaceVariant = palette.surfaceElevated,
-            onSurfaceVariant = palette.textSecondary,
-            error = palette.payable
-        )
-    }
+    val colorScheme =
+        if (isDark) {
+            darkColorScheme(
+                primary = palette.accent,
+                onPrimary = palette.onAccent,
+                background = palette.background,
+                onBackground = palette.textPrimary,
+                surface = palette.surface,
+                onSurface = palette.textPrimary,
+                surfaceVariant = palette.surfaceElevated,
+                onSurfaceVariant = palette.textSecondary,
+                error = palette.payable,
+            )
+        } else {
+            lightColorScheme(
+                primary = palette.accent,
+                onPrimary = palette.onAccent,
+                background = palette.background,
+                onBackground = palette.textPrimary,
+                surface = palette.surface,
+                onSurface = palette.textPrimary,
+                surfaceVariant = palette.surfaceElevated,
+                onSurfaceVariant = palette.textSecondary,
+                error = palette.payable,
+            )
+        }
 
     CompositionLocalProvider(
         LocalSubDebtPalette provides palette,
@@ -128,12 +133,12 @@ fun SubDebtTheme(
         LocalIsLowRamDevice provides isLowRam,
         LocalReducedEffects provides (preferences.glassRenderMode == GlassRenderMode.SOLID || preferences.reducedEffects),
         LocalReduceMotion provides preferences.reduceMotion,
-        LocalMotionConfig provides SubDebtMotionConfig(reduceMotion = preferences.reduceMotion)
+        LocalMotionConfig provides SubDebtMotionConfig(reduceMotion = preferences.reduceMotion),
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = SubDebtType.materialTypography,
-            content = content
+            content = content,
         )
     }
 }

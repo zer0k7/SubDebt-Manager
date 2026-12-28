@@ -71,7 +71,10 @@ pub fn compute_active_allocated_by_obligation(
             continue;
         }
         let current = map.get(&alloc.obligation_id).copied().unwrap_or(0);
-        map.insert(alloc.obligation_id.clone(), checked_add(current, alloc.amount_minor)?);
+        map.insert(
+            alloc.obligation_id.clone(),
+            checked_add(current, alloc.amount_minor)?,
+        );
     }
     Ok(map)
 }
@@ -116,7 +119,11 @@ pub fn build_obligation_views(
             let is_settled = !ob.is_voided && remaining == 0;
             let is_overdue = !ob.is_voided
                 && remaining > 0
-                && ob.due_date.as_deref().map(|d| d < today_date).unwrap_or(false);
+                && ob
+                    .due_date
+                    .as_deref()
+                    .map(|d| d < today_date)
+                    .unwrap_or(false);
             Ok(ObligationView {
                 id: ob.id,
                 person_id: ob.person_id,
@@ -269,14 +276,27 @@ fn summarize_person_currency(
     })
 }
 
-pub fn classify_balance(net_minor: i64, open_count: u32, currency: &str) -> (BalanceStatus, String) {
+pub fn classify_balance(
+    net_minor: i64,
+    open_count: u32,
+    currency: &str,
+) -> (BalanceStatus, String) {
     if net_minor > 0 {
-        (BalanceStatus::YouWillGet, format!("You’ll get {}", format_minor(net_minor, currency)))
+        (
+            BalanceStatus::YouWillGet,
+            format!("You’ll get {}", format_minor(net_minor, currency)),
+        )
     } else if net_minor < 0 {
-        (BalanceStatus::YouWillPay, format!("You’ll pay {}", format_minor(net_minor.abs(), currency)))
+        (
+            BalanceStatus::YouWillPay,
+            format!("You’ll pay {}", format_minor(net_minor.abs(), currency)),
+        )
     } else if open_count > 0 {
         let word = if open_count == 1 { "entry" } else { "entries" };
-        (BalanceStatus::BalancedWithOpenEntries, format!("Balanced, {} open {}", open_count, word))
+        (
+            BalanceStatus::BalancedWithOpenEntries,
+            format!("Balanced, {} open {}", open_count, word),
+        )
     } else {
         (BalanceStatus::Settled, "Settled".to_string())
     }
@@ -288,11 +308,17 @@ pub fn compute_currency_totals(
     today_date: &str,
 ) -> Result<Vec<CurrencyTotal>, LedgerError> {
     let mut map: BTreeMap<String, CurrencyTotal> = BTreeMap::new();
-    for ob in obligation_views.iter().filter(|o| !o.is_voided && o.remaining_minor > 0) {
-        let e = map.entry(ob.currency.clone()).or_insert_with(|| empty_total(&ob.currency));
+    for ob in obligation_views
+        .iter()
+        .filter(|o| !o.is_voided && o.remaining_minor > 0)
+    {
+        let e = map
+            .entry(ob.currency.clone())
+            .or_insert_with(|| empty_total(&ob.currency));
         match ob.direction {
             EntryDirection::Gave => {
-                e.gross_to_collect_minor = checked_add(e.gross_to_collect_minor, ob.remaining_minor)?;
+                e.gross_to_collect_minor =
+                    checked_add(e.gross_to_collect_minor, ob.remaining_minor)?;
                 e.open_receivable_count += 1;
             }
             EntryDirection::Got => {
@@ -303,11 +329,15 @@ pub fn compute_currency_totals(
     }
     for pid in person_ids {
         for b in build_person_balances(pid, obligation_views, today_date)? {
-            let e = map.entry(b.currency.clone()).or_insert_with(|| empty_total(&b.currency));
+            let e = map
+                .entry(b.currency.clone())
+                .or_insert_with(|| empty_total(&b.currency));
             if b.net_minor > 0 {
-                e.person_net_to_collect_minor = checked_add(e.person_net_to_collect_minor, b.net_minor)?;
+                e.person_net_to_collect_minor =
+                    checked_add(e.person_net_to_collect_minor, b.net_minor)?;
             } else if b.net_minor < 0 {
-                e.person_net_to_pay_minor = checked_add(e.person_net_to_pay_minor, b.net_minor.abs())?;
+                e.person_net_to_pay_minor =
+                    checked_add(e.person_net_to_pay_minor, b.net_minor.abs())?;
             }
         }
     }

@@ -32,69 +32,74 @@ fun GlassSurface(
     role: GlassSurfaceRole = GlassSurfaceRole.FLOATING_CONTROL,
     shape: Shape = RoundedCornerShape(SubDebtThemeDefaults.metrics.radiusLarge),
     treatmentOverride: EffectiveGlassTreatment? = null,
-    content: @Composable BoxScope.() -> Unit
+    content: @Composable BoxScope.() -> Unit,
 ) {
     val palette = SubDebtThemeDefaults.palette
     val metrics = SubDebtThemeDefaults.metrics
     val view = LocalView.current
-    val decision = GlassRenderingPolicy.decide(
-        role = role,
-        userMode = SubDebtThemeDefaults.glassRenderMode,
-        sdkInt = Build.VERSION.SDK_INT,
-        isLowRamDevice = SubDebtThemeDefaults.isLowRamDevice,
-        isHardwareAccelerated = view.isHardwareAccelerated,
-        hasBackdropSource = backdrop != null,
-        legacyReducedEffects = SubDebtThemeDefaults.reducedEffects
-    )
+    val decision =
+        GlassRenderingPolicy.decide(
+            role = role,
+            userMode = SubDebtThemeDefaults.glassRenderMode,
+            sdkInt = Build.VERSION.SDK_INT,
+            isLowRamDevice = SubDebtThemeDefaults.isLowRamDevice,
+            isHardwareAccelerated = view.isHardwareAccelerated,
+            hasBackdropSource = backdrop != null,
+            legacyReducedEffects = SubDebtThemeDefaults.reducedEffects,
+        )
     val resolved = treatmentOverride ?: decision.treatment
-    val rimBrush = remember(palette.glassHighlightStart, palette.glassHighlightEnd) {
-        Brush.linearGradient(listOf(palette.glassHighlightStart, palette.glassHighlightEnd))
-    }
-    val innerBrush = remember(palette.glassInnerTop, palette.glassInnerBottom) {
-        Brush.verticalGradient(listOf(palette.glassInnerTop, palette.glassInnerBottom))
-    }
+    val rimBrush =
+        remember(palette.glassHighlightStart, palette.glassHighlightEnd) {
+            Brush.linearGradient(listOf(palette.glassHighlightStart, palette.glassHighlightEnd))
+        }
+    val innerBrush =
+        remember(palette.glassInnerTop, palette.glassInnerBottom) {
+            Brush.verticalGradient(listOf(palette.glassInnerTop, palette.glassInnerBottom))
+        }
 
     when {
         resolved == EffectiveGlassTreatment.LIVE_GLASS && backdrop != null -> {
             val allowRefraction = decision.allowRefraction
             val allowBlur = decision.allowBlur
             Box(
-                modifier = modifier
-                    .drawBackdrop(
-                        backdrop = backdrop,
-                        shape = { shape },
-                        effects = {
-                            vibrancy()
-                            if (allowBlur) blur(metrics.glassBlurRadius.toPx())
-                            if (allowRefraction) lens(metrics.glassLensHeight.toPx(), metrics.glassLensAmount.toPx())
-                        },
-                        onDrawSurface = {
-                            drawRect(palette.glassTint)
-                            drawRect(innerBrush)
-                        }
-                    )
-                    .border(BorderStroke(1.dp, rimBrush), shape)
-                    .clip(shape),
-                content = content
+                modifier =
+                    modifier
+                        .drawBackdrop(
+                            backdrop = backdrop,
+                            shape = { shape },
+                            effects = {
+                                vibrancy()
+                                if (allowBlur) blur(metrics.glassBlurRadius.toPx())
+                                if (allowRefraction) lens(metrics.glassLensHeight.toPx(), metrics.glassLensAmount.toPx())
+                            },
+                            onDrawSurface = {
+                                drawRect(palette.glassTint)
+                                drawRect(innerBrush)
+                            },
+                        ).border(BorderStroke(1.dp, rimBrush), shape)
+                        .clip(shape),
+                content = content,
             )
         }
         resolved == EffectiveGlassTreatment.LIGHTWEIGHT_GLASS -> {
             Box(
-                modifier = modifier
-                    .clip(shape)
-                    .background(palette.glassFallback, shape)
-                    .background(innerBrush, shape)
-                    .border(BorderStroke(1.dp, rimBrush), shape),
-                content = content
+                modifier =
+                    modifier
+                        .clip(shape)
+                        .background(palette.glassFallback, shape)
+                        .background(innerBrush, shape)
+                        .border(BorderStroke(1.dp, rimBrush), shape),
+                content = content,
             )
         }
         else -> {
             Box(
-                modifier = modifier
-                    .clip(shape)
-                    .background(palette.surface, shape)
-                    .border(BorderStroke(1.dp, palette.divider), shape),
-                content = content
+                modifier =
+                    modifier
+                        .clip(shape)
+                        .background(palette.surface, shape)
+                        .border(BorderStroke(1.dp, palette.divider), shape),
+                content = content,
             )
         }
     }

@@ -3,7 +3,11 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 
-CATALOG = pathlib.Path("native/android/app/src/main/java/com/subdebt/nativeapp/brands/BrandCatalog.kt")
+CATALOG_FILES = [
+    pathlib.Path("native/android/app/src/main/java/com/subdebt/nativeapp/brands/BrandCatalog.kt"),
+    pathlib.Path("native/android/app/src/main/java/com/subdebt/nativeapp/brands/BankBrandEntries.kt"),
+    pathlib.Path("native/android/app/src/main/java/com/subdebt/nativeapp/brands/ServiceBrandEntries.kt"),
+]
 DRAWABLE_DIR = pathlib.Path("native/android/app/src/main/res/drawable")
 
 def normalize(raw: str) -> str:
@@ -12,22 +16,19 @@ def normalize(raw: str) -> str:
     return re.sub(r"\s+", " ", s).strip()
 
 def main() -> int:
-    text = CATALOG.read_text(encoding="utf-8")
-    pattern = re.compile(r'BrandEntry\("([^"]+)",\s*BrandRole\.(\w+),\s*"([^"]+)",\s*"([^"]+)"(.*?)\)\s*,?')
+    text = "\n".join(p.read_text(encoding="utf-8") for p in CATALOG_FILES if p.exists())
     entries = []
-    for line in text.splitlines():
-        s = line.strip()
-        if not s.startswith("BrandEntry("):
-            continue
-        m = re.match(r'BrandEntry\("([^"]+)",\s*BrandRole\.(\w+),\s*"([^"]+)",\s*"([^"]+)"', s)
+    blocks = re.findall(r"BrandEntry\((.*?)\n\s*\),?", text, flags=re.DOTALL)
+    for block in blocks:
+        m = re.match(r'\s*"([^"]+)",\s*BrandRole\.(\w+),\s*"([^"]+)",\s*"([^"]+)"', block)
         if not m:
             continue
         bid, role, name, mono = m.groups()
-        al_m = re.search(r'exactAliases\s*=\s*setOf\(([^)]*)\)', s)
+        al_m = re.search(r"exactAliases\s*=\s*setOf\(([^)]*)\)", block)
         aliases = re.findall(r'"([^"]+)"', al_m.group(1)) if al_m else []
-        res_m = re.search(r'drawableRes\s*=\s*R\.drawable\.(\w+)', s)
-        status_m = re.search(r'reviewStatus\s*=\s*BrandReviewStatus\.(\w+)', s)
-        source_m = re.search(r'sourceRef\s*=\s*"([^"]+)"', s)
+        res_m = re.search(r"drawableRes\s*=\s*R\.drawable\.(\w+)", block)
+        status_m = re.search(r"reviewStatus\s*=\s*BrandReviewStatus\.(\w+)", block)
+        source_m = re.search(r'sourceRef\s*=\s*"([^"]+)"', block)
         entries.append({
             "id": bid,
             "role": role,
@@ -39,6 +40,8 @@ def main() -> int:
         })
 
     errors = []
+    if not entries:
+        errors.append("NO_BRAND_ENTRIES_PARSED")
     seen_ids = set()
     seen_aliases = {}
     for e in entries:

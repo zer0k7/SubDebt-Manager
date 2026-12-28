@@ -22,22 +22,25 @@ data class SubDebtMetrics(
     val glassBlurRadius: Dp = 18.dp,
     val glassLensHeight: Dp = 12.dp,
     val glassLensAmount: Dp = 20.dp,
-    val bottomBarReserved: Dp = 104.dp
+    val bottomBarReserved: Dp = 104.dp,
 )
 
 object SubDebtSpacing {
-    fun forDensity(density: RowDensity): SubDebtMetrics = when (density) {
-        RowDensity.COMFORTABLE -> SubDebtMetrics(
-            density = density,
-            rowVerticalPadding = 14.dp,
-            rowHorizontalPadding = 14.dp,
-            rowGap = 10.dp
-        )
-        RowDensity.COMPACT -> SubDebtMetrics(
-            density = density,
-            rowVerticalPadding = 10.dp,
-            rowHorizontalPadding = 12.dp,
-            rowGap = 6.dp
-        )
-    }
+    fun forDensity(density: RowDensity): SubDebtMetrics =
+        when (density) {
+            RowDensity.COMFORTABLE ->
+                SubDebtMetrics(
+                    density = density,
+                    rowVerticalPadding = 14.dp,
+                    rowHorizontalPadding = 14.dp,
+                    rowGap = 10.dp,
+                )
+            RowDensity.COMPACT ->
+                SubDebtMetrics(
+                    density = density,
+                    rowVerticalPadding = 10.dp,
+                    rowHorizontalPadding = 12.dp,
+                    rowGap = 6.dp,
+                )
+        }
 }

@@ -10,7 +10,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 class ReminderReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent?) {
+    override fun onReceive(
+        context: Context,
+        intent: Intent?,
+    ) {
         val action = intent?.action ?: return
         val app = context.applicationContext as? SubDebtApplication ?: return
         val pendingResult = goAsync()
@@ -29,7 +32,8 @@ class ReminderReceiver : BroadcastReceiver() {
                         Intent.ACTION_BOOT_COMPLETED,
                         Intent.ACTION_MY_PACKAGE_REPLACED,
                         Intent.ACTION_TIME_CHANGED,
-                        Intent.ACTION_TIMEZONE_CHANGED -> {
+                        Intent.ACTION_TIMEZONE_CHANGED,
+                        -> {
                             ReminderRepairWorker.enqueue(context)
                         }
                     }

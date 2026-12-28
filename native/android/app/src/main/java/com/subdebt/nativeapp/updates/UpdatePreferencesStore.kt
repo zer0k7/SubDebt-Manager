@@ -20,14 +20,16 @@ data class UpdatePreferences(
     val lastAttemptEpochMs: Long? = null,
     val lastSuccessEpochMs: Long? = null,
     val skippedReleaseKey: String? = null,
-    val lastSeenVersionCode: Long = 0L
+    val lastSeenVersionCode: Long = 0L,
 )
 
 private val Context.updatePrefsDataStore: DataStore<Preferences> by preferencesDataStore(
-    name = "subdebt_update_prefs"
+    name = "subdebt_update_prefs",
 )
 
-class UpdatePreferencesStore(private val context: Context) {
+class UpdatePreferencesStore(
+    private val context: Context,
+) {
     private object Keys {
         val SOURCE = stringPreferencesKey("preferred_source")
         val AUTO_CHECK = booleanPreferencesKey("auto_check_enabled")
@@ -39,18 +41,19 @@ class UpdatePreferencesStore(private val context: Context) {
         val LAST_SEEN_VER = longPreferencesKey("last_seen_version_code")
     }
 
-    val flow: Flow<UpdatePreferences> = context.updatePrefsDataStore.data.map { p ->
-        UpdatePreferences(
-            preferredSource = UpdateSource.fromKey(p[Keys.SOURCE]),
-            autoCheckEnabled = p[Keys.AUTO_CHECK] ?: false,
-            githubEtag = p[Keys.ETAG],
-            cachedReleaseJson = p[Keys.CACHED_JSON],
-            lastAttemptEpochMs = p[Keys.LAST_ATTEMPT],
-            lastSuccessEpochMs = p[Keys.LAST_SUCCESS],
-            skippedReleaseKey = p[Keys.SKIPPED_KEY],
-            lastSeenVersionCode = p[Keys.LAST_SEEN_VER] ?: 0L
-        )
-    }
+    val flow: Flow<UpdatePreferences> =
+        context.updatePrefsDataStore.data.map { p ->
+            UpdatePreferences(
+                preferredSource = UpdateSource.fromKey(p[Keys.SOURCE]),
+                autoCheckEnabled = p[Keys.AUTO_CHECK] ?: false,
+                githubEtag = p[Keys.ETAG],
+                cachedReleaseJson = p[Keys.CACHED_JSON],
+                lastAttemptEpochMs = p[Keys.LAST_ATTEMPT],
+                lastSuccessEpochMs = p[Keys.LAST_SUCCESS],
+                skippedReleaseKey = p[Keys.SKIPPED_KEY],
+                lastSeenVersionCode = p[Keys.LAST_SEEN_VER] ?: 0L,
+            )
+        }
 
     suspend fun snapshot(): UpdatePreferences = flow.first()
 
@@ -66,7 +69,11 @@ class UpdatePreferencesStore(private val context: Context) {
         context.updatePrefsDataStore.edit { it[Keys.LAST_ATTEMPT] = epochMs }
     }
 
-    suspend fun recordSuccess(epochMs: Long, etag: String?, cachedJson: String?) {
+    suspend fun recordSuccess(
+        epochMs: Long,
+        etag: String?,
+        cachedJson: String?,
+    ) {
         context.updatePrefsDataStore.edit {
             it[Keys.LAST_ATTEMPT] = epochMs
             it[Keys.LAST_SUCCESS] = epochMs

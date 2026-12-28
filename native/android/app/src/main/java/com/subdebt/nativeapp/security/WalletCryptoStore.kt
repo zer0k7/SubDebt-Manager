@@ -15,10 +15,12 @@ data class SealedSecretEnvelope(
     val ciphertextB64: String,
     val ivB64: String,
     val keyAlias: String,
-    val aadVersion: Int
+    val aadVersion: Int,
 )
 
-class WalletKeyUnavailableException(message: String) : Exception(message)
+class WalletKeyUnavailableException(
+    message: String,
+) : Exception(message)
 
 object WalletCryptoStore {
     const val KEY_ALIAS_FIELDS = "subdebt_wallet_v1"
@@ -31,7 +33,7 @@ object WalletCryptoStore {
         plaintext: ByteArray,
         aadContext: String,
         keyAlias: String = KEY_ALIAS_FIELDS,
-        aadVersion: Int = 1
+        aadVersion: Int = 1,
     ): SealedSecretEnvelope {
         val key = getOrCreateKey(keyAlias)
         val cipher = Cipher.getInstance(TRANSFORMATION)
@@ -42,14 +44,18 @@ object WalletCryptoStore {
             ciphertextB64 = Base64.getEncoder().encodeToString(ciphertext),
             ivB64 = Base64.getEncoder().encodeToString(cipher.iv),
             keyAlias = keyAlias,
-            aadVersion = aadVersion
+            aadVersion = aadVersion,
         )
     }
 
-    fun open(envelope: SealedSecretEnvelope, aadContext: String): ByteArray {
+    fun open(
+        envelope: SealedSecretEnvelope,
+        aadContext: String,
+    ): ByteArray {
         val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
-        val key = keyStore.getKey(envelope.keyAlias, null) as? SecretKey
-            ?: throw WalletKeyUnavailableException("Device key is missing. Ciphertext preserved safely.")
+        val key =
+            keyStore.getKey(envelope.keyAlias, null) as? SecretKey
+                ?: throw WalletKeyUnavailableException("Device key is missing. Ciphertext preserved safely.")
         try {
             val cipher = Cipher.getInstance(TRANSFORMATION)
             val iv = Base64.getDecoder().decode(envelope.ivB64)
@@ -68,15 +74,16 @@ object WalletCryptoStore {
         val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
         (keyStore.getKey(alias, null) as? SecretKey)?.let { return it }
         val keyGen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
-        val spec = KeyGenParameterSpec.Builder(
-            alias,
-            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
-        )
-            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-            .setKeySize(256)
-            .setRandomizedEncryptionRequired(true)
-            .build()
+        val spec =
+            KeyGenParameterSpec
+                .Builder(
+                    alias,
+                    KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+                ).setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256)
+                .setRandomizedEncryptionRequired(true)
+                .build()
         keyGen.init(spec)
         return keyGen.generateKey()
     }

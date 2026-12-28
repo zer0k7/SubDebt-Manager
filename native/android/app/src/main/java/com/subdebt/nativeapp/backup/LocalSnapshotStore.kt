@@ -17,7 +17,7 @@ data class VerifiedLocalSnapshotMeta(
     val byteSize: Long,
     val sha256Hex: String,
     val dbRevision: Long,
-    val createdAtEpochMs: Long
+    val createdAtEpochMs: Long,
 )
 
 object LocalSnapshotStore {
@@ -36,7 +36,7 @@ object LocalSnapshotStore {
         dbRevision: Long,
         createdAtEpochMs: Long,
         retentionCount: Int = 5,
-        sealOverride: ((ByteArray, String) -> ByteArray)? = null
+        sealOverride: ((ByteArray, String) -> ByteArray)? = null,
     ): VerifiedLocalSnapshotMeta {
         snapshotsDir.mkdirs()
         val fileName = "$snapshotId.snap"
@@ -59,7 +59,7 @@ object LocalSnapshotStore {
         snapshotsDir: File,
         snapshotId: String,
         expectedSha256Hex: String? = null,
-        openOverride: ((ByteArray, String) -> ByteArray)? = null
+        openOverride: ((ByteArray, String) -> ByteArray)? = null,
     ): ByteArray {
         val safeName = "$snapshotId.snap"
         require(!safeName.contains("..")) { "Invalid snapshot ID." }
@@ -72,34 +72,54 @@ object LocalSnapshotStore {
         return openOverride?.invoke(raw, snapshotId) ?: openWithKeystore(raw, snapshotId)
     }
 
-    fun hasRecoverableSnapshotBytes(snapshotsDir: File, snapshotId: String): Boolean {
+    fun hasRecoverableSnapshotBytes(
+        snapshotsDir: File,
+        snapshotId: String,
+    ): Boolean {
         val file = File(snapshotsDir, "$snapshotId.snap")
         return file.exists() && file.length() > 32L
     }
 
-    private fun pruneOldSnapshots(dir: File, keepCount: Int, newestFileName: String) {
+    private fun pruneOldSnapshots(
+        dir: File,
+        keepCount: Int,
+        newestFileName: String,
+    ) {
         if (keepCount <= 0) return
-        val files = dir.listFiles { f -> f.isFile && f.name.endsWith(".snap") }
-            ?.sortedByDescending { it.lastModified() }
-            ?: return
+        val files =
+            dir
+                .listFiles { f -> f.isFile && f.name.endsWith(".snap") }
+                ?.sortedByDescending { it.lastModified() }
+                ?: return
         files.drop(keepCount).forEach { old ->
             if (old.name != newestFileName) old.delete()
         }
     }
 
-    private fun sealWithKeystore(plaintext: ByteArray, snapshotId: String): ByteArray {
+    private fun sealWithKeystore(
+        plaintext: ByteArray,
+        snapshotId: String,
+    ): ByteArray {
         val key = getOrCreateKey()
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key)
         val iv = cipher.iv
-        val header = ByteBuffer.allocate(MAGIC.size + 1 + iv.size).apply {
-            put(MAGIC); put(VERSION); put(iv)
-        }.array()
+        val header =
+            ByteBuffer
+                .allocate(MAGIC.size + 1 + iv.size)
+                .apply {
+                    put(MAGIC)
+                    put(VERSION)
+                    put(iv)
+                }.array()
         cipher.updateAAD(header + snapshotId.toByteArray(Charsets.UTF_8))
         return header + cipher.doFinal(plaintext)
     }
 
-    private fun openWithKeystore(raw: ByteArray, snapshotId: String): ByteArray {
+    private fun openWithKeystore(
+        raw: ByteArray,
+        snapshotId: String,
+    ): ByteArray {
         val headerLen = MAGIC.size + 1 + IV_LEN
         require(raw.size > headerLen + 16) { "Local snapshot file is truncated." }
         val buf = ByteBuffer.wrap(raw)
@@ -110,8 +130,9 @@ object LocalSnapshotStore {
         val ct = ByteArray(buf.remaining()).also { buf.get(it) }
         val header = raw.copyOfRange(0, headerLen)
         val ks = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
-        val key = ks.getKey(KEY_ALIAS_LOCAL_SNAPSHOT, null) as? SecretKey
-            ?: throw IllegalStateException("Local snapshot key unavailable on this installation.")
+        val key =
+            ks.getKey(KEY_ALIAS_LOCAL_SNAPSHOT, null) as? SecretKey
+                ?: throw IllegalStateException("Local snapshot key unavailable on this installation.")
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(GCM_TAG_BITS, iv))
         cipher.updateAAD(header + snapshotId.toByteArray(Charsets.UTF_8))
@@ -123,19 +144,18 @@ object LocalSnapshotStore {
         (ks.getKey(KEY_ALIAS_LOCAL_SNAPSHOT, null) as? SecretKey)?.let { return it }
         val kg = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
         kg.init(
-            KeyGenParameterSpec.Builder(
-                KEY_ALIAS_LOCAL_SNAPSHOT,
-                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
-            )
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            KeyGenParameterSpec
+                .Builder(
+                    KEY_ALIAS_LOCAL_SNAPSHOT,
+                    KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+                ).setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                 .setKeySize(256)
                 .setRandomizedEncryptionRequired(true)
-                .build()
+                .build(),
         )
         return kg.generateKey()
     }
 
-    fun sha256Hex(bytes: ByteArray): String =
-        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+    fun sha256Hex(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 }

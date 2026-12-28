@@ -9,20 +9,26 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 class BackupRestoreReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
+    override fun onReceive(
+        context: Context,
+        intent: Intent,
+    ) {
         val action = intent.action ?: return
         if (
             action != Intent.ACTION_BOOT_COMPLETED &&
             action != Intent.ACTION_MY_PACKAGE_REPLACED &&
             action != Intent.ACTION_TIME_CHANGED &&
             action != Intent.ACTION_TIMEZONE_CHANGED
-        ) return
-
-        val pending = goAsync()
-        val app = context.applicationContext as? SubDebtApplication ?: run {
-            pending.finish()
+        ) {
             return
         }
+
+        val pending = goAsync()
+        val app =
+            context.applicationContext as? SubDebtApplication ?: run {
+                pending.finish()
+                return
+            }
         CoroutineScope(Dispatchers.IO).launch {
             runCatching {
                 val prefs = app.backupPreferencesStore.snapshot()

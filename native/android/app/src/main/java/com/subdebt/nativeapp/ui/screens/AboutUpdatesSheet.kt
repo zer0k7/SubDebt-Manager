@@ -55,7 +55,7 @@ fun AboutUpdatesSheet(
     onShowWhatsNewOpened: () -> Unit,
     onShowTelegramHomeAgain: () -> Unit,
     onTelegramOpened: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     if (!isOpen) return
     val palette = SubDebtThemeDefaults.palette
@@ -69,7 +69,11 @@ fun AboutUpdatesSheet(
 
     AdaptiveEditorScaffold(onDismissRequest = onDismiss, tabletopHeader = stringResource(R.string.telegram_about_title)) {
         Text("SubDebt Manager", style = MaterialTheme.typography.titleLarge, color = palette.textPrimary)
-        Text("Version ${updateState.installedVersionName} · ${updateState.status.label}", style = MaterialTheme.typography.bodyMedium, color = palette.textSecondary)
+        Text(
+            "Version ${updateState.installedVersionName} · ${updateState.status.label}",
+            style = MaterialTheme.typography.bodyMedium,
+            color = palette.textSecondary,
+        )
         updateState.message?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = palette.accent) }
         Spacer(modifier = Modifier.height(10.dp))
 
@@ -78,15 +82,24 @@ fun AboutUpdatesSheet(
             onClick = onCheckNow,
             enabled = !updateState.isBusy,
             loading = updateState.isBusy,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         )
 
         updateState.candidate?.let { cand ->
-            if (updateState.status == UpdateStatus.AVAILABLE_INSTALLABLE || updateState.status == UpdateStatus.RELEASE_PUBLISHED_INFO_ONLY) {
+            if (updateState.status == UpdateStatus.AVAILABLE_INSTALLABLE ||
+                updateState.status == UpdateStatus.RELEASE_PUBLISHED_INFO_ONLY
+            ) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Column(
-                    modifier = Modifier.fillMaxWidth().background(palette.surface, shape).border(BorderStroke(1.dp, palette.divider), shape).padding(metrics.cardPadding),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .background(
+                                palette.surface,
+                                shape,
+                            ).border(BorderStroke(1.dp, palette.divider), shape)
+                            .padding(metrics.cardPadding),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text("v${cand.versionName}", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
                     Text(cand.plainNotes, style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
@@ -95,10 +108,15 @@ fun AboutUpdatesSheet(
                             SubDebtButton(
                                 text = if (cand.isInstallableForThisBuild) "Open release" else "View release",
                                 onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } },
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f),
                             )
                         }
-                        SubDebtButton("Skip version", onSkipCandidate, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.weight(1f))
+                        SubDebtButton(
+                            "Skip version",
+                            onSkipCandidate,
+                            variant = SubDebtButtonVariant.SECONDARY,
+                            modifier = Modifier.weight(1f),
+                        )
                     }
                 }
             }
@@ -112,19 +130,23 @@ fun AboutUpdatesSheet(
                     selected = updateState.effectiveSource == src,
                     onClick = { onSelectSource(src) },
                     label = { Text(src.label) },
-                    modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget)
+                    modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget),
                 )
             }
         }
         Row(
             modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = metrics.minTouchTarget),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text("Automatic foreground check (24h)", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
             Switch(checked = updateState.autoCheckEnabled, onCheckedChange = onToggleAutoCheck)
         }
-        Text("Contacts only the selected source at most once per day after unlock. Default is manual.", style = MaterialTheme.typography.labelSmall, color = palette.textTertiary)
+        Text(
+            "Contacts only the selected source at most once per day after unlock. Default is manual.",
+            style = MaterialTheme.typography.labelSmall,
+            color = palette.textTertiary,
+        )
 
         Spacer(modifier = Modifier.height(8.dp))
         SubDebtButton(
@@ -134,12 +156,19 @@ fun AboutUpdatesSheet(
                 if (showWhatsNew) onShowWhatsNewOpened()
             },
             variant = SubDebtButtonVariant.SECONDARY,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         )
         if (showWhatsNew) {
             Column(
-                modifier = Modifier.fillMaxWidth().background(palette.surface, shape).border(BorderStroke(1.dp, palette.divider), shape).padding(metrics.cardPadding),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .background(
+                            palette.surface,
+                            shape,
+                        ).border(BorderStroke(1.dp, palette.divider), shape)
+                        .padding(metrics.cardPadding),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 bundled.highlights.forEach { h -> Text("• $h", style = MaterialTheme.typography.bodySmall, color = palette.textPrimary) }
                 Spacer(modifier = Modifier.height(4.dp))
@@ -147,7 +176,7 @@ fun AboutUpdatesSheet(
                     text = stringResource(R.string.telegram_follow_updates),
                     onClick = { if (TelegramLinkLauncher.openChannel(context)) onTelegramOpened() },
                     variant = SubDebtButtonVariant.SECONDARY,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
@@ -157,13 +186,19 @@ fun AboutUpdatesSheet(
             text = if (showDetails) "Hide technical details" else "Show technical details",
             onClick = { showDetails = !showDetails },
             variant = SubDebtButtonVariant.SECONDARY,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         )
         if (showDetails) {
             Text(
-                text = "Package: ${updateState.installedPackage}\nVersion code: ${updateState.installedVersionCode}\nDistribution: ${updateState.distribution.label}\nLast successful check: ${updateState.lastSuccessEpochMs?.toString() ?: "Never"}",
+                text =
+                    listOf(
+                        "Package: ${updateState.installedPackage}",
+                        "Version code: ${updateState.installedVersionCode}",
+                        "Distribution: ${updateState.distribution.label}",
+                        "Last successful check: ${updateState.lastSuccessEpochMs?.toString() ?: "Never"}",
+                    ).joinToString("\n"),
                 style = MaterialTheme.typography.labelSmall,
-                color = palette.textTertiary
+                color = palette.textTertiary,
             )
         }
 
@@ -171,15 +206,28 @@ fun AboutUpdatesSheet(
         HorizontalDivider(color = palette.divider)
         Spacer(modifier = Modifier.height(10.dp))
         Text("Community", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
-        Text("${OfficialLinks.TELEGRAM_CHANNEL_NAME} (${OfficialLinks.TELEGRAM_HANDLE}) — ${OfficialLinks.TELEGRAM_PURPOSE}", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+        Text(
+            "${OfficialLinks.TELEGRAM_CHANNEL_NAME} (${OfficialLinks.TELEGRAM_HANDLE}) — ${OfficialLinks.TELEGRAM_PURPOSE}",
+            style = MaterialTheme.typography.labelSmall,
+            color = palette.textSecondary,
+        )
         Spacer(modifier = Modifier.height(6.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SubDebtButton(stringResource(R.string.telegram_join_action), { if (TelegramLinkLauncher.openChannel(context)) onTelegramOpened() }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.weight(1.2f))
-            SubDebtButton(stringResource(R.string.telegram_copy_link), { TelegramLinkLauncher.copyLink(context) }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.weight(1f))
+            SubDebtButton(stringResource(R.string.telegram_join_action), {
+                if (TelegramLinkLauncher.openChannel(context)) onTelegramOpened()
+            }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.weight(1.2f))
+            SubDebtButton(stringResource(R.string.telegram_copy_link), {
+                TelegramLinkLauncher.copyLink(context)
+            }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.weight(1f))
         }
         if (showTelegramHomeToggle) {
             Spacer(modifier = Modifier.height(6.dp))
-            SubDebtButton(stringResource(R.string.telegram_show_home_card), onShowTelegramHomeAgain, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
+            SubDebtButton(
+                stringResource(R.string.telegram_show_home_card),
+                onShowTelegramHomeAgain,
+                variant = SubDebtButtonVariant.SECONDARY,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
         Spacer(modifier = Modifier.height(10.dp))
         SubDebtButton("Close", onDismiss, modifier = Modifier.fillMaxWidth())

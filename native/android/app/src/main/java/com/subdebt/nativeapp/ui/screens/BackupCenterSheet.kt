@@ -51,30 +51,35 @@ fun BackupCenterSheet(
     onCommitRestore: (String) -> Unit,
     onClearRestore: () -> Unit,
     onCommitLegacyMerge: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     if (!isOpen) return
     val palette = SubDebtThemeDefaults.palette
     val context = LocalContext.current
 
-    val restorePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            runCatching {
-                context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            }.getOrNull()?.let { onStageRestoreBytes(it) }
+    val restorePicker =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                }.getOrNull()?.let { onStageRestoreBytes(it) }
+            }
         }
-    }
 
     AdaptiveEditorScaffold(onDismissRequest = onDismiss, tabletopHeader = "Backups & restore") {
         Text("Backups & restore", style = MaterialTheme.typography.titleLarge, color = palette.textPrimary)
-        Text("One portable SDAR v2 recovery path across Drive, daily folder backups, and manual exports.", style = MaterialTheme.typography.labelSmall, color = palette.textTertiary)
+        Text(
+            "One portable SDAR v2 recovery path across Drive, daily folder backups, and manual exports.",
+            style = MaterialTheme.typography.labelSmall,
+            color = palette.textTertiary,
+        )
         Spacer(modifier = Modifier.height(10.dp))
 
         RecoverySetupCard(
             prefs = state.prefs,
             onSetupRecovery = onSetupRecovery,
             onRotatePassphrase = onRotatePassphrase,
-            onRefreshWalletBundle = onRefreshWalletBundle
+            onRefreshWalletBundle = onRefreshWalletBundle,
         )
         Spacer(modifier = Modifier.height(10.dp))
 
@@ -85,7 +90,7 @@ fun BackupCenterSheet(
             onRefreshList = onRefreshDrive,
             onUpdateSchedule = onUpdateDriveSchedule,
             onRestoreSnapshot = onRestoreDriveSnapshot,
-            onDisconnect = onDisconnectDrive
+            onDisconnect = onDisconnectDrive,
         )
         Spacer(modifier = Modifier.height(10.dp))
 
@@ -94,32 +99,52 @@ fun BackupCenterSheet(
             verifiedRunCount = state.folderRuns.count { it.status == "succeeded" || it.status == "verified" },
             onChooseFolder = onChooseFolder,
             onBackUpNow = onFolderBackUpNow,
-            onUpdateSchedule = onUpdateFolderSchedule
+            onUpdateSchedule = onUpdateFolderSchedule,
         )
         Spacer(modifier = Modifier.height(10.dp))
 
         HorizontalDivider(color = palette.divider)
         Spacer(modifier = Modifier.height(10.dp))
         Text("Manual portable export & local safety copy", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
             Text("Include prepared wallet bundle", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
             Switch(state.includeWallet, onSetIncludeWallet)
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SubDebtButton("Export SDAR v2", onPreparePortable, modifier = Modifier.weight(1f))
-            SubDebtButton("Private snapshot", onCreateDeviceSnapshot, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.weight(1f))
+            SubDebtButton(
+                "Private snapshot",
+                onCreateDeviceSnapshot,
+                variant = SubDebtButtonVariant.SECONDARY,
+                modifier = Modifier.weight(1f),
+            )
         }
-        Text("Private snapshots stay on this installation only (${state.snapshots.size} recorded).", style = MaterialTheme.typography.labelSmall, color = palette.textTertiary)
+        Text(
+            "Private snapshots stay on this installation only (${state.snapshots.size} recorded).",
+            style = MaterialTheme.typography.labelSmall,
+            color = palette.textTertiary,
+        )
 
         Spacer(modifier = Modifier.height(10.dp))
         HorizontalDivider(color = palette.divider)
         Spacer(modifier = Modifier.height(10.dp))
         Text("Restore or import legacy backup", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
-        SubDebtButton("Choose backup file (.sdbk / .json)", { restorePicker.launch(arrayOf("*/*")) }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
+        SubDebtButton("Choose backup file (.sdbk / .json)", {
+            restorePicker.launch(arrayOf("*/*"))
+        }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
 
         if (state.needsRestorePassphrase) {
             Spacer(modifier = Modifier.height(6.dp))
-            SubDebtTextField(state.restorePassphrase, onUpdateRestorePassphrase, "Enter recovery passphrase", visualTransformation = PasswordVisualTransformation())
+            SubDebtTextField(
+                state.restorePassphrase,
+                onUpdateRestorePassphrase,
+                "Enter recovery passphrase",
+                visualTransformation = PasswordVisualTransformation(),
+            )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SubDebtButton("Unlock & preview", onDecryptRestore, modifier = Modifier.weight(1f))
                 SubDebtButton("Cancel", onClearRestore, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.weight(0.7f))
@@ -128,18 +153,36 @@ fun BackupCenterSheet(
 
         if (state.legacySdabBytes != null) {
             Spacer(modifier = Modifier.height(6.dp))
-            Text("Legacy SDAB file detected (Only on this installation).", style = MaterialTheme.typography.labelSmall, color = palette.payable)
-            SubDebtButton("Convert copy to portable SDAR v2", onConvertLegacySdab, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
+            Text(
+                "Legacy SDAB file detected (Only on this installation).",
+                style = MaterialTheme.typography.labelSmall,
+                color = palette.payable,
+            )
+            SubDebtButton(
+                "Convert copy to portable SDAR v2",
+                onConvertLegacySdab,
+                variant = SubDebtButtonVariant.SECONDARY,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
 
         state.restorePreview?.let { prev ->
             Spacer(modifier = Modifier.height(8.dp))
-            Text("Schema v${prev.schemaVersion} (rev ${prev.dbRevision}): ${prev.peopleCount} people, ${prev.accountsCount} accounts, ${prev.eventsCount} events, ${prev.plansCount} plans, ${prev.receiptsCount} receipts, ${prev.walletItemsCount} wallet, ${prev.operationsCount} ops. Conflicts: ${prev.conflictCount}.", style = MaterialTheme.typography.bodySmall, color = palette.textPrimary)
+            Text(
+                "Schema v${prev.schemaVersion} (rev ${prev.dbRevision}): ${prev.peopleCount} people, ${prev.accountsCount} accounts, ${prev.eventsCount} events, ${prev.plansCount} plans, ${prev.receiptsCount} receipts, ${prev.walletItemsCount} wallet, ${prev.operationsCount} ops. Conflicts: ${prev.conflictCount}.",
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.textPrimary,
+            )
             prev.warnings.forEach { w -> Text("• $w", style = MaterialTheme.typography.labelSmall, color = palette.payable) }
             if (prev.hasFullTables) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SubDebtButton("Merge safely", { onCommitRestore("merge") }, modifier = Modifier.weight(1f))
-                    SubDebtButton("Replace all", { onCommitRestore("replace") }, variant = SubDebtButtonVariant.DESTRUCTIVE, modifier = Modifier.weight(1f))
+                    SubDebtButton(
+                        "Replace all",
+                        { onCommitRestore("replace") },
+                        variant = SubDebtButtonVariant.DESTRUCTIVE,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
             SubDebtButton("Cancel restore", onClearRestore, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
@@ -147,7 +190,11 @@ fun BackupCenterSheet(
 
         state.legacyPreview?.let { p ->
             Spacer(modifier = Modifier.height(6.dp))
-            Text("Legacy Expo v${p.sourceVersion}: ${p.accountsCount} accounts, ${p.expensesCount} expenses, ${p.debtsCount} debts, ${p.creditsCount} credits, ${p.subscriptionsCount} plans, ${p.walletItemsCount} wallet.", style = MaterialTheme.typography.bodySmall, color = palette.textPrimary)
+            Text(
+                "Legacy Expo v${p.sourceVersion}: ${p.accountsCount} accounts, ${p.expensesCount} expenses, ${p.debtsCount} debts, ${p.creditsCount} credits, ${p.subscriptionsCount} plans, ${p.walletItemsCount} wallet.",
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.textPrimary,
+            )
             p.warnings.forEach { w -> Text("• $w", style = MaterialTheme.typography.labelSmall, color = palette.payable) }
             SubDebtButton("Merge legacy backup", onCommitLegacyMerge, modifier = Modifier.fillMaxWidth())
         }

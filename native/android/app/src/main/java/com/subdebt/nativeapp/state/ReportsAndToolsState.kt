@@ -10,11 +10,13 @@ import com.subdebt.nativeapp.data.DomainPersonStatement
 import com.subdebt.nativeapp.data.DomainReceiptAttachment
 import com.subdebt.nativeapp.data.DomainReportSnapshot
 
-enum class SpendTab(val label: String) {
+enum class SpendTab(
+    val label: String,
+) {
     DAILY("Daily"),
     CALENDAR("Calendar"),
     INSIGHTS("Insights"),
-    ALL("All")
+    ALL("All"),
 }
 
 data class SpendDiaryUiState(
@@ -24,7 +26,7 @@ data class SpendDiaryUiState(
     val dailyDiary: DomainDailyDiarySnapshot? = null,
     val report: DomainReportSnapshot? = null,
     val isLoading: Boolean = false,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
 )
 
 data class ToolsUiState(
@@ -44,7 +46,7 @@ data class ToolsUiState(
     val fxRateInput: String = "",
     val fxConvertedText: String? = null,
     val savedFxRates: List<DomainManualFxRate> = emptyList(),
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
 )
 
 data class ReportsExportUiState(
@@ -60,11 +62,11 @@ data class ReportsExportUiState(
     val lastImportResult: DomainCsvImportResult? = null,
     val isBusy: Boolean = false,
     val statusMessage: String? = null,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
 )
 
 data class ReceiptsUiState(
     val forEventId: String? = null,
     val attachments: List<DomainReceiptAttachment> = emptyList(),
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
 )

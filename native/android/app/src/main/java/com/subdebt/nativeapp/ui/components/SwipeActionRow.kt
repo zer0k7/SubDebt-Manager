@@ -39,7 +39,7 @@ fun SwipeActionRow(
     actionLabel: String,
     onAction: () -> Unit,
     modifier: Modifier = Modifier,
-    content: @Composable () -> Unit
+    content: @Composable () -> Unit,
 ) {
     val palette = SubDebtThemeDefaults.palette
     val metrics = SubDebtThemeDefaults.metrics
@@ -56,52 +56,68 @@ fun SwipeActionRow(
     val animatedOffset by animateFloatAsState(
         targetValue = if (dragOffset != 0f) dragOffset else targetOffset,
         animationSpec = SubDebtMotion.settleSpring(motion.reduceMotion),
-        label = "swipe_reveal"
+        label = "swipe_reveal",
     )
 
     Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .semantics {
-                customActions = listOf(CustomAccessibilityAction(actionLabel) { onAction(); true })
-            }
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .semantics {
+                    customActions =
+                        listOf(
+                            CustomAccessibilityAction(actionLabel) {
+                                onAction()
+                                true
+                            },
+                        )
+                },
     ) {
         if (isRevealed || dragOffset != 0f) {
             Row(
-                modifier = Modifier
-                    .align(if (isRtl) Alignment.CenterStart else Alignment.CenterEnd)
-                    .padding(horizontal = 4.dp),
+                modifier =
+                    Modifier
+                        .align(if (isRtl) Alignment.CenterStart else Alignment.CenterEnd)
+                        .padding(horizontal = 4.dp),
                 horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 TextButton(
-                    onClick = { isRevealed = false; dragOffset = 0f; onAction() },
-                    modifier = Modifier.defaultMinSize(minWidth = metrics.minTouchTarget, minHeight = metrics.minTouchTarget)
+                    onClick = {
+                        isRevealed = false
+                        dragOffset = 0f
+                        onAction()
+                    },
+                    modifier = Modifier.defaultMinSize(minWidth = metrics.minTouchTarget, minHeight = metrics.minTouchTarget),
                 ) {
                     Text(actionLabel, color = palette.accent)
                 }
             }
         }
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .offset { IntOffset(animatedOffset.roundToInt(), 0) }
-                .pointerInput(isRtl, revealWidthPx) {
-                    detectHorizontalDragGestures(
-                        onDragCancel = { dragOffset = 0f; isRevealed = false },
-                        onDragEnd = {
-                            val progress = kotlin.math.abs(dragOffset) / revealWidthPx
-                            val shouldReveal = progress >= SubDebtMotion.SWIPE_REVEAL_THRESHOLD_FRACTION
-                            if (shouldReveal && !isRevealed) SubDebtMotion.tickOnce(haptics, motion.reduceMotion)
-                            isRevealed = shouldReveal
-                            dragOffset = 0f
-                        },
-                        onHorizontalDrag = { _, delta ->
-                            val next = dragOffset + delta
-                            dragOffset = if (isRtl) next.coerceIn(0f, revealWidthPx) else next.coerceIn(-revealWidthPx, 0f)
-                        }
-                    )
-                }
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .offset { IntOffset(animatedOffset.roundToInt(), 0) }
+                    .pointerInput(isRtl, revealWidthPx) {
+                        detectHorizontalDragGestures(
+                            onDragCancel = {
+                                dragOffset = 0f
+                                isRevealed = false
+                            },
+                            onDragEnd = {
+                                val progress = kotlin.math.abs(dragOffset) / revealWidthPx
+                                val shouldReveal = progress >= SubDebtMotion.SWIPE_REVEAL_THRESHOLD_FRACTION
+                                if (shouldReveal && !isRevealed) SubDebtMotion.tickOnce(haptics, motion.reduceMotion)
+                                isRevealed = shouldReveal
+                                dragOffset = 0f
+                            },
+                            onHorizontalDrag = { _, delta ->
+                                val next = dragOffset + delta
+                                dragOffset = if (isRtl) next.coerceIn(0f, revealWidthPx) else next.coerceIn(-revealWidthPx, 0f)
+                            },
+                        )
+                    },
         ) {
             content()
         }

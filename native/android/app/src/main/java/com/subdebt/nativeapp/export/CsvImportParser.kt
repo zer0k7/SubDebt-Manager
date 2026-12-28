@@ -4,7 +4,10 @@ import com.subdebt.nativeapp.data.DomainCsvImportRow
 import java.security.MessageDigest
 
 object CsvImportParser {
-    fun parseLines(rawCsv: String, defaultCurrency: String = "INR"): List<DomainCsvImportRow> {
+    fun parseLines(
+        rawCsv: String,
+        defaultCurrency: String = "INR",
+    ): List<DomainCsvImportRow> {
         val records = splitRfc4180(rawCsv)
         if (records.size <= 1) return emptyList()
         val header = records.first().map { it.trim().lowercase() }
@@ -19,11 +22,44 @@ object CsvImportParser {
         return records.drop(1).mapIndexedNotNull { idx, cols ->
             if (cols.all { it.isBlank() }) return@mapIndexedNotNull null
             val date = cols.getOrNull(dateIdx).orEmpty().trim()
-            val kind = cols.getOrNull(typeIdx).orEmpty().trim().ifBlank { "expense" }
-            val cat = cols.getOrNull(catIdx).orEmpty().trim().ifBlank { "General" }
-            val amtRaw = cols.getOrNull(amtIdx).orEmpty().trim().removePrefix("-")
-            val cur = if (curIdx >= 0) cols.getOrNull(curIdx).orEmpty().trim().ifBlank { defaultCurrency } else defaultCurrency
-            val note = if (noteIdx >= 0) cols.getOrNull(noteIdx)?.trim()?.removePrefix("'")?.takeIf { it.isNotBlank() } else null
+            val kind =
+                cols
+                    .getOrNull(typeIdx)
+                    .orEmpty()
+                    .trim()
+                    .ifBlank { "expense" }
+            val cat =
+                cols
+                    .getOrNull(catIdx)
+                    .orEmpty()
+                    .trim()
+                    .ifBlank { "General" }
+            val amtRaw =
+                cols
+                    .getOrNull(amtIdx)
+                    .orEmpty()
+                    .trim()
+                    .removePrefix("-")
+            val cur =
+                if (curIdx >= 0) {
+                    cols
+                        .getOrNull(curIdx)
+                        .orEmpty()
+                        .trim()
+                        .ifBlank { defaultCurrency }
+                } else {
+                    defaultCurrency
+                }
+            val note =
+                if (noteIdx >= 0) {
+                    cols
+                        .getOrNull(noteIdx)
+                        ?.trim()
+                        ?.removePrefix("'")
+                        ?.takeIf { it.isNotBlank() }
+                } else {
+                    null
+                }
             val ref = if (refIdx >= 0) cols.getOrNull(refIdx)?.trim().orEmpty() else ""
             val rowKey = if (ref.isNotBlank()) ref else sha256Short("$idx|$date|$kind|$cat|$amtRaw|$cur|${note.orEmpty()}")
             DomainCsvImportRow(rowKey, date, kind, cur.uppercase(), amtRaw, cat, note)
@@ -40,15 +76,28 @@ object CsvImportParser {
             val ch = input[i]
             if (inQuotes) {
                 if (ch == '"') {
-                    if (i + 1 < input.length && input[i + 1] == '"') { field.append('"'); i++ } else inQuotes = false
+                    if (i + 1 < input.length && input[i + 1] == '"') {
+                        field.append('"')
+                        i++
+                    } else {
+                        inQuotes = false
+                    }
                 } else {
                     field.append(ch)
                 }
             } else {
                 when (ch) {
                     '"' -> inQuotes = true
-                    ',' -> { currentRow.add(field.toString()); field.clear() }
-                    '\n' -> { currentRow.add(field.toString()); field.clear(); rows.add(currentRow.toList()); currentRow.clear() }
+                    ',' -> {
+                        currentRow.add(field.toString())
+                        field.clear()
+                    }
+                    '\n' -> {
+                        currentRow.add(field.toString())
+                        field.clear()
+                        rows.add(currentRow.toList())
+                        currentRow.clear()
+                    }
                     '\r' -> Unit
                     else -> field.append(ch)
                 }

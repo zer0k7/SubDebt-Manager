@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -45,11 +44,12 @@ import com.subdebt.nativeapp.ui.adaptive.LocalAdaptiveSpec
 import com.subdebt.nativeapp.ui.theme.SubDebtThemeDefaults
 
 object TelegramLinkLauncher {
-    fun openChannel(context: Context): Boolean = runCatching {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(OfficialLinks.TELEGRAM_PUBLIC_URL))
-        context.startActivity(intent)
-        true
-    }.getOrDefault(false)
+    fun openChannel(context: Context): Boolean =
+        runCatching {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(OfficialLinks.TELEGRAM_PUBLIC_URL))
+            context.startActivity(intent)
+            true
+        }.getOrDefault(false)
 
     fun copyLink(context: Context) {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
@@ -60,7 +60,7 @@ object TelegramLinkLauncher {
 @Composable
 fun TelegramHomeUpdateCard(
     onOpened: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     val palette = SubDebtThemeDefaults.palette
     val metrics = SubDebtThemeDefaults.metrics
@@ -83,39 +83,50 @@ fun TelegramHomeUpdateCard(
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(palette.surface, shape)
-            .border(BorderStroke(1.dp, palette.divider), shape)
-            .padding(metrics.cardPadding),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .background(palette.surface, shape)
+                .border(BorderStroke(1.dp, palette.divider), shape)
+                .padding(metrics.cardPadding),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .background(Color(0x1A229ED9), RoundedCornerShape(10.dp)),
-                contentAlignment = Alignment.Center
+                modifier =
+                    Modifier
+                        .size(40.dp)
+                        .background(Color(0x1A229ED9), RoundedCornerShape(10.dp)),
+                contentAlignment = Alignment.Center,
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.ic_brand_telegram),
                     contentDescription = OfficialLinks.TELEGRAM_CHANNEL_NAME,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(24.dp),
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.telegram_card_title), style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
-                Text("${stringResource(R.string.telegram_card_subtitle)} · ${OfficialLinks.TELEGRAM_HANDLE}", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                Text(
+                    stringResource(R.string.telegram_card_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.textPrimary,
+                )
+                Text(
+                    "${stringResource(R.string.telegram_card_subtitle)} · ${OfficialLinks.TELEGRAM_HANDLE}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = palette.textSecondary,
+                )
             }
             IconButton(
                 onClick = onDismiss,
-                modifier = Modifier
-                    .defaultMinSize(minWidth = metrics.minTouchTarget, minHeight = metrics.minTouchTarget)
-                    .semantics { contentDescription = dismissDesc }
+                modifier =
+                    Modifier
+                        .defaultMinSize(minWidth = metrics.minTouchTarget, minHeight = metrics.minTouchTarget)
+                        .semantics { contentDescription = dismissDesc },
             ) {
                 Icon(Icons.Outlined.Close, contentDescription = null, tint = palette.textTertiary)
             }
@@ -130,26 +141,26 @@ fun TelegramHomeUpdateCard(
                     fallbackMessage = copiedMsg
                 },
                 variant = SubDebtButtonVariant.SECONDARY,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             )
         } else if (spec.isVeryNarrow) {
             SubDebtButton(
                 text = stringResource(R.string.telegram_join_action),
                 onClick = triggerOpen,
                 variant = SubDebtButtonVariant.SECONDARY,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             )
         } else {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(OfficialLinks.TELEGRAM_CHANNEL_NAME, style = MaterialTheme.typography.labelSmall, color = palette.textTertiary)
                 SubDebtButton(
                     text = stringResource(R.string.telegram_join_action),
                     onClick = triggerOpen,
-                    variant = SubDebtButtonVariant.SECONDARY
+                    variant = SubDebtButtonVariant.SECONDARY,
                 )
             }
         }

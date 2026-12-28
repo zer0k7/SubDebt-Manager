@@ -33,53 +33,57 @@ import com.subdebt.nativeapp.ui.util.DisplayFormatters
 fun PersonRow(
     item: DomainPersonListItem,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val palette = SubDebtThemeDefaults.palette
     val metrics = SubDebtThemeDefaults.metrics
     val shape = RoundedCornerShape(metrics.radiusMedium)
     val primaryBalance = item.balances.firstOrNull()
 
-    val directionLabel = when (primaryBalance?.status) {
-        DomainBalanceStatus.YOU_WILL_GET -> "You’ll get"
-        DomainBalanceStatus.YOU_WILL_PAY -> "You’ll pay"
-        DomainBalanceStatus.BALANCED_WITH_OPEN_ENTRIES -> primaryBalance.statusLabel
-        DomainBalanceStatus.SETTLED, null -> "Settled"
-    }
+    val directionLabel =
+        when (primaryBalance?.status) {
+            DomainBalanceStatus.YOU_WILL_GET -> "You’ll get"
+            DomainBalanceStatus.YOU_WILL_PAY -> "You’ll pay"
+            DomainBalanceStatus.BALANCED_WITH_OPEN_ENTRIES -> primaryBalance.statusLabel
+            DomainBalanceStatus.SETTLED, null -> "Settled"
+        }
 
-    val amountColor = when (primaryBalance?.status) {
-        DomainBalanceStatus.YOU_WILL_GET -> palette.receivable
-        DomainBalanceStatus.YOU_WILL_PAY -> palette.payable
-        else -> palette.textSecondary
-    }
+    val amountColor =
+        when (primaryBalance?.status) {
+            DomainBalanceStatus.YOU_WILL_GET -> palette.receivable
+            DomainBalanceStatus.YOU_WILL_PAY -> palette.payable
+            else -> palette.textSecondary
+        }
 
-    val dateLine = when {
-        primaryBalance?.nextDueDate != null -> "Due ${DisplayFormatters.formatIsoDate(primaryBalance.nextDueDate)}"
-        item.lastActivityDate != null -> DisplayFormatters.formatIsoDate(item.lastActivityDate)
-        else -> "No entries yet"
-    }
+    val dateLine =
+        when {
+            primaryBalance?.nextDueDate != null -> "Due ${DisplayFormatters.formatIsoDate(primaryBalance.nextDueDate)}"
+            item.lastActivityDate != null -> DisplayFormatters.formatIsoDate(item.lastActivityDate)
+            else -> "No entries yet"
+        }
 
-    val a11yAmount = primaryBalance?.let {
-        DisplayFormatters.formatMinorDisplay(kotlin.math.abs(it.netMinor), it.currency)
-    } ?: ""
+    val a11yAmount =
+        primaryBalance?.let {
+            DisplayFormatters.formatMinorDisplay(kotlin.math.abs(it.netMinor), it.currency)
+        } ?: ""
 
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = metrics.minTouchTarget)
-            .clip(shape)
-            .background(palette.surface, shape)
-            .border(BorderStroke(1.dp, palette.divider), shape)
-            .clickable(onClick = onClick)
-            .semantics {
-                contentDescription = "${item.person.displayName}, $directionLabel $a11yAmount"
-            }
-            .padding(
-                horizontal = metrics.rowHorizontalPadding,
-                vertical = metrics.rowVerticalPadding
-            ),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = metrics.minTouchTarget)
+                .clip(shape)
+                .background(palette.surface, shape)
+                .border(BorderStroke(1.dp, palette.divider), shape)
+                .clickable(onClick = onClick)
+                .semantics {
+                    contentDescription = "${item.person.displayName}, $directionLabel $a11yAmount"
+                }.padding(
+                    horizontal = metrics.rowHorizontalPadding,
+                    vertical = metrics.rowVerticalPadding,
+                ),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -87,19 +91,19 @@ fun PersonRow(
                 style = MaterialTheme.typography.titleMedium,
                 color = palette.textPrimary,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
             Spacer(modifier = Modifier.height(3.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
                     text = dateLine,
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (item.hasOverdue) palette.overdue else palette.textSecondary,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
                 if (item.hasOverdue) {
                     DirectionBadge(label = "Overdue", tone = BadgeTone.OVERDUE)
@@ -110,7 +114,7 @@ fun PersonRow(
                 Text(
                     text = "${item.balances.size} currencies",
                     style = MaterialTheme.typography.labelMedium,
-                    color = palette.textTertiary
+                    color = palette.textTertiary,
                 )
             }
         }
@@ -121,13 +125,13 @@ fun PersonRow(
                     amountMinor = kotlin.math.abs(primaryBalance.netMinor),
                     currency = primaryBalance.currency,
                     style = SubDebtType.rowAmount,
-                    color = amountColor
+                    color = amountColor,
                 )
             }
             Text(
                 text = directionLabel,
                 style = MaterialTheme.typography.labelMedium,
-                color = if (primaryBalance?.netMinor == 0L) palette.textTertiary else amountColor
+                color = if (primaryBalance?.netMinor == 0L) palette.textTertiary else amountColor,
             )
         }
     }

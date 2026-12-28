@@ -51,12 +51,12 @@ import com.subdebt.nativeapp.data.DomainReminderRegistryEntry
 import com.subdebt.nativeapp.data.DomainReportPreset
 import com.subdebt.nativeapp.data.DomainReportRequest
 import com.subdebt.nativeapp.data.DomainReportSnapshot
-import com.subdebt.nativeapp.data.DomainUpsertWalletItemRequest
-import com.subdebt.nativeapp.data.DomainWalletItem
-import com.subdebt.nativeapp.data.DomainWalletMedia
 import com.subdebt.nativeapp.data.DomainSettlementMode
 import com.subdebt.nativeapp.data.DomainSettlementPreview
 import com.subdebt.nativeapp.data.DomainStartupInfo
+import com.subdebt.nativeapp.data.DomainUpsertWalletItemRequest
+import com.subdebt.nativeapp.data.DomainWalletItem
+import com.subdebt.nativeapp.data.DomainWalletMedia
 import com.subdebt.nativeapp.data.LedgerEnginePort
 import com.subdebt.nativeapp.data.LedgerFailure
 import com.subdebt.nativeapp.data.LedgerRepository
@@ -118,114 +118,147 @@ class LedgerViewModelTest {
     }
 
     @Test
-    fun freshInstallShowsOnboardingAndSkipReachesOverview() = runTest {
-        val prefs = FakePreferencesRepo(AppPreferences(onboardingDone = false))
-        val repo = LedgerRepository({ FakeLedgerPort(hasExistingData = false) }, testDispatcher)
-        val vm = AppShellViewModel(repo, prefs, { "2026-12-28" }, { 100L })
-        advanceUntilIdle()
+    fun freshInstallShowsOnboardingAndSkipReachesOverview() =
+        runTest {
+            val prefs = FakePreferencesRepo(AppPreferences(onboardingDone = false))
+            val repo = LedgerRepository({ FakeLedgerPort(hasExistingData = false) }, testDispatcher)
+            val vm = AppShellViewModel(repo, prefs, { "2026-12-28" }, { 100L })
+            advanceUntilIdle()
 
-        assertEquals(AppPhase.ONBOARDING, vm.uiState.value.appPhase)
-        vm.finishOnboarding(skip = true)
-        advanceUntilIdle()
+            assertEquals(AppPhase.ONBOARDING, vm.uiState.value.appPhase)
+            vm.finishOnboarding(skip = true)
+            advanceUntilIdle()
 
-        assertEquals(AppPhase.READY, vm.uiState.value.appPhase)
-        assertEquals(AppDestination.OVERVIEW, vm.uiState.value.activeDestination)
-        assertTrue(prefs.current.onboardingDone)
-    }
-
-    @Test
-    fun existingV1UserSkipsOnboardingAutomatically() = runTest {
-        val prefs = FakePreferencesRepo(AppPreferences(onboardingDone = false))
-        val repo = LedgerRepository({ FakeLedgerPort(hasExistingData = true) }, testDispatcher)
-        val vm = AppShellViewModel(repo, prefs, { "2026-12-28" }, { 100L })
-        advanceUntilIdle()
-
-        assertEquals(AppPhase.READY, vm.uiState.value.appPhase)
-        assertTrue(vm.uiState.value.hasExistingData)
-    }
+            assertEquals(AppPhase.READY, vm.uiState.value.appPhase)
+            assertEquals(AppDestination.OVERVIEW, vm.uiState.value.activeDestination)
+            assertTrue(prefs.current.onboardingDone)
+        }
 
     @Test
-    fun startupErrorOffersRetryWithoutResetingData() = runTest {
-        val fake = FakeLedgerPort(failStartup = true)
-        val repo = LedgerRepository({ fake }, testDispatcher)
-        val vm = AppShellViewModel(repo, FakePreferencesRepo(), { "2026-12-28" }, { 100L })
-        advanceUntilIdle()
+    fun existingV1UserSkipsOnboardingAutomatically() =
+        runTest {
+            val prefs = FakePreferencesRepo(AppPreferences(onboardingDone = false))
+            val repo = LedgerRepository({ FakeLedgerPort(hasExistingData = true) }, testDispatcher)
+            val vm = AppShellViewModel(repo, prefs, { "2026-12-28" }, { 100L })
+            advanceUntilIdle()
 
-        assertEquals(AppPhase.RECOVERABLE_ERROR, vm.uiState.value.appPhase)
-        fake.failStartup = false
-        vm.initialize(forceRetry = true)
-        advanceUntilIdle()
-
-        assertEquals(AppPhase.ONBOARDING, vm.uiState.value.appPhase)
-    }
+            assertEquals(AppPhase.READY, vm.uiState.value.appPhase)
+            assertTrue(vm.uiState.value.hasExistingData)
+        }
 
     @Test
-    fun warmResumeInitializeDoesNotResetActiveDestination() = runTest {
-        val prefs = FakePreferencesRepo(AppPreferences(onboardingDone = true))
-        val repo = LedgerRepository({ FakeLedgerPort() }, testDispatcher)
-        val vm = AppShellViewModel(repo, prefs, { "2026-12-28" }, { 100L })
-        advanceUntilIdle()
+    fun startupErrorOffersRetryWithoutResetingData() =
+        runTest {
+            val fake = FakeLedgerPort(failStartup = true)
+            val repo = LedgerRepository({ fake }, testDispatcher)
+            val vm = AppShellViewModel(repo, FakePreferencesRepo(), { "2026-12-28" }, { 100L })
+            advanceUntilIdle()
 
-        vm.navigateTo(AppDestination.PEOPLE)
-        advanceUntilIdle()
-        vm.initialize()
-        advanceUntilIdle()
+            assertEquals(AppPhase.RECOVERABLE_ERROR, vm.uiState.value.appPhase)
+            fake.failStartup = false
+            vm.initialize(forceRetry = true)
+            advanceUntilIdle()
 
-        assertEquals(AppPhase.READY, vm.uiState.value.appPhase)
-        assertEquals(AppDestination.PEOPLE, vm.uiState.value.activeDestination)
-    }
-
-    @Test
-    fun failedWritePreservesFormInputAndOperationId() = runTest {
-        val fakePort = FakeLedgerPort(failRecord = true)
-        val repo = LedgerRepository({ fakePort }, testDispatcher)
-        val vm = AppShellViewModel(repo, FakePreferencesRepo(AppPreferences(onboardingDone = true)), { "2026-12-28" }, { 100L })
-        advanceUntilIdle()
-
-        vm.people.openEntrySheet("p1", "Person A", DomainDirection.GAVE, "INR")
-        vm.people.onEntryChanged({ it.copy(amountInput = "500", note = "Lunch") }, refreshPreview = true)
-        val opBefore = vm.uiState.value.entryForm.operationId
-        vm.people.submitEntry()
-        advanceUntilIdle()
-
-        val form = vm.uiState.value.entryForm
-        assertTrue(form.isOpen)
-        assertFalse(form.isSubmitting)
-        assertEquals("500", form.amountInput)
-        assertEquals("Lunch", form.note)
-        assertEquals(opBefore, form.operationId)
-    }
+            assertEquals(AppPhase.ONBOARDING, vm.uiState.value.appPhase)
+        }
 
     @Test
-    fun resetSearchClearsQueryAndFilter() = runTest {
-        val fakePort = FakeLedgerPort()
-        val repo = LedgerRepository({ fakePort }, testDispatcher)
-        val vm = AppShellViewModel(repo, FakePreferencesRepo(AppPreferences(onboardingDone = true)), { "2026-12-28" }, { 100L })
-        advanceUntilIdle()
+    fun warmResumeInitializeDoesNotResetActiveDestination() =
+        runTest {
+            val prefs = FakePreferencesRepo(AppPreferences(onboardingDone = true))
+            val repo = LedgerRepository({ FakeLedgerPort() }, testDispatcher)
+            val vm = AppShellViewModel(repo, prefs, { "2026-12-28" }, { 100L })
+            advanceUntilIdle()
 
-        vm.people.onSearchQueryChanged("missing")
-        vm.people.onFilterChanged(DomainPeopleFilter.TO_PAY)
-        advanceUntilIdle()
+            vm.navigateTo(AppDestination.PEOPLE)
+            advanceUntilIdle()
+            vm.initialize()
+            advanceUntilIdle()
 
-        vm.people.resetSearchAndFilter()
-        advanceUntilIdle()
+            assertEquals(AppPhase.READY, vm.uiState.value.appPhase)
+            assertEquals(AppDestination.PEOPLE, vm.uiState.value.activeDestination)
+        }
 
-        assertEquals("", vm.uiState.value.people.searchQuery)
-        assertEquals(DomainPeopleFilter.ALL, vm.uiState.value.people.filter)
-    }
+    @Test
+    fun failedWritePreservesFormInputAndOperationId() =
+        runTest {
+            val fakePort = FakeLedgerPort(failRecord = true)
+            val repo = LedgerRepository({ fakePort }, testDispatcher)
+            val vm = AppShellViewModel(repo, FakePreferencesRepo(AppPreferences(onboardingDone = true)), { "2026-12-28" }, { 100L })
+            advanceUntilIdle()
 
-    private class FakePreferencesRepo(initial: AppPreferences = AppPreferences()) : PreferencesRepository {
+            vm.people.openEntrySheet("p1", "Person A", DomainDirection.GAVE, "INR")
+            vm.people.onEntryChanged({ it.copy(amountInput = "500", note = "Lunch") }, refreshPreview = true)
+            val opBefore = vm.uiState.value.entryForm.operationId
+            vm.people.submitEntry()
+            advanceUntilIdle()
+
+            val form = vm.uiState.value.entryForm
+            assertTrue(form.isOpen)
+            assertFalse(form.isSubmitting)
+            assertEquals("500", form.amountInput)
+            assertEquals("Lunch", form.note)
+            assertEquals(opBefore, form.operationId)
+        }
+
+    @Test
+    fun resetSearchClearsQueryAndFilter() =
+        runTest {
+            val fakePort = FakeLedgerPort()
+            val repo = LedgerRepository({ fakePort }, testDispatcher)
+            val vm = AppShellViewModel(repo, FakePreferencesRepo(AppPreferences(onboardingDone = true)), { "2026-12-28" }, { 100L })
+            advanceUntilIdle()
+
+            vm.people.onSearchQueryChanged("missing")
+            vm.people.onFilterChanged(DomainPeopleFilter.TO_PAY)
+            advanceUntilIdle()
+
+            vm.people.resetSearchAndFilter()
+            advanceUntilIdle()
+
+            assertEquals("", vm.uiState.value.people.searchQuery)
+            assertEquals(DomainPeopleFilter.ALL, vm.uiState.value.people.filter)
+        }
+
+    private class FakePreferencesRepo(
+        initial: AppPreferences = AppPreferences(),
+    ) : PreferencesRepository {
         private val flow = MutableStateFlow(initial)
         val current: AppPreferences get() = flow.value
         override val preferencesFlow: Flow<AppPreferences> = flow
-        override suspend fun setAppearanceMode(mode: AppearanceMode) { flow.value = flow.value.copy(appearanceMode = mode) }
-        override suspend fun setAccentOption(accent: AccentOption) { flow.value = flow.value.copy(accentOption = accent) }
-        override suspend fun setRowDensity(density: RowDensity) { flow.value = flow.value.copy(rowDensity = density) }
-        override suspend fun setReducedEffects(enabled: Boolean) { flow.value = flow.value.copy(reducedEffects = enabled) }
-        override suspend fun setReduceMotion(enabled: Boolean) { flow.value = flow.value.copy(reduceMotion = enabled) }
-        override suspend fun setPrivacyMaskEnabled(enabled: Boolean) { flow.value = flow.value.copy(privacyMaskEnabled = enabled) }
-        override suspend fun setHiddenHomeSections(hidden: Set<String>) { flow.value = flow.value.copy(hiddenHomeSections = hidden) }
-        override suspend fun setOnboardingDone(done: Boolean, goal: OnboardingGoal?) {
+
+        override suspend fun setAppearanceMode(mode: AppearanceMode) {
+            flow.value = flow.value.copy(appearanceMode = mode)
+        }
+
+        override suspend fun setAccentOption(accent: AccentOption) {
+            flow.value = flow.value.copy(accentOption = accent)
+        }
+
+        override suspend fun setRowDensity(density: RowDensity) {
+            flow.value = flow.value.copy(rowDensity = density)
+        }
+
+        override suspend fun setReducedEffects(enabled: Boolean) {
+            flow.value = flow.value.copy(reducedEffects = enabled)
+        }
+
+        override suspend fun setReduceMotion(enabled: Boolean) {
+            flow.value = flow.value.copy(reduceMotion = enabled)
+        }
+
+        override suspend fun setPrivacyMaskEnabled(enabled: Boolean) {
+            flow.value = flow.value.copy(privacyMaskEnabled = enabled)
+        }
+
+        override suspend fun setHiddenHomeSections(hidden: Set<String>) {
+            flow.value = flow.value.copy(hiddenHomeSections = hidden)
+        }
+
+        override suspend fun setOnboardingDone(
+            done: Boolean,
+            goal: OnboardingGoal?,
+        ) {
             flow.value = flow.value.copy(onboardingDone = done, onboardingGoal = goal)
         }
     }
@@ -233,132 +266,454 @@ class LedgerViewModelTest {
     internal class FakeLedgerPort(
         private val hasExistingData: Boolean = false,
         var failStartup: Boolean = false,
-        private val failRecord: Boolean = false
+        private val failRecord: Boolean = false,
     ) : LedgerEnginePort {
         private var rev = 0L
         private var prefs = DomainReminderPreferences()
         private val unconfiguredBudget = DomainBudgetStatus("INR", "2026-12", "Monthly", true, false, 0L, 0L, 0L, 0L, 0)
-        private val samplePlan = DomainPlanRecord("pl1", "Fiber", DomainPlanKind.BILL, DomainPlanScheduleKind.MONTHLY, null, 10, "INR", 69900L, 69900L, false, "self", true, false, null, null, "2027-01-10", null, "Bills", null, DomainPlanStatus.ACTIVE, DomainItemReminderMode.DEFAULT, listOf(1), 69900L, "occ1", false, false)
+        private val samplePlan =
+            DomainPlanRecord(
+                "pl1",
+                "Fiber",
+                DomainPlanKind.BILL,
+                DomainPlanScheduleKind.MONTHLY,
+                null,
+                10,
+                "INR",
+                69900L,
+                69900L,
+                false,
+                "self",
+                true,
+                false,
+                null,
+                null,
+                "2027-01-10",
+                null,
+                "Bills",
+                null,
+                DomainPlanStatus.ACTIVE,
+                DomainItemReminderMode.DEFAULT,
+                listOf(1),
+                69900L,
+                "occ1",
+                false,
+                false,
+            )
 
         override fun startupInfo(): DomainStartupInfo {
             if (failStartup) throw LedgerFailure.Storage("Simulated migration failure")
             return DomainStartupInfo(3L, rev, hasExistingData, if (hasExistingData) 1 else 0, 0, 0)
         }
+
         override fun currentRevision(): Long = rev
+
         override fun createPerson(request: CreatePersonRequest): DomainCommandResult = ok(request.operationId, "p1")
-        override fun previewEntry(personId: String, direction: DomainDirection, currency: String, amountInput: String, settlementMode: DomainSettlementMode, targetObligationId: String?, todayDate: String): DomainSettlementPreview =
+
+        override fun previewEntry(
+            personId: String,
+            direction: DomainDirection,
+            currency: String,
+            amountInput: String,
+            settlementMode: DomainSettlementMode,
+            targetObligationId: String?,
+            todayDate: String,
+        ): DomainSettlementPreview =
             DomainSettlementPreview(personId, direction, currency, 50000L, 0L, 50000L, 0L, 50000L, 0, emptyList(), "Preview")
+
         override fun recordEntry(request: RecordEntryRequest): DomainCommandResult = maybeFail(request.operationId)
+
         override fun recordLinkedPersonEntry(request: RecordLinkedPersonEntryRequest): DomainCommandResult = maybeFail(request.operationId)
-        override fun correctObligation(request: CorrectObligationRequest): DomainCommandResult = ok(request.operationId, request.obligationId)
+
+        override fun correctObligation(request: CorrectObligationRequest): DomainCommandResult =
+            ok(request.operationId, request.obligationId)
+
         override fun reversePayment(request: ReversePaymentRequest): DomainCommandResult = ok(request.operationId, request.paymentId)
+
         override fun voidObligation(request: VoidObligationRequest): DomainCommandResult = ok(request.operationId, request.obligationId)
-        override fun queryPeople(search: String?, filter: DomainPeopleFilter, todayDate: String, limit: Int, offset: Int): DomainPeopleSnapshot =
-            DomainPeopleSnapshot(rev, emptyList(), emptyList(), 0, false)
-        override fun queryPersonDetail(personId: String, todayDate: String, timelineLimit: Int, timelineOffset: Int): DomainPersonDetail =
-            DomainPersonDetail(rev, DomainPerson(personId, "Person A", null, 1L, 1L), emptyList(), emptyList(), emptyList(), emptyList(), 0, false)
+
+        override fun queryPeople(
+            search: String?,
+            filter: DomainPeopleFilter,
+            todayDate: String,
+            limit: Int,
+            offset: Int,
+        ): DomainPeopleSnapshot = DomainPeopleSnapshot(rev, emptyList(), emptyList(), 0, false)
+
+        override fun queryPersonDetail(
+            personId: String,
+            todayDate: String,
+            timelineLimit: Int,
+            timelineOffset: Int,
+        ): DomainPersonDetail =
+            DomainPersonDetail(
+                rev,
+                DomainPerson(personId, "Person A", null, 1L, 1L),
+                emptyList(),
+                emptyList(),
+                emptyList(),
+                emptyList(),
+                0,
+                false,
+            )
+
         override fun createAccount(request: CreateAccountRequest): DomainCommandResult = ok(request.operationId, "a1")
+
         override fun updateAccount(request: UpdateAccountRequest): DomainCommandResult = ok(request.operationId, request.accountId)
-        override fun setAccountArchived(request: SetAccountArchivedRequest): DomainCommandResult = ok(request.operationId, request.accountId)
+
+        override fun setAccountArchived(request: SetAccountArchivedRequest): DomainCommandResult =
+            ok(request.operationId, request.accountId)
+
         override fun recordIncome(request: RecordIncomeRequest): DomainCommandResult = maybeFail(request.operationId)
+
         override fun recordExpense(request: RecordExpenseRequest): DomainCommandResult = maybeFail(request.operationId)
+
         override fun recordTransfer(request: RecordTransferRequest): DomainCommandResult = maybeFail(request.operationId)
+
         override fun recordAdjustment(request: RecordAdjustmentRequest): DomainCommandResult = maybeFail(request.operationId)
+
         override fun recordSharedBill(request: RecordSharedBillRequest): DomainCommandResult = maybeFail(request.operationId)
+
         override fun recordRefund(request: RecordRefundRequest): DomainCommandResult = maybeFail(request.operationId)
-        override fun reverseFinancialEvent(request: ReverseFinancialEventRequest): DomainCommandResult = ok(request.operationId, request.eventId)
+
+        override fun reverseFinancialEvent(request: ReverseFinancialEventRequest): DomainCommandResult =
+            ok(request.operationId, request.eventId)
+
         override fun setBudget(request: SetBudgetRequest): DomainCommandResult = ok(request.operationId, "b1")
+
         override fun clearBudget(request: ClearBudgetRequest): DomainCommandResult = ok(request.operationId, null)
+
         override fun queryAccounts(): DomainAccountsSnapshot = DomainAccountsSnapshot(rev, emptyList(), emptyList())
-        override fun queryAccountPassbook(accountId: String, search: String?, limit: Int, offset: Int): DomainAccountPassbook =
-            DomainAccountPassbook(rev, DomainAccountSummary(accountId, "Bank", DomainAccountType.BANK, "INR", null, 0L, 0L, 0L, 0L, false, false, 1L, 1L), emptyList(), 0, false)
-        override fun queryActivity(filter: ActivityFilter, limit: Int, offset: Int): DomainActivitySnapshot =
+
+        override fun queryAccountPassbook(
+            accountId: String,
+            search: String?,
+            limit: Int,
+            offset: Int,
+        ): DomainAccountPassbook =
+            DomainAccountPassbook(
+                rev,
+                DomainAccountSummary(accountId, "Bank", DomainAccountType.BANK, "INR", null, 0L, 0L, 0L, 0L, false, false, 1L, 1L),
+                emptyList(),
+                0,
+                false,
+            )
+
+        override fun queryActivity(
+            filter: ActivityFilter,
+            limit: Int,
+            offset: Int,
+        ): DomainActivitySnapshot =
             DomainActivitySnapshot(rev, "2026-12", "INR", 0L, 0L, false, unconfiguredBudget, emptyList(), emptyList(), 0, false)
-        override fun queryOverview(currency: String, monthKey: String, todayDate: String): DomainOverviewSnapshot =
+
+        override fun queryOverview(
+            currency: String,
+            monthKey: String,
+            todayDate: String,
+        ): DomainOverviewSnapshot =
             DomainOverviewSnapshot(rev, monthKey, currency, 0L, 0, 0L, 0L, false, unconfiguredBudget, emptyList(), emptyList(), emptyList())
+
         override fun createPlan(request: CreatePlanRequest): DomainCommandResult = ok(request.operationId, "pl1")
+
         override fun updatePlan(request: UpdatePlanRequest): DomainCommandResult = ok(request.operationId, request.planId)
+
         override fun setPlanStatus(request: PlanLifecycleRequest): DomainCommandResult = ok(request.operationId, request.planId)
+
         override fun skipPlanOccurrence(request: SkipOccurrenceRequest): DomainCommandResult = ok(request.operationId, request.occurrenceId)
+
         override fun recordPlanPayment(request: RecordPlanPaymentRequest): DomainCommandResult = maybeFail(request.operationId)
-        override fun linkExpenseToOccurrence(request: LinkExpenseToOccurrenceRequest): DomainCommandResult = ok(request.operationId, request.eventId)
-        override fun unlinkPlanExpense(request: UnlinkPlanExpenseRequest): DomainCommandResult = ok(request.operationId, request.occurrenceId)
+
+        override fun linkExpenseToOccurrence(request: LinkExpenseToOccurrenceRequest): DomainCommandResult =
+            ok(request.operationId, request.eventId)
+
+        override fun unlinkPlanExpense(request: UnlinkPlanExpenseRequest): DomainCommandResult =
+            ok(request.operationId, request.occurrenceId)
+
         override fun queryPlans(todayDate: String): DomainPlansSnapshot =
             DomainPlansSnapshot(rev, emptyList(), emptyList(), emptyList(), listOf(samplePlan), emptyList())
-        override fun queryPlanDetail(planId: String, todayDate: String): DomainPlanDetailSnapshot =
-            DomainPlanDetailSnapshot(rev, samplePlan, emptyList(), emptyList())
+
+        override fun queryPlanDetail(
+            planId: String,
+            todayDate: String,
+        ): DomainPlanDetailSnapshot = DomainPlanDetailSnapshot(rev, samplePlan, emptyList(), emptyList())
+
         override fun getReminderPreferences(): DomainReminderPreferences = prefs
+
         override fun updateReminderPreferences(request: UpdateReminderPreferencesRequest): DomainReminderPreferences {
-            prefs = DomainReminderPreferences(request.masterEnabled, request.billsRechargesEnabled, request.subscriptionsTrialsEnabled, request.debtsIOweEnabled, request.creditsOwedToMeEnabled, request.monthlyBudgetEnabled, request.categoryBudgetEnabled, request.preferredHour, request.preferredMinute, request.timezoneId, prefs.generation + 1, request.updatedAtEpochMs)
+            prefs =
+                DomainReminderPreferences(
+                    request.masterEnabled,
+                    request.billsRechargesEnabled,
+                    request.subscriptionsTrialsEnabled,
+                    request.debtsIOweEnabled,
+                    request.creditsOwedToMeEnabled,
+                    request.monthlyBudgetEnabled,
+                    request.categoryBudgetEnabled,
+                    request.preferredHour,
+                    request.preferredMinute,
+                    request.timezoneId,
+                    prefs.generation + 1,
+                    request.updatedAtEpochMs,
+                )
             return prefs
         }
-        override fun planReminders(nowEpochMs: Long, todayDate: String, tzOverride: String?): DomainReminderPlanSnapshot =
+
+        override fun planReminders(
+            nowEpochMs: Long,
+            todayDate: String,
+            tzOverride: String?,
+        ): DomainReminderPlanSnapshot =
             DomainReminderPlanSnapshot(rev, prefs.generation, prefs, emptyList(), emptyList(), emptyList(), emptyList())
-        override fun replaceReminderRegistry(entries: List<DomainReminderRegistryEntry>, updatedAtEpochMs: Long) = Unit
-        override fun markReminderDelivered(logicalKey: String, deliveredAtEpochMs: Long) = Unit
-        override fun checkDeliveryEligibility(logicalKey: String, expectedGeneration: Long, nowEpochMs: Long, todayDate: String, tzOverride: String?): DomainDeliveryEligibility =
-            DomainDeliveryEligibility(false, "fake", prefs.generation, null, 0)
-        override fun consumeBudgetAlert(currency: String, monthKey: String, category: String, stage: Int) = Unit
+
+        override fun replaceReminderRegistry(
+            entries: List<DomainReminderRegistryEntry>,
+            updatedAtEpochMs: Long,
+        ) = Unit
+
+        override fun markReminderDelivered(
+            logicalKey: String,
+            deliveredAtEpochMs: Long,
+        ) = Unit
+
+        override fun checkDeliveryEligibility(
+            logicalKey: String,
+            expectedGeneration: Long,
+            nowEpochMs: Long,
+            todayDate: String,
+            tzOverride: String?,
+        ): DomainDeliveryEligibility = DomainDeliveryEligibility(false, "fake", prefs.generation, null, 0)
+
+        override fun consumeBudgetAlert(
+            currency: String,
+            monthKey: String,
+            category: String,
+            stage: Int,
+        ) = Unit
+
         override fun queryReport(request: DomainReportRequest): DomainReportSnapshot =
-            DomainReportSnapshot(rev, request.currency, request.dateFrom, request.dateTo, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, false, emptyList(), emptyList(), emptyList(), emptyList())
-        override fun queryDailyDiary(currency: String, date: String, tzId: String): DomainDailyDiarySnapshot =
-            DomainDailyDiarySnapshot(rev, date, currency, 0L, 0L, 0L, 0, false, emptyList(), emptyList())
-        override fun queryPersonStatement(personId: String, currency: String, dateFrom: String, dateTo: String): DomainPersonStatement =
+            DomainReportSnapshot(
+                rev,
+                request.currency,
+                request.dateFrom,
+                request.dateTo,
+                0L,
+                0L,
+                0L,
+                0L,
+                0L,
+                0L,
+                0L,
+                0L,
+                0L,
+                0L,
+                0L,
+                false,
+                emptyList(),
+                emptyList(),
+                emptyList(),
+                emptyList(),
+            )
+
+        override fun queryDailyDiary(
+            currency: String,
+            date: String,
+            tzId: String,
+        ): DomainDailyDiarySnapshot = DomainDailyDiarySnapshot(rev, date, currency, 0L, 0L, 0L, 0, false, emptyList(), emptyList())
+
+        override fun queryPersonStatement(
+            personId: String,
+            currency: String,
+            dateFrom: String,
+            dateTo: String,
+        ): DomainPersonStatement =
             DomainPersonStatement(rev, personId, "Person", currency, dateFrom, dateTo, 0L, 0L, 0L, 0L, emptyList(), emptyList())
-        override fun queryAccountStatement(accountId: String, dateFrom: String, dateTo: String): DomainAccountStatement =
-            DomainAccountStatement(rev, DomainAccountSummary(accountId, "Bank", DomainAccountType.BANK, "INR", null, 0L, 0L, 0L, 0L, false, false, 1L, 1L), dateFrom, dateTo, 0L, 0L, 0L, 0L, 0L, 0L, emptyList())
-        override fun addReceiptAttachment(eventId: String, relativePath: String, mimeType: String, byteSize: Long, displayName: String, createdAtEpochMs: Long): DomainReceiptAttachment =
-            DomainReceiptAttachment("r1", eventId, relativePath, mimeType, byteSize, displayName, createdAtEpochMs)
+
+        override fun queryAccountStatement(
+            accountId: String,
+            dateFrom: String,
+            dateTo: String,
+        ): DomainAccountStatement =
+            DomainAccountStatement(
+                rev,
+                DomainAccountSummary(accountId, "Bank", DomainAccountType.BANK, "INR", null, 0L, 0L, 0L, 0L, false, false, 1L, 1L),
+                dateFrom,
+                dateTo,
+                0L,
+                0L,
+                0L,
+                0L,
+                0L,
+                0L,
+                emptyList(),
+            )
+
+        override fun addReceiptAttachment(
+            eventId: String,
+            relativePath: String,
+            mimeType: String,
+            byteSize: Long,
+            displayName: String,
+            createdAtEpochMs: Long,
+        ): DomainReceiptAttachment = DomainReceiptAttachment("r1", eventId, relativePath, mimeType, byteSize, displayName, createdAtEpochMs)
+
         override fun listReceiptAttachments(eventId: String): List<DomainReceiptAttachment> = emptyList()
+
         override fun deleteReceiptAttachment(attachmentId: String) = Unit
+
         override fun upsertManualFxRate(rate: DomainManualFxRate) = Unit
+
         override fun listManualFxRates(): List<DomainManualFxRate> = emptyList()
-        override fun saveReportPreset(name: String, configJson: String, ts: Long): DomainReportPreset =
-            DomainReportPreset("p1", name, configJson, ts)
+
+        override fun saveReportPreset(
+            name: String,
+            configJson: String,
+            ts: Long,
+        ): DomainReportPreset = DomainReportPreset("p1", name, configJson, ts)
+
         override fun listReportPresets(): List<DomainReportPreset> = emptyList()
-        override fun exportReportCsv(request: DomainReportRequest, maskNames: Boolean): String = "Date,Type\n"
+
+        override fun exportReportCsv(
+            request: DomainReportRequest,
+            maskNames: Boolean,
+        ): String = "Date,Type\n"
+
         override fun importCsvBatch(request: DomainCsvImportRequest): DomainCsvImportResult =
             DomainCsvImportResult(request.batchId, request.rows.size, 0, 0, emptyList(), 0L)
-        override fun calculateEmi(principalMinor: Long, annualRateBps: Int, months: Int): DomainEmiResult =
-            DomainEmiResult(principalMinor / months, principalMinor, 0L, principalMinor / months, months)
-        override fun calculatePayoff(principalMinor: Long, annualRateBps: Int, monthlyPaymentMinor: Long): DomainPayoffResult =
-            DomainPayoffResult(1, principalMinor, 0L, principalMinor)
-        override fun convertManualFx(amountMinor: Long, rateScaled: Long): Long = amountMinor
+
+        override fun calculateEmi(
+            principalMinor: Long,
+            annualRateBps: Int,
+            months: Int,
+        ): DomainEmiResult = DomainEmiResult(principalMinor / months, principalMinor, 0L, principalMinor / months, months)
+
+        override fun calculatePayoff(
+            principalMinor: Long,
+            annualRateBps: Int,
+            monthlyPaymentMinor: Long,
+        ): DomainPayoffResult = DomainPayoffResult(1, principalMinor, 0L, principalMinor)
+
+        override fun convertManualFx(
+            amountMinor: Long,
+            rateScaled: Long,
+        ): Long = amountMinor
+
         override fun upsertWalletItem(request: DomainUpsertWalletItemRequest): DomainWalletItem =
-            DomainWalletItem(request.id ?: "w1", request.category, request.nickname, request.issuer, request.maskedLast4, request.ciphertextB64, request.ivB64, request.keyAlias, request.aadVersion, false, request.needsLegacyReview, request.timestampEpochMs, request.timestampEpochMs)
-        override fun listWalletItems(search: String?, category: String?, includeArchived: Boolean): List<DomainWalletItem> = emptyList()
-        override fun setWalletItemArchived(id: String, archived: Boolean, ts: Long) = Unit
+            DomainWalletItem(
+                request.id ?: "w1",
+                request.category,
+                request.nickname,
+                request.issuer,
+                request.maskedLast4,
+                request.ciphertextB64,
+                request.ivB64,
+                request.keyAlias,
+                request.aadVersion,
+                false,
+                request.needsLegacyReview,
+                request.timestampEpochMs,
+                request.timestampEpochMs,
+            )
+
+        override fun listWalletItems(
+            search: String?,
+            category: String?,
+            includeArchived: Boolean,
+        ): List<DomainWalletItem> = emptyList()
+
+        override fun setWalletItemArchived(
+            id: String,
+            archived: Boolean,
+            ts: Long,
+        ) = Unit
+
         override fun deleteWalletItem(id: String) = Unit
+
         override fun addWalletMedia(record: DomainWalletMedia) = Unit
+
         override fun listWalletMedia(walletItemId: String): List<DomainWalletMedia> = emptyList()
-        override fun buildBackupBundle(includesWallet: Boolean, todayDate: String): DomainBackupBundle =
-            DomainBackupBundle("{}", "0".repeat(64), 7L, rev, 0)
+
+        override fun buildBackupBundle(
+            includesWallet: Boolean,
+            todayDate: String,
+        ): DomainBackupBundle = DomainBackupBundle("{}", "0".repeat(64), 7L, rev, 0)
+
         override fun recordBackupSnapshot(record: DomainBackupSnapshot) = Unit
+
         override fun listBackupSnapshots(): List<DomainBackupSnapshot> = emptyList()
+
         override fun upsertCloudSyncState(record: DomainCloudSyncState) = Unit
+
         override fun listCloudSyncStates(): List<DomainCloudSyncState> = emptyList()
+
         override fun previewLegacyExpoBackup(rawJson: String): DomainLegacyImportPreview =
             DomainLegacyImportPreview("2.24.0", 7L, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, emptyList(), false)
-        override fun importLegacyExpoMerge(rawJson: String, ts: Long): DomainLegacyImportResult =
-            DomainLegacyImportResult(0, 0, 0, 0, emptyList())
-        override fun previewNativeBackupBundle(rawJson: String): com.subdebt.nativeapp.data.DomainNativeBackupPreview =
-            com.subdebt.nativeapp.data.DomainNativeBackupPreview("subdebt_native_backup_v2", 7L, rev, false, true, 0, 0, 0, 0, 0, 0, 0, 0, emptyList())
-        override fun restoreNativeBackupBundle(rawJson: String, mode: String, ts: Long): com.subdebt.nativeapp.data.DomainNativeRestoreResult =
-            com.subdebt.nativeapp.data.DomainNativeRestoreResult(mode, 0, 0, 0, rev, emptyList())
-        override fun recordAutoBackupRun(record: com.subdebt.nativeapp.data.DomainAutoBackupRun) = Unit
-        override fun listAutoBackupRuns(destinationKind: String): List<com.subdebt.nativeapp.data.DomainAutoBackupRun> = emptyList()
-        override fun listAutoBackupRunsForDestination(destinationId: String): List<com.subdebt.nativeapp.data.DomainAutoBackupRun> = emptyList()
-        override fun markInterruptedAutoBackupRuns(olderThanEpochMs: Long): Int = 0
-        override fun markAutoBackupPruned(id: String) = Unit
-        override fun formatMinor(amountMinor: Long, currency: String): String = "$currency $amountMinor"
-        override fun parsePositiveMinor(amountInput: String, currency: String): Long = 100L
-        override fun previewSplit(totalAmountInput: String, currency: String, shareCount: Int): DomainEvenSplitPreview =
-            DomainEvenSplitPreview(currency, 10000L, shareCount, listOf(3334L, 3333L, 3333L), true, "Split")
 
-        private fun ok(opId: String, entityId: String?): DomainCommandResult {
+        override fun importLegacyExpoMerge(
+            rawJson: String,
+            ts: Long,
+        ): DomainLegacyImportResult = DomainLegacyImportResult(0, 0, 0, 0, emptyList())
+
+        override fun previewNativeBackupBundle(rawJson: String): com.subdebt.nativeapp.data.DomainNativeBackupPreview =
+            com.subdebt.nativeapp.data.DomainNativeBackupPreview(
+                "subdebt_native_backup_v2",
+                7L,
+                rev,
+                false,
+                true,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                emptyList(),
+            )
+
+        override fun restoreNativeBackupBundle(
+            rawJson: String,
+            mode: String,
+            ts: Long,
+        ): com.subdebt.nativeapp.data.DomainNativeRestoreResult =
+            com.subdebt.nativeapp.data
+                .DomainNativeRestoreResult(mode, 0, 0, 0, rev, emptyList())
+
+        override fun recordAutoBackupRun(record: com.subdebt.nativeapp.data.DomainAutoBackupRun) = Unit
+
+        override fun listAutoBackupRuns(destinationKind: String): List<com.subdebt.nativeapp.data.DomainAutoBackupRun> = emptyList()
+
+        override fun listAutoBackupRunsForDestination(destinationId: String): List<com.subdebt.nativeapp.data.DomainAutoBackupRun> =
+            emptyList()
+
+        override fun markInterruptedAutoBackupRuns(olderThanEpochMs: Long): Int = 0
+
+        override fun markAutoBackupPruned(id: String) = Unit
+
+        override fun formatMinor(
+            amountMinor: Long,
+            currency: String,
+        ): String = "$currency $amountMinor"
+
+        override fun parsePositiveMinor(
+            amountInput: String,
+            currency: String,
+        ): Long = 100L
+
+        override fun previewSplit(
+            totalAmountInput: String,
+            currency: String,
+            shareCount: Int,
+        ): DomainEvenSplitPreview = DomainEvenSplitPreview(currency, 10000L, shareCount, listOf(3334L, 3333L, 3333L), true, "Split")
+
+        private fun ok(
+            opId: String,
+            entityId: String?,
+        ): DomainCommandResult {
             rev += 1
             return DomainCommandResult(rev, opId, false, entityId, null, 0L, 0L)
         }
+
         private fun maybeFail(opId: String): DomainCommandResult {
             if (failRecord) throw LedgerFailure.Storage("Simulated storage error")
             return ok(opId, "e1")

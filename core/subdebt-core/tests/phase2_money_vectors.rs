@@ -8,10 +8,9 @@ use subdebt_core::model::{
 };
 use subdebt_core::money_model::{
     AccountPassbookQuery, AccountType, ActivityQuery, CategorySplitInput, CreateAccountCommand,
-    RecordExpenseCommand, RecordIncomeCommand, RecordLinkedPersonEntryCommand,
-    RecordRefundCommand, RecordSharedBillCommand, RecordTransferCommand,
-    ReverseFinancialEventCommand, SetAccountArchivedCommand, SetBudgetCommand,
-    SharedParticipantInput,
+    RecordExpenseCommand, RecordIncomeCommand, RecordLinkedPersonEntryCommand, RecordRefundCommand,
+    RecordSharedBillCommand, RecordTransferCommand, ReverseFinancialEventCommand,
+    SetAccountArchivedCommand, SetBudgetCommand, SharedParticipantInput,
 };
 use subdebt_core::{preview_even_split, LedgerEngine};
 
@@ -78,8 +77,16 @@ fn end_to_end_financial_vector_replay_reopen_and_reversal() {
             created_at_epoch_ms: 3,
         };
 
-        bank_id = engine.create_account(bank_cmd.clone()).unwrap().created_entity_id.unwrap();
-        cash_id = engine.create_account(cash_cmd.clone()).unwrap().created_entity_id.unwrap();
+        bank_id = engine
+            .create_account(bank_cmd.clone())
+            .unwrap()
+            .created_entity_id
+            .unwrap();
+        cash_id = engine
+            .create_account(cash_cmd.clone())
+            .unwrap()
+            .created_entity_id
+            .unwrap();
         engine.set_budget(cap_cmd.clone()).unwrap();
 
         let sal_cmd = RecordIncomeCommand {
@@ -118,7 +125,11 @@ fn end_to_end_financial_vector_replay_reopen_and_reversal() {
             splits: vec![],
             created_at_epoch_ms: 6,
         };
-        let groc_event_id = engine.record_expense(groc_cmd.clone()).unwrap().created_entity_id.unwrap();
+        let groc_event_id = engine
+            .record_expense(groc_cmd.clone())
+            .unwrap()
+            .created_entity_id
+            .unwrap();
 
         let ref_cmd = RecordRefundCommand {
             operation_id: "e2e-ref".to_string(),
@@ -192,7 +203,9 @@ fn end_to_end_financial_vector_replay_reopen_and_reversal() {
             overpayment_choice: OverpaymentChoice::Reject,
             created_at_epoch_ms: 11,
         };
-        engine.record_linked_person_entry(collect_cmd.clone()).unwrap();
+        engine
+            .record_linked_person_entry(collect_cmd.clone())
+            .unwrap();
 
         assert!(engine.create_account(bank_cmd).unwrap().replayed);
         assert!(engine.create_account(cash_cmd).unwrap().replayed);
@@ -202,7 +215,12 @@ fn end_to_end_financial_vector_replay_reopen_and_reversal() {
         assert!(engine.record_expense(groc_cmd).unwrap().replayed);
         assert!(engine.record_refund(ref_cmd).unwrap().replayed);
         assert!(engine.record_shared_bill(bill_cmd).unwrap().replayed);
-        assert!(engine.record_linked_person_entry(collect_cmd).unwrap().replayed);
+        assert!(
+            engine
+                .record_linked_person_entry(collect_cmd)
+                .unwrap()
+                .replayed
+        );
 
         let bank_pb = engine
             .query_account_passbook(AccountPassbookQuery {
@@ -271,7 +289,12 @@ fn end_to_end_financial_vector_replay_reopen_and_reversal() {
 
     let after_rev_accounts = reopened.query_accounts().unwrap();
     assert_eq!(
-        after_rev_accounts.accounts.iter().find(|a| a.id == bank_id).unwrap().current_balance_minor,
+        after_rev_accounts
+            .accounts
+            .iter()
+            .find(|a| a.id == bank_id)
+            .unwrap()
+            .current_balance_minor,
         1_210_000
     );
     assert_eq!(
@@ -290,7 +313,10 @@ fn end_to_end_financial_vector_replay_reopen_and_reversal() {
             offset: 0,
         })
         .unwrap();
-    assert_eq!(pb_after.events[1].running_balance_after_minor, Some(1_210_000));
+    assert_eq!(
+        pb_after.events[1].running_balance_after_minor,
+        Some(1_210_000)
+    );
 
     cleanup(&db);
 }
@@ -431,7 +457,12 @@ fn guards_uneven_split_over_refund_linked_reversal_archive_and_rollover() {
             created_at_epoch_ms: 4,
         })
         .unwrap_err();
-    assert_eq!(over_ref, LedgerError::RefundLimitExceeded { refundable_minor: 6000 });
+    assert_eq!(
+        over_ref,
+        LedgerError::RefundLimitExceeded {
+            refundable_minor: 6000
+        }
+    );
 
     let nov_act = engine
         .query_activity(ActivityQuery {
@@ -506,7 +537,12 @@ fn guards_uneven_split_over_refund_linked_reversal_archive_and_rollover() {
             created_at_epoch_ms: 8,
         })
         .unwrap_err();
-    assert_eq!(rev_bill_err, LedgerError::ReallocationRequired { allocated_minor: 1000 });
+    assert_eq!(
+        rev_bill_err,
+        LedgerError::ReallocationRequired {
+            allocated_minor: 1000
+        }
+    );
 
     engine
         .set_account_archived(SetAccountArchivedCommand {

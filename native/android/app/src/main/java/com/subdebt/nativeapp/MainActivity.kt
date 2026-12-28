@@ -2,12 +2,12 @@ package com.subdebt.nativeapp
 
 import android.content.Intent
 import android.os.Bundle
-import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.subdebt.nativeapp.backup.BackupScheduler
@@ -30,16 +30,17 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
 
         val app = application as SubDebtApplication
-        val factory = LedgerViewModelFactory(
-            repository = app.ledgerRepository,
-            preferencesRepository = app.preferencesStore,
-            reminderReconciler = app.reminderReconciler,
-            reminderScheduler = app.reminderScheduler,
-            reminderNotifier = app.reminderNotifier,
-            securityRepository = app.securityRepository,
-            backupPreferencesStore = app.backupPreferencesStore,
-            appLockManager = app.appLockManager
-        )
+        val factory =
+            LedgerViewModelFactory(
+                repository = app.ledgerRepository,
+                preferencesRepository = app.preferencesStore,
+                reminderReconciler = app.reminderReconciler,
+                reminderScheduler = app.reminderScheduler,
+                reminderNotifier = app.reminderNotifier,
+                securityRepository = app.securityRepository,
+                backupPreferencesStore = app.backupPreferencesStore,
+                appLockManager = app.appLockManager,
+            )
         viewModel = ViewModelProvider(this, factory)[AppShellViewModel::class.java]
         dispatchTapIntent(intent)
 
@@ -50,7 +51,7 @@ class MainActivity : FragmentActivity() {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             keepSplash = uiState.appPhase == AppPhase.STARTING || uiState.appPhase == AppPhase.LOADING_PREFS
             val preferences by app.preferencesStore.preferencesFlow.collectAsStateWithLifecycle(
-                initialValue = AppPreferences()
+                initialValue = AppPreferences(),
             )
             LaunchedEffect(uiState.appPhase) {
                 if (uiState.appPhase == AppPhase.READY) {
@@ -83,9 +84,9 @@ class MainActivity : FragmentActivity() {
                             title = "Unlock SubDebt",
                             subtitle = "Verify identity to view your ledger",
                             onSuccess = { viewModel.appLockManager.unlockWithGeneration(expectedGen) },
-                            onFailure = {}
+                            onFailure = {},
                         )
-                    }
+                    },
                 )
             }
         }

@@ -1,6 +1,8 @@
 package com.subdebt.nativeapp.backup
 
-enum class BackupStepStatus(val label: String) {
+enum class BackupStepStatus(
+    val label: String,
+) {
     IDLE("Ready"),
     FINISH_SETUP("Finish backup setup"),
     PREPARING("Preparing"),
@@ -17,5 +19,5 @@ enum class BackupStepStatus(val label: String) {
     DEVICE_ONLY("Only on this installation"),
     COMPLETE("Complete"),
     NO_CHANGES("Checked, no changes"),
-    FAILED("Failed")
+    FAILED("Failed"),
 }

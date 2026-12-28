@@ -64,7 +64,7 @@ fun PersonDetailScreen(
     onYouGot: (String, String) -> Unit,
     onSettleObligation: (DomainObligation, String) -> Unit,
     onOpenTimelineItem: (DomainTimelineItem) -> Unit,
-    onLoadMoreTimeline: () -> Unit
+    onLoadMoreTimeline: () -> Unit,
 ) {
     val palette = SubDebtThemeDefaults.palette
     val metrics = SubDebtThemeDefaults.metrics
@@ -77,34 +77,37 @@ fun PersonDetailScreen(
     val activeCurrency = primaryBalance?.currency ?: "INR"
 
     LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(palette.background),
-        contentPadding = PaddingValues(
-            start = metrics.screenHorizontal,
-            end = metrics.screenHorizontal,
-            top = statusTop + 8.dp,
-            bottom = bottomPad
-        ),
-        verticalArrangement = Arrangement.spacedBy(metrics.rowGap)
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .background(palette.background),
+        contentPadding =
+            PaddingValues(
+                start = metrics.screenHorizontal,
+                end = metrics.screenHorizontal,
+                top = statusTop + 8.dp,
+                bottom = bottomPad,
+            ),
+        verticalArrangement = Arrangement.spacedBy(metrics.rowGap),
     ) {
         item(key = "top_bar") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (showBack) {
                     IconButton(
                         onClick = onBack,
-                        modifier = Modifier.defaultMinSize(
-                            minWidth = metrics.minTouchTarget,
-                            minHeight = metrics.minTouchTarget
-                        )
+                        modifier =
+                            Modifier.defaultMinSize(
+                                minWidth = metrics.minTouchTarget,
+                                minHeight = metrics.minTouchTarget,
+                            ),
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = "Back to People",
-                            tint = palette.textPrimary
+                            tint = palette.textPrimary,
                         )
                     }
                 }
@@ -114,14 +117,14 @@ fun PersonDetailScreen(
                         style = MaterialTheme.typography.titleLarge,
                         color = palette.textPrimary,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
                     )
                     val phone = detail?.person?.phone
                     if (!phone.isNullOrBlank()) {
                         Text(
                             text = phone,
                             style = MaterialTheme.typography.labelMedium,
-                            color = palette.textSecondary
+                            color = palette.textSecondary,
                         )
                     }
                 }
@@ -131,50 +134,53 @@ fun PersonDetailScreen(
         if (state.isLoading && detail == null) {
             item(key = "loading") {
                 Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 48.dp),
-                    contentAlignment = Alignment.Center
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 48.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
                     CircularProgressIndicator(color = palette.accent)
                 }
             }
         } else if (detail != null) {
             item(key = "balance_header") {
-                val statusColor = when (primaryBalance?.status) {
-                    DomainBalanceStatus.YOU_WILL_GET -> palette.receivable
-                    DomainBalanceStatus.YOU_WILL_PAY -> palette.payable
-                    else -> palette.textPrimary
-                }
+                val statusColor =
+                    when (primaryBalance?.status) {
+                        DomainBalanceStatus.YOU_WILL_GET -> palette.receivable
+                        DomainBalanceStatus.YOU_WILL_PAY -> palette.payable
+                        else -> palette.textPrimary
+                    }
                 val shape = RoundedCornerShape(metrics.radiusLarge)
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(palette.surface, shape)
-                        .border(BorderStroke(1.dp, palette.divider), shape)
-                        .padding(metrics.cardPadding),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .background(palette.surface, shape)
+                            .border(BorderStroke(1.dp, palette.divider), shape)
+                            .padding(metrics.cardPadding),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(
                         text = primaryBalance?.statusLabel ?: "Settled",
                         style = SubDebtType.displayAmount,
-                        color = statusColor
+                        color = statusColor,
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         SubDebtButton(
                             text = "You gave",
                             onClick = { onYouGave(detail.person.displayName, activeCurrency) },
                             variant = SubDebtButtonVariant.GAVE,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
                         )
                         SubDebtButton(
                             text = "You got",
                             onClick = { onYouGot(detail.person.displayName, activeCurrency) },
                             variant = SubDebtButtonVariant.GOT,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
                         )
                     }
                     if (detail.balances.size > 1) {
@@ -183,55 +189,58 @@ fun PersonDetailScreen(
                             Text(
                                 text = "${bal.currency}: ${bal.statusLabel}",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = palette.textSecondary
+                                color = palette.textSecondary,
                             )
                         }
                     }
                     if (detail.openObligations.isNotEmpty()) {
                         HorizontalDivider(color = palette.divider)
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .defaultMinSize(minHeight = metrics.minTouchTarget)
-                                .clickable(onClick = onToggleOpenBreakdown),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .defaultMinSize(minHeight = metrics.minTouchTarget)
+                                    .clickable(onClick = onToggleOpenBreakdown),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text(
                                 text = "Open entries (${detail.openObligations.size})",
                                 style = MaterialTheme.typography.labelLarge,
-                                color = palette.textPrimary
+                                color = palette.textPrimary,
                             )
                             Icon(
                                 imageVector = if (state.showOpenBreakdown) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                                 contentDescription = if (state.showOpenBreakdown) "Collapse open entries" else "Expand open entries",
-                                tint = palette.textSecondary
+                                tint = palette.textSecondary,
                             )
                         }
                         if (state.showOpenBreakdown) {
                             detail.openObligations.forEach { ob ->
-                                val tone = when {
-                                    ob.isOverdue -> BadgeTone.OVERDUE
-                                    ob.direction == DomainDirection.GAVE -> BadgeTone.RECEIVABLE
-                                    else -> BadgeTone.PAYABLE
-                                }
+                                val tone =
+                                    when {
+                                        ob.isOverdue -> BadgeTone.OVERDUE
+                                        ob.direction == DomainDirection.GAVE -> BadgeTone.RECEIVABLE
+                                        else -> BadgeTone.PAYABLE
+                                    }
                                 Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .defaultMinSize(minHeight = metrics.minTouchTarget)
-                                        .clickable { onSettleObligation(ob, detail.person.displayName) }
-                                        .padding(vertical = 6.dp),
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .defaultMinSize(minHeight = metrics.minTouchTarget)
+                                            .clickable { onSettleObligation(ob, detail.person.displayName) }
+                                            .padding(vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                                         ) {
                                             DirectionBadge(
                                                 label = if (ob.direction == DomainDirection.GAVE) "Collect" else "Pay",
-                                                tone = tone
+                                                tone = tone,
                                             )
                                             if (ob.isOverdue) {
                                                 DirectionBadge(label = "Overdue", tone = BadgeTone.OVERDUE)
@@ -243,12 +252,12 @@ fun PersonDetailScreen(
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = palette.textPrimary,
                                             maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            overflow = TextOverflow.Ellipsis,
                                         )
                                         Text(
                                             text = "Original ${DisplayFormatters.formatMinorDisplay(ob.principalMinor, ob.currency)}",
                                             style = MaterialTheme.typography.labelMedium,
-                                            color = palette.textTertiary
+                                            color = palette.textTertiary,
                                         )
                                     }
                                     Column(horizontalAlignment = Alignment.End) {
@@ -256,12 +265,12 @@ fun PersonDetailScreen(
                                             amountMinor = ob.remainingMinor,
                                             currency = ob.currency,
                                             style = SubDebtType.rowAmount,
-                                            color = if (ob.direction == DomainDirection.GAVE) palette.receivable else palette.payable
+                                            color = if (ob.direction == DomainDirection.GAVE) palette.receivable else palette.payable,
                                         )
                                         Text(
                                             text = "left · settle",
                                             style = MaterialTheme.typography.labelMedium,
-                                            color = palette.accent
+                                            color = palette.accent,
                                         )
                                     }
                                 }
@@ -276,7 +285,7 @@ fun PersonDetailScreen(
                     text = "History (${detail.totalTimelineCount})",
                     style = MaterialTheme.typography.titleMedium,
                     color = palette.textPrimary,
-                    modifier = Modifier.padding(top = 6.dp)
+                    modifier = Modifier.padding(top = 6.dp),
                 )
             }
 
@@ -286,14 +295,14 @@ fun PersonDetailScreen(
                         title = "No entries yet",
                         body = "Use You gave or You got above to start this person's khata.",
                         actionLabel = "You gave",
-                        onAction = { onYouGave(detail.person.displayName, activeCurrency) }
+                        onAction = { onYouGave(detail.person.displayName, activeCurrency) },
                     )
                 }
             } else {
                 items(detail.timeline, key = { it.id }) { item ->
                     TimelineRow(
                         item = item,
-                        onClick = { onOpenTimelineItem(item) }
+                        onClick = { onOpenTimelineItem(item) },
                     )
                 }
                 if (state.hasMoreTimeline) {
@@ -302,7 +311,7 @@ fun PersonDetailScreen(
                             text = "Load older entries",
                             onClick = onLoadMoreTimeline,
                             variant = SubDebtButtonVariant.SECONDARY,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
                 }
@@ -312,7 +321,7 @@ fun PersonDetailScreen(
                 Text(
                     text = state.errorMessage,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = palette.payable
+                    color = palette.payable,
                 )
             }
         }

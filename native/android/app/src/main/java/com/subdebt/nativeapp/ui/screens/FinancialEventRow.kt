@@ -35,7 +35,7 @@ import kotlin.math.abs
 fun FinancialEventRow(
     event: DomainFinancialEvent,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val palette = SubDebtThemeDefaults.palette
     val metrics = SubDebtThemeDefaults.metrics
@@ -44,26 +44,28 @@ fun FinancialEventRow(
     val isPositive = delta > 0L
 
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = metrics.minTouchTarget)
-            .clip(shape)
-            .background(palette.surface, shape)
-            .border(BorderStroke(1.dp, palette.divider), shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = metrics.rowHorizontalPadding, vertical = metrics.rowVerticalPadding),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = metrics.minTouchTarget)
+                .clip(shape)
+                .background(palette.surface, shape)
+                .border(BorderStroke(1.dp, palette.divider), shape)
+                .clickable(onClick = onClick)
+                .padding(horizontal = metrics.rowHorizontalPadding, vertical = metrics.rowVerticalPadding),
         verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 DirectionBadge(
                     label = event.kind.label,
-                    tone = when {
-                        event.isReversed -> BadgeTone.NEUTRAL
-                        isPositive -> BadgeTone.RECEIVABLE
-                        else -> BadgeTone.PAYABLE
-                    }
+                    tone =
+                        when {
+                            event.isReversed -> BadgeTone.NEUTRAL
+                            isPositive -> BadgeTone.RECEIVABLE
+                            else -> BadgeTone.PAYABLE
+                        },
                 )
                 if (event.isReversed) {
                     DirectionBadge(label = "Reversed", tone = BadgeTone.NEUTRAL)
@@ -76,38 +78,41 @@ fun FinancialEventRow(
                 color = if (event.isReversed) palette.textTertiary else palette.textPrimary,
                 textDecoration = if (event.isReversed) TextDecoration.LineThrough else TextDecoration.None,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = buildString {
-                    append(DisplayFormatters.formatIsoDate(event.effectiveDate))
-                    event.primaryAccountName?.let { append(" · $it") }
-                    event.targetAccountName?.let { append(" → $it") }
-                },
+                text =
+                    buildString {
+                        append(DisplayFormatters.formatIsoDate(event.effectiveDate))
+                        event.primaryAccountName?.let { append(" · $it") }
+                        event.targetAccountName?.let { append(" → $it") }
+                    },
                 style = MaterialTheme.typography.labelMedium,
                 color = palette.textTertiary,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
         }
         Column(horizontalAlignment = Alignment.End) {
             AmountText(
                 amountMinor = abs(delta),
                 currency = event.currency,
-                style = SubDebtType.rowAmount.copy(
-                    textDecoration = if (event.isReversed) TextDecoration.LineThrough else TextDecoration.None
-                ),
-                color = when {
-                    event.isReversed -> palette.textTertiary
-                    isPositive -> palette.receivable
-                    else -> palette.payable
-                }
+                style =
+                    SubDebtType.rowAmount.copy(
+                        textDecoration = if (event.isReversed) TextDecoration.LineThrough else TextDecoration.None,
+                    ),
+                color =
+                    when {
+                        event.isReversed -> palette.textTertiary
+                        isPositive -> palette.receivable
+                        else -> palette.payable
+                    },
             )
             event.runningBalanceAfterMinor?.let { bal ->
                 Text(
                     text = "Bal ${DisplayFormatters.formatMinorDisplay(bal, event.currency)}",
                     style = MaterialTheme.typography.labelMedium,
-                    color = palette.textSecondary
+                    color = palette.textSecondary,
                 )
             }
         }

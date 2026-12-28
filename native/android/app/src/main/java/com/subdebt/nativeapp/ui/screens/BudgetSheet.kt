@@ -28,7 +28,7 @@ fun BudgetSheet(
     onSubmit: () -> Unit,
     onClear: () -> Unit,
     onDrillDown: (String?) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     if (!form.isOpen) return
     val palette = SubDebtThemeDefaults.palette
@@ -36,17 +36,17 @@ fun BudgetSheet(
 
     AdaptiveEditorScaffold(
         onDismissRequest = onDismiss,
-        tabletopHeader = "${if (isCategory) form.category else "Monthly"} cap · ₹${form.capInput.ifBlank { "0" }}"
+        tabletopHeader = "${if (isCategory) form.category else "Monthly"} cap · ₹${form.capInput.ifBlank { "0" }}",
     ) {
         Text(
             text = if (isCategory) "Category cap (${form.monthKey})" else "Monthly cap (${form.monthKey})",
             style = MaterialTheme.typography.titleLarge,
-            color = palette.textPrimary
+            color = palette.textPrimary,
         )
         Text(
             text = "Leave removed to keep unconfigured, or enter 0 for a strict ₹0 cap.",
             style = MaterialTheme.typography.labelMedium,
-            color = palette.textTertiary
+            color = palette.textTertiary,
         )
         Spacer(modifier = Modifier.height(12.dp))
         if (isCategory) {
@@ -54,7 +54,7 @@ fun BudgetSheet(
                 value = form.category.orEmpty(),
                 onValueChange = onCategoryChange,
                 label = "Category name",
-                placeholder = "Groceries, Rent, Food"
+                placeholder = "Groceries, Rent, Food",
             )
             Spacer(modifier = Modifier.height(10.dp))
         }
@@ -65,7 +65,7 @@ fun BudgetSheet(
             leadingText = "₹",
             textStyle = SubDebtType.inputAmount,
             error = form.errorMessage,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         )
         if (!form.category.isNullOrBlank()) {
             Spacer(modifier = Modifier.height(10.dp))
@@ -73,7 +73,7 @@ fun BudgetSheet(
                 text = "View matching spending",
                 onClick = { onDrillDown(form.category) },
                 variant = SubDebtButtonVariant.SECONDARY,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             )
         }
         Spacer(modifier = Modifier.height(16.dp))

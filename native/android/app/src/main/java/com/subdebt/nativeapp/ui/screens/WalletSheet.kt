@@ -4,7 +4,6 @@ import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -25,9 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.subdebt.nativeapp.brands.BrandResolver
@@ -52,7 +49,7 @@ fun WalletSheet(
     onReveal: (DomainWalletItem, File) -> Unit,
     onHideReveal: () -> Unit,
     onDelete: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     if (!state.showWalletSheet) return
     SecureWindowEffect(enabled = true)
@@ -62,26 +59,34 @@ fun WalletSheet(
     val mediaDir = remember(context) { File(context.noBackupFilesDir, "wallet_media") }
 
     var pendingMediaTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
-    val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        val target = pendingMediaTarget ?: return@rememberLauncherForActivityResult
-        pendingMediaTarget = null
-        if (uri != null) {
-            runCatching {
-                val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
-                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@runCatching
-                onAttachMedia(target.first, target.second, bytes, mime, mediaDir)
+    val mediaPicker =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            val target = pendingMediaTarget ?: return@rememberLauncherForActivityResult
+            pendingMediaTarget = null
+            if (uri != null) {
+                runCatching {
+                    val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
+                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@runCatching
+                    onAttachMedia(target.first, target.second, bytes, mime, mediaDir)
+                }
             }
         }
-    }
 
     var nickname by remember { mutableStateOf("") }
     var issuer by remember { mutableStateOf("") }
     var last4 by remember { mutableStateOf("") }
     var secretNote by remember { mutableStateOf("") }
 
-    AdaptiveEditorScaffold(onDismissRequest = { onHideReveal(); onDismiss() }, tabletopHeader = "Protected Wallet", isPrivate = true) {
+    AdaptiveEditorScaffold(onDismissRequest = {
+        onHideReveal()
+        onDismiss()
+    }, tabletopHeader = "Protected Wallet", isPrivate = true) {
         Text("Protected Wallet", style = MaterialTheme.typography.titleLarge, color = palette.textPrimary)
-        Text("Encrypted at rest using Android Keystore AES-256-GCM. Never included in ordinary CSV/PDF exports.", style = MaterialTheme.typography.labelSmall, color = palette.textTertiary)
+        Text(
+            "Encrypted at rest using Android Keystore AES-256-GCM. Never included in ordinary CSV/PDF exports.",
+            style = MaterialTheme.typography.labelSmall,
+            color = palette.textTertiary,
+        )
         Spacer(modifier = Modifier.height(10.dp))
 
         SubDebtTextField(state.walletSearch, onSearchChange, "Search nickname or issuer")
@@ -93,23 +98,46 @@ fun WalletSheet(
             val hasFront = mediaList.any { it.slot == "front" }
             val hasBack = mediaList.any { it.slot == "back" }
             Column(
-                modifier = Modifier.fillMaxWidth().background(palette.surface, shape).border(BorderStroke(1.dp, palette.divider), shape).padding(metrics.cardPadding),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .background(
+                            palette.surface,
+                            shape,
+                        ).border(BorderStroke(1.dp, palette.divider), shape)
+                        .padding(metrics.cardPadding),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     val walletBrand = BrandResolver.resolve(displayName = item.issuer, fallbackGenericId = "generic_card")
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         BrandArtwork(brand = walletBrand, size = 30.dp)
                         Text(item.nickname, style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
                     }
-                    Text(item.maskedLast4?.let { "•••• $it" } ?: "Masked", style = MaterialTheme.typography.labelMedium, color = palette.textSecondary)
+                    Text(
+                        item.maskedLast4?.let { "•••• $it" } ?: "Masked",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = palette.textSecondary,
+                    )
                 }
                 item.issuer?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = palette.textTertiary) }
                 if (mediaList.isNotEmpty()) {
-                    Text("Encrypted media: ${mediaList.joinToString(", ") { it.slot }}", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                    Text(
+                        "Encrypted media: ${mediaList.joinToString(", ") { it.slot }}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.textSecondary,
+                    )
                 }
                 if (item.needsLegacyReview) {
-                    Text("Legacy item requires owner review (do not assume empty).", style = MaterialTheme.typography.labelSmall, color = palette.payable)
+                    Text(
+                        "Legacy item requires owner review (do not assume empty).",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.payable,
+                    )
                 }
                 if (state.revealedItemId == item.id && state.revealedPlaintext != null) {
                     Text(state.revealedPlaintext, style = MaterialTheme.typography.bodyMedium, color = palette.accent)
@@ -121,22 +149,42 @@ fun WalletSheet(
                                 PinchZoomImage(
                                     bitmap = bmp.asImageBitmap(),
                                     contentDescription = "${item.nickname} ${m.slot}",
-                                    height = 140.dp
+                                    height = 140.dp,
                                 )
                             }
                         } else {
-                            Text("Encrypted ${m.slot} file missing on device.", style = MaterialTheme.typography.labelSmall, color = palette.payable)
+                            Text(
+                                "Encrypted ${m.slot} file missing on device.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.payable,
+                            )
                         }
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SubDebtButton(if (hasFront) "Replace front" else "Add front", { pendingMediaTarget = item.id to "front"; mediaPicker.launch(arrayOf("image/*")) }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.weight(1f))
-                        SubDebtButton(if (hasBack) "Replace back" else "Add back", { pendingMediaTarget = item.id to "back"; mediaPicker.launch(arrayOf("image/*")) }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.weight(1f))
+                        SubDebtButton(if (hasFront) "Replace front" else "Add front", {
+                            pendingMediaTarget = item.id to "front"
+                            mediaPicker.launch(arrayOf("image/*"))
+                        }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.weight(1f))
+                        SubDebtButton(if (hasBack) "Replace back" else "Add back", {
+                            pendingMediaTarget = item.id to "back"
+                            mediaPicker.launch(arrayOf("image/*"))
+                        }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.weight(1f))
                     }
                     SubDebtButton("Hide", onHideReveal, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
                 } else {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SubDebtButton("Reveal", { onReveal(item, mediaDir) }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.weight(1f))
-                        SubDebtButton("Delete", { onDelete(item.id) }, variant = SubDebtButtonVariant.DESTRUCTIVE, modifier = Modifier.weight(1f))
+                        SubDebtButton(
+                            "Reveal",
+                            { onReveal(item, mediaDir) },
+                            variant = SubDebtButtonVariant.SECONDARY,
+                            modifier = Modifier.weight(1f),
+                        )
+                        SubDebtButton(
+                            "Delete",
+                            { onDelete(item.id) },
+                            variant = SubDebtButtonVariant.DESTRUCTIVE,
+                            modifier = Modifier.weight(1f),
+                        )
                     }
                 }
             }
@@ -151,7 +199,11 @@ fun WalletSheet(
         HorizontalDivider(color = palette.divider)
         Spacer(modifier = Modifier.height(10.dp))
         Text("Add card or document", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
-        Text("Only nickname is required. Never enter OTPs, ATM PIN, or UPI PIN here.", style = MaterialTheme.typography.labelSmall, color = palette.textTertiary)
+        Text(
+            "Only nickname is required. Never enter OTPs, ATM PIN, or UPI PIN here.",
+            style = MaterialTheme.typography.labelSmall,
+            color = palette.textTertiary,
+        )
         Spacer(modifier = Modifier.height(6.dp))
         SubDebtTextField(nickname, { nickname = it }, "Nickname (e.g. Salary Debit)")
         Spacer(modifier = Modifier.height(6.dp))
@@ -165,10 +217,16 @@ fun WalletSheet(
         SubDebtButton("Save encrypted", {
             if (nickname.isNotBlank() && secretNote.isNotBlank()) {
                 onAddCard(nickname, issuer, last4, "card", secretNote)
-                nickname = ""; issuer = ""; last4 = ""; secretNote = ""
+                nickname = ""
+                issuer = ""
+                last4 = ""
+                secretNote = ""
             }
         }, modifier = Modifier.fillMaxWidth())
         Spacer(modifier = Modifier.height(8.dp))
-        SubDebtButton("Close", { onHideReveal(); onDismiss() }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
+        SubDebtButton("Close", {
+            onHideReveal()
+            onDismiss()
+        }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
     }
 }

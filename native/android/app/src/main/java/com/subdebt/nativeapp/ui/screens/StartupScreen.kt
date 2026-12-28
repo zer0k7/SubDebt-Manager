@@ -24,13 +24,14 @@ import com.subdebt.nativeapp.ui.theme.SubDebtThemeDefaults
 fun StartupLoadingScreen(statusText: String) {
     val palette = SubDebtThemeDefaults.palette
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(palette.background)
-            .systemBarsPadding()
-            .padding(24.dp),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .background(palette.background)
+                .systemBarsPadding()
+                .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+        verticalArrangement = Arrangement.Center,
     ) {
         SubDebtBrandMark(size = 56.dp)
         Spacer(modifier = Modifier.height(16.dp))
@@ -40,7 +41,7 @@ fun StartupLoadingScreen(statusText: String) {
             text = statusText,
             style = MaterialTheme.typography.bodyMedium,
             color = palette.textSecondary,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
         )
     }
 }
@@ -48,17 +49,18 @@ fun StartupLoadingScreen(statusText: String) {
 @Composable
 fun StartupErrorScreen(
     errorMessage: String,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
 ) {
     val palette = SubDebtThemeDefaults.palette
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(palette.background)
-            .systemBarsPadding()
-            .padding(24.dp),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .background(palette.background)
+                .systemBarsPadding()
+                .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+        verticalArrangement = Arrangement.Center,
     ) {
         SubDebtBrandMark(size = 56.dp)
         Spacer(modifier = Modifier.height(18.dp))
@@ -66,21 +68,21 @@ fun StartupErrorScreen(
             text = "Could not open your ledger",
             style = MaterialTheme.typography.titleLarge,
             color = palette.textPrimary,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = errorMessage,
             style = MaterialTheme.typography.bodyMedium,
             color = palette.textSecondary,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = "No records were modified or erased.",
             style = MaterialTheme.typography.labelMedium,
             color = palette.textTertiary,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
         )
         Spacer(modifier = Modifier.height(20.dp))
         SubDebtButton(text = "Retry", onClick = onRetry)

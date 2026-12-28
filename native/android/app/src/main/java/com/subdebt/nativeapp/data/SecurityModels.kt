@@ -13,7 +13,7 @@ data class DomainWalletItem(
     val isArchived: Boolean,
     val needsLegacyReview: Boolean,
     val createdAtEpochMs: Long,
-    val updatedAtEpochMs: Long
+    val updatedAtEpochMs: Long,
 )
 
 data class DomainUpsertWalletItemRequest(
@@ -27,7 +27,7 @@ data class DomainUpsertWalletItemRequest(
     val keyAlias: String,
     val aadVersion: Long = 1L,
     val needsLegacyReview: Boolean = false,
-    val timestampEpochMs: Long
+    val timestampEpochMs: Long,
 )
 
 data class DomainWalletMedia(
@@ -39,7 +39,7 @@ data class DomainWalletMedia(
     val keyAlias: String,
     val mimeType: String,
     val byteSize: Long,
-    val createdAtEpochMs: Long
+    val createdAtEpochMs: Long,
 )
 
 data class DomainBackupSnapshot(
@@ -53,7 +53,7 @@ data class DomainBackupSnapshot(
     val dbRevision: Long,
     val status: String,
     val errorMessage: String?,
-    val createdAtEpochMs: Long
+    val createdAtEpochMs: Long,
 )
 
 data class DomainCloudSyncState(
@@ -62,7 +62,7 @@ data class DomainCloudSyncState(
     val remoteRevision: Long?,
     val lastUploadedAtEpochMs: Long?,
     val lastStatus: String,
-    val lastError: String?
+    val lastError: String?,
 )
 
 data class DomainBackupBundle(
@@ -70,7 +70,7 @@ data class DomainBackupBundle(
     val manifestSha256: String,
     val schemaVersion: Long,
     val dbRevision: Long,
-    val recordCount: Int
+    val recordCount: Int,
 )
 
 data class DomainLegacyImportPreview(
@@ -87,7 +87,7 @@ data class DomainLegacyImportPreview(
     val walletItemsCount: Int,
     val customCategoriesCount: Int,
     val warnings: List<String>,
-    val hasPlaintextWallet: Boolean
+    val hasPlaintextWallet: Boolean,
 )
 
 data class DomainLegacyImportResult(
@@ -95,7 +95,7 @@ data class DomainLegacyImportResult(
     val skippedCount: Int,
     val flaggedForReviewCount: Int,
     val unreadableWalletCount: Int,
-    val warnings: List<String>
+    val warnings: List<String>,
 )
 
 data class DomainAutoBackupRun(
@@ -118,7 +118,7 @@ data class DomainAutoBackupRun(
     val byteSize: Long,
     val status: String,
     val createdAtEpochMs: Long,
-    val updatedAtEpochMs: Long = createdAtEpochMs
+    val updatedAtEpochMs: Long = createdAtEpochMs,
 )
 
 data class DomainNativeBackupPreview(
@@ -135,7 +135,7 @@ data class DomainNativeBackupPreview(
     val receiptsCount: Int = 0,
     val operationsCount: Int = 0,
     val conflictCount: Int,
-    val warnings: List<String>
+    val warnings: List<String>,
 )
 
 data class DomainNativeRestoreResult(
@@ -144,5 +144,5 @@ data class DomainNativeRestoreResult(
     val skippedRows: Int,
     val replacedTables: Int,
     val restoredRevision: Long,
-    val warnings: List<String>
+    val warnings: List<String>,
 )

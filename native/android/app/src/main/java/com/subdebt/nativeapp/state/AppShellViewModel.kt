@@ -37,23 +37,34 @@ class AppShellViewModel(
     securityRepository: SecurityRepository? = null,
     private val backupPreferencesStore: BackupPreferencesStore? = null,
     val appLockManager: AppLockManager = AppLockManager(),
-    autoInitialize: Boolean = true
+    autoInitialize: Boolean = true,
 ) : ViewModel() {
-
-    private val _uiState = MutableStateFlow(
-        RootUiState(activity = ActivityUiState(filter = ActivityFilter(monthKey = todayProvider().take(7))))
-    )
+    private val _uiState =
+        MutableStateFlow(
+            RootUiState(activity = ActivityUiState(filter = ActivityFilter(monthKey = todayProvider().take(7)))),
+        )
     val uiState: StateFlow<RootUiState> = _uiState.asStateFlow()
 
     val accounts = AccountsController(repository, _uiState, viewModelScope, todayProvider, nowProvider, ::refreshAll)
     val money = MoneyController(repository, _uiState, viewModelScope, todayProvider, nowProvider, ::refreshAll, ::onRemindersChanged)
     val people = PeopleController(repository, _uiState, viewModelScope, todayProvider, nowProvider, ::refreshAll, ::onRemindersChanged)
     val plans = PlansController(repository, _uiState, viewModelScope, todayProvider, nowProvider, ::refreshAll, ::onRemindersChanged)
-    val reminders = RemindersController(repository, _uiState, viewModelScope, todayProvider, nowProvider, reminderReconciler, reminderScheduler, reminderNotifier)
+    val reminders =
+        RemindersController(
+            repository,
+            _uiState,
+            viewModelScope,
+            todayProvider,
+            nowProvider,
+            reminderReconciler,
+            reminderScheduler,
+            reminderNotifier,
+        )
     val reports = ReportsController(repository, _uiState, viewModelScope, todayProvider, nowProvider, ::refreshAll)
-    val security: SecurityController? = securityRepository?.let {
-        SecurityController(it, appLockManager, viewModelScope, todayProvider, nowProvider, ::refreshAll, backupPreferencesStore)
-    }
+    val security: SecurityController? =
+        securityRepository?.let {
+            SecurityController(it, appLockManager, viewModelScope, todayProvider, nowProvider, ::refreshAll, backupPreferencesStore)
+        }
 
     private var startupCompleted = false
     private var pendingTapRoute: NotificationTapRoute? = null
@@ -83,7 +94,7 @@ class AppShellViewModel(
                             appPhase = nextPhase,
                             hasExistingData = info.hasExistingData,
                             startupErrorMessage = null,
-                            onboarding = it.onboarding.copy(selectedGoal = prefs?.onboardingGoal)
+                            onboarding = it.onboarding.copy(selectedGoal = prefs?.onboardingGoal),
                         )
                     }
                     if (nextPhase == AppPhase.READY) {
@@ -96,7 +107,7 @@ class AppShellViewModel(
                     _uiState.update {
                         it.copy(appPhase = AppPhase.RECOVERABLE_ERROR, startupErrorMessage = err.toUserMessage())
                     }
-                }
+                },
             )
         }
     }
@@ -130,15 +141,19 @@ class AppShellViewModel(
         _uiState.update { it.copy(onboarding = it.onboarding.copy(selectedGoal = goal)) }
     }
 
-    fun finishOnboarding(skip: Boolean, startFirstTask: Boolean = false) {
+    fun finishOnboarding(
+        skip: Boolean,
+        startFirstTask: Boolean = false,
+    ) {
         val goal = _uiState.value.onboarding.selectedGoal
-        val nextDest = when {
-            skip -> AppDestination.OVERVIEW
-            goal == OnboardingGoal.MANAGE_ACCOUNTS -> AppDestination.ACCOUNTS
-            goal == OnboardingGoal.KEEP_KHATA -> AppDestination.PEOPLE
-            goal == OnboardingGoal.TRACK_SPENDING -> AppDestination.ACTIVITY
-            else -> AppDestination.OVERVIEW
-        }
+        val nextDest =
+            when {
+                skip -> AppDestination.OVERVIEW
+                goal == OnboardingGoal.MANAGE_ACCOUNTS -> AppDestination.ACCOUNTS
+                goal == OnboardingGoal.KEEP_KHATA -> AppDestination.PEOPLE
+                goal == OnboardingGoal.TRACK_SPENDING -> AppDestination.ACTIVITY
+                else -> AppDestination.OVERVIEW
+            }
         viewModelScope.launch {
             preferencesRepository.setOnboardingDone(true, goal)
             _uiState.update { it.copy(appPhase = AppPhase.READY, activeDestination = nextDest) }
@@ -261,7 +276,10 @@ class AppShellViewModel(
         viewModelScope.launch { preferencesRepository.setPrivacyMaskEnabled(enabled) }
     }
 
-    fun toggleHomeSectionHidden(sectionKey: String, currentHidden: Set<String>) {
+    fun toggleHomeSectionHidden(
+        sectionKey: String,
+        currentHidden: Set<String>,
+    ) {
         val next = if (sectionKey in currentHidden) currentHidden - sectionKey else currentHidden + sectionKey
         viewModelScope.launch { preferencesRepository.setHiddenHomeSections(next) }
     }
@@ -298,11 +316,11 @@ class LedgerViewModelFactory(
     private val reminderNotifier: ReminderNotifierPort? = null,
     private val securityRepository: SecurityRepository? = null,
     private val backupPreferencesStore: BackupPreferencesStore? = null,
-    private val appLockManager: AppLockManager = AppLockManager()
+    private val appLockManager: AppLockManager = AppLockManager(),
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
-    override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        return AppShellViewModel(
+    override fun <T : ViewModel> create(modelClass: Class<T>): T =
+        AppShellViewModel(
             repository = repository,
             preferencesRepository = preferencesRepository,
             reminderReconciler = reminderReconciler,
@@ -310,7 +328,6 @@ class LedgerViewModelFactory(
             reminderNotifier = reminderNotifier,
             securityRepository = securityRepository,
             backupPreferencesStore = backupPreferencesStore,
-            appLockManager = appLockManager
+            appLockManager = appLockManager,
         ) as T
-    }
 }

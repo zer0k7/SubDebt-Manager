@@ -17,13 +17,31 @@ object PdfReportGenerator {
     fun writeReportPdf(
         snapshot: DomainReportSnapshot,
         maskSensitive: Boolean,
-        output: OutputStream
+        output: OutputStream,
     ) {
         val doc = PdfDocument()
-        val titlePaint = Paint().apply { textSize = 18f; isFakeBoldText = true; color = Color.BLACK }
-        val headPaint = Paint().apply { textSize = 11f; isFakeBoldText = true; color = Color.DKGRAY }
-        val bodyPaint = Paint().apply { textSize = 10f; color = Color.BLACK }
-        val mutedPaint = Paint().apply { textSize = 9f; color = Color.GRAY }
+        val titlePaint =
+            Paint().apply {
+                textSize = 18f
+                isFakeBoldText = true
+                color = Color.BLACK
+            }
+        val headPaint =
+            Paint().apply {
+                textSize = 11f
+                isFakeBoldText = true
+                color = Color.DKGRAY
+            }
+        val bodyPaint =
+            Paint().apply {
+                textSize = 10f
+                color = Color.BLACK
+            }
+        val mutedPaint =
+            Paint().apply {
+                textSize = 9f
+                color = Color.GRAY
+            }
 
         var pageNum = 1
         var pageInfo = PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNum).create()
@@ -31,11 +49,17 @@ object PdfReportGenerator {
         var canvas = page.canvas
         var y = MARGIN + 18f
 
-        fun drawFooter(c: Canvas, num: Int) {
+        fun drawFooter(
+            c: Canvas,
+            num: Int,
+        ) {
             c.drawText("SubDebt Offline Statement · Rev ${snapshot.revision} · Page $num", MARGIN, (PAGE_HEIGHT - 22).toFloat(), mutedPaint)
         }
 
-        fun drawTableHeader(c: Canvas, startY: Float): Float {
+        fun drawTableHeader(
+            c: Canvas,
+            startY: Float,
+        ): Float {
             c.drawText("Date", MARGIN, startY, headPaint)
             c.drawText("Type", MARGIN + 75f, startY, headPaint)
             c.drawText("Description", MARGIN + 150f, startY, headPaint)
@@ -63,9 +87,28 @@ object PdfReportGenerator {
         y += 22f
 
         val money = { minor: Long -> if (maskSensitive) "••••" else DisplayFormatters.formatMinorDisplay(minor, snapshot.currency) }
-        canvas.drawText("Opening balance: ${money(snapshot.openingBalanceMinor)}", MARGIN, y, bodyPaint); y += LINE_HEIGHT
-        canvas.drawText("Income: ${money(snapshot.incomeMinor)}    Gross expense: ${money(snapshot.grossExpenseMinor)}    Refunds: ${money(snapshot.refundsMinor)}", MARGIN, y, bodyPaint); y += LINE_HEIGHT
-        canvas.drawText("Net spent: ${money(snapshot.netSpentMinor)}    Fees: ${money(snapshot.feesMinor)}    Closing balance: ${money(snapshot.closingBalanceMinor)}", MARGIN, y, bodyPaint); y += 22f
+        canvas.drawText("Opening balance: ${money(snapshot.openingBalanceMinor)}", MARGIN, y, bodyPaint)
+        y += LINE_HEIGHT
+        canvas.drawText(
+            "Income: ${money(
+                snapshot.incomeMinor,
+            )}    Gross expense: ${money(snapshot.grossExpenseMinor)}    Refunds: ${money(snapshot.refundsMinor)}",
+            MARGIN,
+            y,
+            bodyPaint,
+        )
+        y +=
+            LINE_HEIGHT
+        canvas.drawText(
+            "Net spent: ${money(
+                snapshot.netSpentMinor,
+            )}    Fees: ${money(snapshot.feesMinor)}    Closing balance: ${money(snapshot.closingBalanceMinor)}",
+            MARGIN,
+            y,
+            bodyPaint,
+        )
+        y +=
+            22f
 
         y = drawTableHeader(canvas, y)
         for (ev in snapshot.events) {

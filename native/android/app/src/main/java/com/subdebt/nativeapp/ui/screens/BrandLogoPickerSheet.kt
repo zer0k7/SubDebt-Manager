@@ -40,7 +40,7 @@ fun BrandLogoPickerSheet(
     selectedBrandId: String?,
     roleFilter: BrandRole? = null,
     onSelect: (BrandEntry?) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     if (!isOpen) return
     val palette = SubDebtThemeDefaults.palette
@@ -50,14 +50,21 @@ fun BrandLogoPickerSheet(
 
     AdaptiveEditorScaffold(onDismissRequest = onDismiss, tabletopHeader = stringResource(R.string.brand_change_logo)) {
         Text(stringResource(R.string.brand_change_logo), style = MaterialTheme.typography.titleLarge, color = palette.textPrimary)
-        Text("Offline catalog only. Suggestions never auto-assign without your tap.", style = MaterialTheme.typography.labelSmall, color = palette.textTertiary)
+        Text(
+            "Offline catalog only. Suggestions never auto-assign without your tap.",
+            style = MaterialTheme.typography.labelSmall,
+            color = palette.textTertiary,
+        )
         Spacer(modifier = Modifier.height(8.dp))
 
         SubDebtTextField(query, { query = it }, "Search bank, network, or service")
         Spacer(modifier = Modifier.height(8.dp))
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SubDebtButton(stringResource(R.string.brand_reset_auto), { onSelect(null); onDismiss() }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.weight(1f))
+            SubDebtButton(stringResource(R.string.brand_reset_auto), {
+                onSelect(null)
+                onDismiss()
+            }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.weight(1f))
             SubDebtButton(stringResource(R.string.brand_generic_symbol), {
                 onSelect(BrandResolver.resolve(canonicalId = "generic_bank"))
                 onDismiss()
@@ -70,14 +77,17 @@ fun BrandLogoPickerSheet(
                 val active = entry.id == selectedBrandId
                 val shape = RoundedCornerShape(metrics.radiusMedium)
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(if (active) palette.accentSoft else palette.surface, shape)
-                        .border(BorderStroke(if (active) 1.5.dp else 1.dp, if (active) palette.accent else palette.divider), shape)
-                        .clickable { onSelect(entry); onDismiss() }
-                        .padding(10.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .background(if (active) palette.accentSoft else palette.surface, shape)
+                            .border(BorderStroke(if (active) 1.5.dp else 1.dp, if (active) palette.accent else palette.divider), shape)
+                            .clickable {
+                                onSelect(entry)
+                                onDismiss()
+                            }.padding(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     BrandArtwork(brand = entry, size = 34.dp)
                     Column(modifier = Modifier.weight(1f)) {

@@ -32,7 +32,7 @@ enum class SubDebtButtonVariant {
     SECONDARY,
     GAVE,
     GOT,
-    DESTRUCTIVE
+    DESTRUCTIVE,
 }
 
 @Composable
@@ -42,7 +42,7 @@ fun SubDebtButton(
     modifier: Modifier = Modifier,
     variant: SubDebtButtonVariant = SubDebtButtonVariant.PRIMARY,
     enabled: Boolean = true,
-    loading: Boolean = false
+    loading: Boolean = false,
 ) {
     val palette = SubDebtThemeDefaults.palette
     val metrics = SubDebtThemeDefaults.metrics
@@ -54,7 +54,7 @@ fun SubDebtButton(
     val scale by animateFloatAsState(
         targetValue = if (pressed && interactive && !motion.reduceMotion) SubDebtMotion.PRESS_SCALE else 1f,
         animationSpec = SubDebtMotion.pressTween(motion.reduceMotion),
-        label = "btn_press_scale"
+        label = "btn_press_scale",
     )
 
     if (variant == SubDebtButtonVariant.SECONDARY) {
@@ -65,63 +65,71 @@ fun SubDebtButton(
             interactionSource = interactionSource,
             border = BorderStroke(1.dp, palette.glassBorder),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            modifier = modifier
-                .graphicsLayer { scaleX = scale; scaleY = scale }
-                .defaultMinSize(minHeight = metrics.minTouchTarget)
+            modifier =
+                modifier
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    }.defaultMinSize(minHeight = metrics.minTouchTarget),
         ) {
             if (loading) {
                 CircularProgressIndicator(
                     modifier = Modifier.size(16.dp),
                     strokeWidth = 2.dp,
-                    color = palette.textPrimary
+                    color = palette.textPrimary,
                 )
                 Spacer(modifier = Modifier.width(8.dp))
             }
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelLarge,
-                color = if (interactive) palette.textPrimary else palette.textTertiary
+                color = if (interactive) palette.textPrimary else palette.textTertiary,
             )
         }
         return
     }
 
-    val (container: Color, content: Color) = when (variant) {
-        SubDebtButtonVariant.PRIMARY -> palette.accent to palette.onAccent
-        SubDebtButtonVariant.GAVE -> palette.receivable to Color.White
-        SubDebtButtonVariant.GOT -> palette.payable to Color.White
-        SubDebtButtonVariant.DESTRUCTIVE -> palette.payable to Color.White
-        SubDebtButtonVariant.SECONDARY -> palette.surface to palette.textPrimary
-    }
+    val (container: Color, content: Color) =
+        when (variant) {
+            SubDebtButtonVariant.PRIMARY -> palette.accent to palette.onAccent
+            SubDebtButtonVariant.GAVE -> palette.receivable to Color.White
+            SubDebtButtonVariant.GOT -> palette.payable to Color.White
+            SubDebtButtonVariant.DESTRUCTIVE -> palette.payable to Color.White
+            SubDebtButtonVariant.SECONDARY -> palette.surface to palette.textPrimary
+        }
 
     Button(
         onClick = onClick,
         enabled = interactive,
         shape = shape,
         interactionSource = interactionSource,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = container,
-            contentColor = content,
-            disabledContainerColor = palette.neutralBadgeBg,
-            disabledContentColor = palette.textTertiary
-        ),
+        colors =
+            ButtonDefaults.buttonColors(
+                containerColor = container,
+                contentColor = content,
+                disabledContainerColor = palette.neutralBadgeBg,
+                disabledContentColor = palette.textTertiary,
+            ),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        modifier = modifier
-            .graphicsLayer { scaleX = scale; scaleY = scale }
-            .defaultMinSize(minHeight = metrics.minTouchTarget)
+        modifier =
+            modifier
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }.defaultMinSize(minHeight = metrics.minTouchTarget),
     ) {
         if (loading) {
             CircularProgressIndicator(
                 modifier = Modifier.size(16.dp),
                 strokeWidth = 2.dp,
-                color = content
+                color = content,
             )
             Spacer(modifier = Modifier.width(8.dp))
         }
         Text(
             text = text,
             style = MaterialTheme.typography.labelLarge,
-            maxLines = 1
+            maxLines = 1,
         )
     }
 }

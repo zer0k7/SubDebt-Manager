@@ -1,13 +1,17 @@
 package com.subdebt.nativeapp.data
 
-enum class DomainAccountType(val label: String) {
+enum class DomainAccountType(
+    val label: String,
+) {
     BANK("Bank"),
     CASH("Cash"),
     WALLET("Digital wallet"),
-    SAVINGS("Savings")
+    SAVINGS("Savings"),
 }
 
-enum class DomainEventKind(val label: String) {
+enum class DomainEventKind(
+    val label: String,
+) {
     OPENING_BALANCE("Opening balance"),
     INCOME("Income"),
     EXPENSE("Spending"),
@@ -15,12 +19,14 @@ enum class DomainEventKind(val label: String) {
     REFUND("Refund"),
     SHARED_BILL("Shared bill"),
     ADJUSTMENT("Adjustment"),
-    PERSON_LINK("Khata link")
+    PERSON_LINK("Khata link"),
 }
 
-enum class DomainAdjustmentDirection(val label: String) {
+enum class DomainAdjustmentDirection(
+    val label: String,
+) {
     INCREASE("Add"),
-    DECREASE("Subtract")
+    DECREASE("Subtract"),
 }
 
 data class DomainStartupInfo(
@@ -29,7 +35,7 @@ data class DomainStartupInfo(
     val hasExistingData: Boolean,
     val peopleCount: Int,
     val accountsCount: Int,
-    val eventsCount: Int
+    val eventsCount: Int,
 )
 
 data class DomainAccountSummary(
@@ -45,49 +51,49 @@ data class DomainAccountSummary(
     val isArchived: Boolean,
     val allowOverdraft: Boolean,
     val createdAtEpochMs: Long,
-    val sortOrder: Long
+    val sortOrder: Long,
 )
 
 data class DomainAccountCurrencyTotal(
     val currency: String,
     val totalBalanceMinor: Long,
-    val activeAccountsCount: Int
+    val activeAccountsCount: Int,
 )
 
 data class DomainAccountsSnapshot(
     val revision: Long,
     val accounts: List<DomainAccountSummary>,
-    val totalsByCurrency: List<DomainAccountCurrencyTotal>
+    val totalsByCurrency: List<DomainAccountCurrencyTotal>,
 )
 
 data class DomainCategorySplitInput(
     val category: String,
-    val amountInput: String
+    val amountInput: String,
 )
 
 data class DomainCategorySplitView(
     val category: String,
     val amountMinor: Long,
-    val isUserShare: Boolean
+    val isUserShare: Boolean,
 )
 
 data class DomainRefundableCategoryBalance(
     val category: String,
     val originalMinor: Long,
     val refundedMinor: Long,
-    val refundableMinor: Long
+    val refundableMinor: Long,
 )
 
 data class DomainSharedParticipantInput(
     val personId: String,
-    val amountInput: String
+    val amountInput: String,
 )
 
 data class DomainSharedParticipantView(
     val personId: String,
     val personName: String,
     val obligationId: String,
-    val amountMinor: Long
+    val amountMinor: Long,
 )
 
 data class DomainFinancialEvent(
@@ -116,7 +122,7 @@ data class DomainFinancialEvent(
     val participants: List<DomainSharedParticipantView>,
     val isReversed: Boolean,
     val createdAtEpochMs: Long,
-    val sortOrder: Long
+    val sortOrder: Long,
 )
 
 data class DomainAccountPassbook(
@@ -124,7 +130,7 @@ data class DomainAccountPassbook(
     val account: DomainAccountSummary,
     val events: List<DomainFinancialEvent>,
     val totalEventsCount: Int,
-    val hasMore: Boolean
+    val hasMore: Boolean,
 )
 
 data class DomainBudgetStatus(
@@ -137,7 +143,7 @@ data class DomainBudgetStatus(
     val netSpentMinor: Long,
     val remainingMinor: Long,
     val overByMinor: Long,
-    val percentUsed: Int
+    val percentUsed: Int,
 )
 
 data class DomainActivitySnapshot(
@@ -151,7 +157,7 @@ data class DomainActivitySnapshot(
     val categoryBudgets: List<DomainBudgetStatus>,
     val events: List<DomainFinancialEvent>,
     val totalEventsCount: Int,
-    val hasMore: Boolean
+    val hasMore: Boolean,
 )
 
 data class DomainOverviewSnapshot(
@@ -166,7 +172,7 @@ data class DomainOverviewSnapshot(
     val monthlyBudget: DomainBudgetStatus,
     val ledgerTotals: List<DomainCurrencyTotal>,
     val recentEvents: List<DomainFinancialEvent>,
-    val accountsPreview: List<DomainAccountSummary>
+    val accountsPreview: List<DomainAccountSummary>,
 )
 
 data class DomainEvenSplitPreview(
@@ -175,7 +181,7 @@ data class DomainEvenSplitPreview(
     val shareCount: Int,
     val sharesMinor: List<Long>,
     val hasRemainder: Boolean,
-    val summaryMessage: String
+    val summaryMessage: String,
 )
 
 data class CreateAccountRequest(
@@ -187,7 +193,7 @@ data class CreateAccountRequest(
     val openingBalanceInput: String,
     val effectiveDate: String,
     val allowOverdraft: Boolean,
-    val createdAtEpochMs: Long
+    val createdAtEpochMs: Long,
 )
 
 data class UpdateAccountRequest(
@@ -196,14 +202,14 @@ data class UpdateAccountRequest(
     val newName: String,
     val newMaskedIdentifier: String?,
     val allowOverdraft: Boolean,
-    val createdAtEpochMs: Long
+    val createdAtEpochMs: Long,
 )
 
 data class SetAccountArchivedRequest(
     val operationId: String,
     val accountId: String,
     val isArchived: Boolean,
-    val createdAtEpochMs: Long
+    val createdAtEpochMs: Long,
 )
 
 data class RecordIncomeRequest(
@@ -214,7 +220,7 @@ data class RecordIncomeRequest(
     val effectiveDate: String,
     val category: String,
     val note: String?,
-    val createdAtEpochMs: Long
+    val createdAtEpochMs: Long,
 )
 
 data class RecordExpenseRequest(
@@ -226,7 +232,7 @@ data class RecordExpenseRequest(
     val category: String,
     val note: String?,
     val splits: List<DomainCategorySplitInput>,
-    val createdAtEpochMs: Long
+    val createdAtEpochMs: Long,
 )
 
 data class RecordTransferRequest(
@@ -238,7 +244,7 @@ data class RecordTransferRequest(
     val feeInput: String?,
     val effectiveDate: String,
     val note: String?,
-    val createdAtEpochMs: Long
+    val createdAtEpochMs: Long,
 )
 
 data class RecordAdjustmentRequest(
@@ -249,7 +255,7 @@ data class RecordAdjustmentRequest(
     val amountInput: String,
     val effectiveDate: String,
     val note: String?,
-    val createdAtEpochMs: Long
+    val createdAtEpochMs: Long,
 )
 
 data class RecordSharedBillRequest(
@@ -262,7 +268,7 @@ data class RecordSharedBillRequest(
     val category: String,
     val note: String?,
     val participants: List<DomainSharedParticipantInput>,
-    val createdAtEpochMs: Long
+    val createdAtEpochMs: Long,
 )
 
 data class RecordRefundRequest(
@@ -273,7 +279,7 @@ data class RecordRefundRequest(
     val effectiveDate: String,
     val note: String?,
     val categoryAllocations: List<DomainCategorySplitInput>,
-    val createdAtEpochMs: Long
+    val createdAtEpochMs: Long,
 )
 
 data class RecordLinkedPersonEntryRequest(
@@ -290,14 +296,14 @@ data class RecordLinkedPersonEntryRequest(
     val settlementMode: DomainSettlementMode,
     val targetObligationId: String?,
     val overpaymentChoice: DomainOverpaymentChoice,
-    val createdAtEpochMs: Long
+    val createdAtEpochMs: Long,
 )
 
 data class ReverseFinancialEventRequest(
     val operationId: String,
     val eventId: String,
     val reason: String?,
-    val createdAtEpochMs: Long
+    val createdAtEpochMs: Long,
 )
 
 data class SetBudgetRequest(
@@ -306,7 +312,7 @@ data class SetBudgetRequest(
     val monthKey: String,
     val category: String?,
     val capInput: String,
-    val createdAtEpochMs: Long
+    val createdAtEpochMs: Long,
 )
 
 data class ClearBudgetRequest(
@@ -314,7 +320,7 @@ data class ClearBudgetRequest(
     val currency: String,
     val monthKey: String,
     val category: String?,
-    val createdAtEpochMs: Long
+    val createdAtEpochMs: Long,
 )
 
 data class ActivityFilter(
@@ -326,5 +332,5 @@ data class ActivityFilter(
     val kindFilter: DomainEventKind? = null,
     val dateFrom: String? = null,
     val dateTo: String? = null,
-    val includeReversed: Boolean = false
+    val includeReversed: Boolean = false,
 )

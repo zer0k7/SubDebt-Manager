@@ -42,10 +42,11 @@ class AdaptivePostureUiTest {
     @OptIn(ExperimentalTestApi::class)
     @Test
     fun notificationTapRoutesToPlansAfterLaunch() {
-        val intent = Intent(composeRule.activity, MainActivity::class.java).apply {
-            action = ReminderConstants.ACTION_NOTIFICATION_TAP
-            putExtra(ReminderConstants.EXTRA_ROUTE_KIND, "plans")
-        }
+        val intent =
+            Intent(composeRule.activity, MainActivity::class.java).apply {
+                action = ReminderConstants.ACTION_NOTIFICATION_TAP
+                putExtra(ReminderConstants.EXTRA_ROUTE_KIND, "plans")
+            }
         composeRule.activity.runOnUiThread {
             composeRule.activity.onNewIntent(intent)
         }

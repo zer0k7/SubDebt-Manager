@@ -15,7 +15,7 @@ enum class DomainTimelineKind {
     OBLIGATION_GOT,
     PAYMENT_GAVE,
     PAYMENT_GOT,
-    REVERSAL
+    REVERSAL,
 }
 
 data class DomainPerson(
@@ -23,7 +23,7 @@ data class DomainPerson(
     val displayName: String,
     val phone: String?,
     val createdAtEpochMs: Long,
-    val sortOrder: Long
+    val sortOrder: Long,
 )
 
 data class DomainCurrencyTotal(
@@ -34,7 +34,7 @@ data class DomainCurrencyTotal(
     val personNetToPayMinor: Long,
     val netMinor: Long,
     val openReceivableCount: Int,
-    val openPayableCount: Int
+    val openPayableCount: Int,
 )
 
 data class DomainPersonBalance(
@@ -47,7 +47,7 @@ data class DomainPersonBalance(
     val status: DomainBalanceStatus,
     val statusLabel: String,
     val nextDueDate: String?,
-    val isOverdue: Boolean
+    val isOverdue: Boolean,
 )
 
 data class DomainPersonListItem(
@@ -57,7 +57,7 @@ data class DomainPersonListItem(
     val lastActivityDate: String?,
     val lastActivityEpochMs: Long,
     val openEntriesCount: Int,
-    val hasOverdue: Boolean
+    val hasOverdue: Boolean,
 )
 
 data class DomainPeopleSnapshot(
@@ -65,7 +65,7 @@ data class DomainPeopleSnapshot(
     val totals: List<DomainCurrencyTotal>,
     val people: List<DomainPersonListItem>,
     val totalPeopleCount: Int,
-    val hasMore: Boolean
+    val hasMore: Boolean,
 )
 
 data class DomainObligation(
@@ -84,7 +84,7 @@ data class DomainObligation(
     val isSettled: Boolean,
     val isVoided: Boolean,
     val createdAtEpochMs: Long,
-    val sortOrder: Long
+    val sortOrder: Long,
 )
 
 data class DomainAllocation(
@@ -97,7 +97,7 @@ data class DomainAllocation(
     val obligationNote: String?,
     val obligationPrincipalMinor: Long,
     val obligationLifetimeRepaidMinor: Long,
-    val obligationRemainingMinor: Long
+    val obligationRemainingMinor: Long,
 )
 
 data class DomainTimelineItem(
@@ -120,7 +120,7 @@ data class DomainTimelineItem(
     val isOverdue: Boolean,
     val createdAtEpochMs: Long,
     val sortOrder: Long,
-    val allocations: List<DomainAllocation>
+    val allocations: List<DomainAllocation>,
 )
 
 data class DomainPersonDetail(
@@ -131,7 +131,7 @@ data class DomainPersonDetail(
     val allObligations: List<DomainObligation>,
     val timeline: List<DomainTimelineItem>,
     val totalTimelineCount: Int,
-    val hasMoreTimeline: Boolean
+    val hasMoreTimeline: Boolean,
 )
 
 data class DomainAllocationPreviewLine(
@@ -140,7 +140,7 @@ data class DomainAllocationPreviewLine(
     val obligationNote: String?,
     val currentRemainingMinor: Long,
     val allocatedMinor: Long,
-    val remainingAfterMinor: Long
+    val remainingAfterMinor: Long,
 )
 
 data class DomainSettlementPreview(
@@ -154,7 +154,7 @@ data class DomainSettlementPreview(
     val projectedNetMinor: Long,
     val affectedEntriesCount: Int,
     val lines: List<DomainAllocationPreviewLine>,
-    val summaryMessage: String
+    val summaryMessage: String,
 )
 
 data class DomainCommandResult(
@@ -164,14 +164,14 @@ data class DomainCommandResult(
     val createdEntityId: String?,
     val createdOppositeObligationId: String?,
     val allocatedTotalMinor: Long,
-    val excessMinor: Long
+    val excessMinor: Long,
 )
 
 data class CreatePersonRequest(
     val operationId: String,
     val displayName: String,
     val phone: String?,
-    val createdAtEpochMs: Long
+    val createdAtEpochMs: Long,
 )
 
 data class RecordEntryRequest(
@@ -187,7 +187,7 @@ data class RecordEntryRequest(
     val settlementMode: DomainSettlementMode,
     val targetObligationId: String?,
     val overpaymentChoice: DomainOverpaymentChoice,
-    val createdAtEpochMs: Long
+    val createdAtEpochMs: Long,
 )
 
 data class CorrectObligationRequest(
@@ -197,19 +197,19 @@ data class CorrectObligationRequest(
     val newEffectiveDate: String,
     val newDueDate: String?,
     val newNote: String?,
-    val createdAtEpochMs: Long
+    val createdAtEpochMs: Long,
 )
 
 data class ReversePaymentRequest(
     val operationId: String,
     val paymentId: String,
     val reason: String?,
-    val createdAtEpochMs: Long
+    val createdAtEpochMs: Long,
 )
 
 data class VoidObligationRequest(
     val operationId: String,
     val obligationId: String,
     val reason: String?,
-    val createdAtEpochMs: Long
+    val createdAtEpochMs: Long,
 )

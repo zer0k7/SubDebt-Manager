@@ -10,16 +10,28 @@ pub fn days_in_month(year: i32, month: u32) -> u32 {
     match month {
         1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
         4 | 6 | 9 | 11 => 30,
-        2 => if is_leap_year(year) { 29 } else { 28 },
+        2 => {
+            if is_leap_year(year) {
+                29
+            } else {
+                28
+            }
+        }
         _ => 0,
     }
 }
 
 pub fn parse_ymd(iso: &str) -> Result<(i32, u32, u32), LedgerError> {
     let valid = validate_iso_date(iso)?;
-    let y = valid[0..4].parse::<i32>().map_err(|_| LedgerError::validation("invalid_date_year"))?;
-    let m = valid[5..7].parse::<u32>().map_err(|_| LedgerError::validation("invalid_date_month"))?;
-    let d = valid[8..10].parse::<u32>().map_err(|_| LedgerError::validation("invalid_date_day"))?;
+    let y = valid[0..4]
+        .parse::<i32>()
+        .map_err(|_| LedgerError::validation("invalid_date_year"))?;
+    let m = valid[5..7]
+        .parse::<u32>()
+        .map_err(|_| LedgerError::validation("invalid_date_month"))?;
+    let d = valid[8..10]
+        .parse::<u32>()
+        .map_err(|_| LedgerError::validation("invalid_date_day"))?;
     Ok((y, m, d))
 }
 
@@ -165,7 +177,10 @@ pub fn exclusive_end_date(start_date: &str, validity_days: u32) -> Result<String
     add_days(start_date, validity_days as i64)
 }
 
-pub fn inclusive_last_valid_day(start_date: &str, validity_days: u32) -> Result<String, LedgerError> {
+pub fn inclusive_last_valid_day(
+    start_date: &str,
+    validity_days: u32,
+) -> Result<String, LedgerError> {
     if validity_days == 0 {
         return Ok(start_date.to_string());
     }

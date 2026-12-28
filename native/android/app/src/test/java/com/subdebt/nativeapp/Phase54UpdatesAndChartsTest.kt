@@ -20,8 +20,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class Phase5_4UpdatesAndChartsTest {
-
+class Phase54UpdatesAndChartsTest {
     @Test
     fun versionPolicyHandlesSemVerBoundsUrlsApkAssetsAndSanitization() {
         assertTrue(UpdateVersionPolicy.compareVersionNames("v2.10.0", "2.9.9")!! > 0)
@@ -42,7 +41,10 @@ class Phase5_4UpdatesAndChartsTest {
         assertFalse(UpdateVersionPolicy.isDistributableReleaseApkAsset("app-release.aab", null))
         assertFalse(UpdateVersionPolicy.isDistributableReleaseApkAsset("source.zip", null))
 
-        val clean = UpdateVersionPolicy.sanitizePlainReleaseNotes("<b>Fix</b><script>alert(1)</script>![img](https://x/y.png)[Notes](https://t.me/subdebtapp)")
+        val clean =
+            UpdateVersionPolicy.sanitizePlainReleaseNotes(
+                "<b>Fix</b><script>alert(1)</script>![img](https://x/y.png)[Notes](https://t.me/subdebtapp)",
+            )
         assertEquals("FixNotes", clean)
     }
 
@@ -62,64 +64,75 @@ class Phase5_4UpdatesAndChartsTest {
     }
 
     @Test
-    fun coordinatorHandlesAutoOffRateLimitOfflineSkipAndTestBuildSafety() = runTest {
-        var calls = 0
-        var mode = "fresh"
-        val provider = GitHubReleasesProvider(
-            transport = object : UpdateHttpTransport {
-                override fun get(url: String, headers: Map<String, String>): UpdateHttpResponse {
-                    calls += 1
-                    return when (mode) {
-                        "fresh" -> UpdateHttpResponse(
-                            200,
-                            """{"id":99,"tag_name":"v3.0.0","html_url":"https://github.com/zer0k7/SubDebt-Manager/releases/tag/v3.0.0","body":"Stable release","draft":false,"prerelease":false,"assets":[]}""",
-                            mapOf("ETag" to "\"e1\"")
-                        )
-                        "rate" -> UpdateHttpResponse(429, "", mapOf("Retry-After" to "60"))
-                        "304" -> UpdateHttpResponse(304, "", mapOf("ETag" to "\"e1\""))
-                        else -> throw RuntimeException("offline")
-                    }
-                }
-            }
-        )
-        val coord = AppUpdateCoordinator(
-            installedPackage = "com.subdebt.app.phase1test",
-            installedVersionName = "0.2.0",
-            installedVersionCode = 1L,
-            distribution = UpdateDistribution.TEST_DEBUG,
-            prefsStore = null,
-            githubProvider = provider,
-            scope = this,
-            nowProvider = { 10_000L }
-        )
+    fun coordinatorHandlesAutoOffRateLimitOfflineSkipAndTestBuildSafety() =
+        runTest {
+            var calls = 0
+            var mode = "fresh"
+            val provider =
+                GitHubReleasesProvider(
+                    transport =
+                        object : UpdateHttpTransport {
+                            override fun get(
+                                url: String,
+                                headers: Map<String, String>,
+                            ): UpdateHttpResponse {
+                                calls += 1
+                                return when (mode) {
+                                    "fresh" ->
+                                        UpdateHttpResponse(
+                                            200,
+                                            """{"id":99,"tag_name":"v3.0.0","html_url":"https://github.com/zer0k7/SubDebt-Manager/releases/tag/v3.0.0","body":"Stable release","draft":false,"prerelease":false,"assets":[]}""",
+                                            mapOf("ETag" to "\"e1\""),
+                                        )
+                                    "rate" -> UpdateHttpResponse(429, "", mapOf("Retry-After" to "60"))
+                                    "304" -> UpdateHttpResponse(304, "", mapOf("ETag" to "\"e1\""))
+                                    else -> throw RuntimeException("offline")
+                                }
+                            }
+                        },
+                )
+            val coord =
+                AppUpdateCoordinator(
+                    installedPackage = "com.subdebt.app.phase1test",
+                    installedVersionName = "0.2.0",
+                    installedVersionCode = 1L,
+                    distribution = UpdateDistribution.TEST_DEBUG,
+                    prefsStore = null,
+                    githubProvider = provider,
+                    scope = this,
+                    nowProvider = { 10_000L },
+                )
 
-        coord.maybeAutoCheckOnForeground()
-        advanceUntilIdle()
-        assertEquals(0, calls)
+            coord.maybeAutoCheckOnForeground()
+            advanceUntilIdle()
+            assertEquals(0, calls)
 
-        coord.checkNow(manual = true)
-        advanceUntilIdle()
-        assertEquals(UpdateStatus.RELEASE_PUBLISHED_INFO_ONLY, coord.state.value.status)
-        assertTrue(coord.state.value.message?.contains("cannot replace it in place") == true)
+            coord.checkNow(manual = true)
+            advanceUntilIdle()
+            assertEquals(UpdateStatus.RELEASE_PUBLISHED_INFO_ONLY, coord.state.value.status)
+            assertTrue(
+                coord.state.value.message
+                    ?.contains("cannot replace it in place") == true,
+            )
 
-        coord.skipCandidate()
-        assertEquals("github:99", coord.state.value.skippedReleaseKey)
+            coord.skipCandidate()
+            assertEquals("github:99", coord.state.value.skippedReleaseKey)
 
-        mode = "rate"
-        coord.checkNow(manual = true)
-        advanceUntilIdle()
-        assertEquals(UpdateStatus.RATE_LIMITED, coord.state.value.status)
+            mode = "rate"
+            coord.checkNow(manual = true)
+            advanceUntilIdle()
+            assertEquals(UpdateStatus.RATE_LIMITED, coord.state.value.status)
 
-        mode = "offline"
-        coord.checkNow(manual = true)
-        advanceUntilIdle()
-        assertEquals(UpdateStatus.LAST_KNOWN_OFFLINE, coord.state.value.status)
+            mode = "offline"
+            coord.checkNow(manual = true)
+            advanceUntilIdle()
+            assertEquals(UpdateStatus.LAST_KNOWN_OFFLINE, coord.state.value.status)
 
-        mode = "304"
-        coord.checkNow(manual = true)
-        advanceUntilIdle()
-        assertEquals(UpdateStatus.FAILED, coord.state.value.status)
+            mode = "304"
+            coord.checkNow(manual = true)
+            advanceUntilIdle()
+            assertEquals(UpdateStatus.FAILED, coord.state.value.status)
 
-        assertTrue(WhatsNewRegistry.currentFor("0.2.0-phase2").highlights.isNotEmpty())
-    }
+            assertTrue(WhatsNewRegistry.currentFor("0.2.0-phase2").highlights.isNotEmpty())
+        }
 }

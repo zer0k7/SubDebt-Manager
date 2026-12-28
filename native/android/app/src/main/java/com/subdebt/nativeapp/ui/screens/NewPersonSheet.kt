@@ -30,7 +30,7 @@ fun NewPersonSheet(
     onNameChange: (String) -> Unit,
     onPhoneChange: (String) -> Unit,
     onSubmit: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     if (!form.isOpen) return
     val palette = SubDebtThemeDefaults.palette
@@ -44,13 +44,13 @@ fun NewPersonSheet(
         Text(
             text = "New person",
             style = MaterialTheme.typography.titleLarge,
-            color = palette.textPrimary
+            color = palette.textPrimary,
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = "Duplicate names stay separate with unique ledger IDs.",
             style = MaterialTheme.typography.bodyMedium,
-            color = palette.textSecondary
+            color = palette.textSecondary,
         )
         Spacer(modifier = Modifier.height(16.dp))
         SubDebtTextField(
@@ -60,7 +60,7 @@ fun NewPersonSheet(
             placeholder = "Full name or nickname",
             error = form.errorMessage,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-            modifier = Modifier.focusRequester(focusRequester)
+            modifier = Modifier.focusRequester(focusRequester),
         )
         Spacer(modifier = Modifier.height(12.dp))
         SubDebtTextField(
@@ -68,25 +68,25 @@ fun NewPersonSheet(
             onValueChange = onPhoneChange,
             label = "Phone (optional)",
             placeholder = "Kept on this device only",
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
         )
         Spacer(modifier = Modifier.height(20.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             SubDebtButton(
                 text = "Cancel",
                 onClick = onDismiss,
                 variant = SubDebtButtonVariant.SECONDARY,
                 enabled = !form.isSubmitting,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
             )
             SubDebtButton(
                 text = "Add person",
                 onClick = onSubmit,
                 loading = form.isSubmitting,
-                modifier = Modifier.weight(1.4f)
+                modifier = Modifier.weight(1.4f),
             )
         }
     }

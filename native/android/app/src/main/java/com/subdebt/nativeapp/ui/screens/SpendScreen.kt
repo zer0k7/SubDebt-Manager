@@ -61,7 +61,7 @@ fun SpendScreen(
     onAddCategoryBudget: () -> Unit,
     onDrillDownCategory: (String) -> Unit,
     onLoadMoreAll: () -> Unit,
-    onExportFiltered: () -> Unit
+    onExportFiltered: () -> Unit,
 ) {
     val palette = SubDebtThemeDefaults.palette
     val metrics = SubDebtThemeDefaults.metrics
@@ -70,7 +70,11 @@ fun SpendScreen(
 
     if (diaryState.activeTab == SpendTab.ALL) {
         Column(modifier = Modifier.fillMaxSize().background(palette.background)) {
-            SpendTabBar(diaryState.activeTab, onSelectTab, modifier = Modifier.padding(top = statusTop + 8.dp, start = metrics.screenHorizontal, end = metrics.screenHorizontal))
+            SpendTabBar(
+                diaryState.activeTab,
+                onSelectTab,
+                modifier = Modifier.padding(top = statusTop + 8.dp, start = metrics.screenHorizontal, end = metrics.screenHorizontal),
+            )
             ActivityScreen(
                 state = activityState,
                 onFilterChange = onFilterChange,
@@ -81,7 +85,7 @@ fun SpendScreen(
                 onDrillDownCategory = onDrillDownCategory,
                 onAddExpense = onAddExpense,
                 onOpenEvent = onOpenEvent,
-                onLoadMore = onLoadMoreAll
+                onLoadMore = onLoadMoreAll,
             )
         }
         return
@@ -92,11 +96,21 @@ fun SpendScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(palette.background),
-        contentPadding = PaddingValues(start = metrics.screenHorizontal, end = metrics.screenHorizontal, top = statusTop + 12.dp, bottom = bottomPad),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding =
+            PaddingValues(
+                start = metrics.screenHorizontal,
+                end = metrics.screenHorizontal,
+                top = statusTop + 12.dp,
+                bottom = bottomPad,
+            ),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "title") {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text("Daily spending", style = MaterialTheme.typography.headlineMedium, color = palette.textPrimary)
                 SubDebtButton("Export", onExportFiltered, variant = SubDebtButtonVariant.SECONDARY)
             }
@@ -110,15 +124,24 @@ fun SpendScreen(
                         backdrop = null,
                         role = GlassSurfaceRole.FLOATING_CONTROL,
                         shape = RoundedCornerShape(metrics.radiusLarge),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(6.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             SubDebtButton("Prev", { onShiftDay(-1) }, variant = SubDebtButtonVariant.SECONDARY)
-                            SubDebtButton(DisplayFormatters.formatIsoDate(diaryState.selectedDate.ifBlank { "Today" }), onSelectToday, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.weight(1f))
+                            SubDebtButton(
+                                DisplayFormatters.formatIsoDate(
+                                    diaryState.selectedDate.ifBlank {
+                                        "Today"
+                                    },
+                                ),
+                                onSelectToday,
+                                variant = SubDebtButtonVariant.SECONDARY,
+                                modifier = Modifier.weight(1f),
+                            )
                             SubDebtButton("Next", { onShiftDay(1) }, variant = SubDebtButtonVariant.SECONDARY)
                         }
                     }
@@ -128,29 +151,45 @@ fun SpendScreen(
                     item(key = "day_summary") {
                         HeroCardSurface(verticalSpacing = 4.dp) {
                             Text(
-                                text = if (snap.netSpentMinor < 0) "Net refunded" else "Spent on ${DisplayFormatters.formatIsoDate(snap.date)}",
+                                text =
+                                    if (snap.netSpentMinor <
+                                        0
+                                    ) {
+                                        "Net refunded"
+                                    } else {
+                                        "Spent on ${DisplayFormatters.formatIsoDate(snap.date)}"
+                                    },
                                 style = MaterialTheme.typography.labelMedium,
-                                color = palette.textSecondary
+                                color = palette.textSecondary,
                             )
                             Text(
                                 text = DisplayFormatters.formatMinorDisplay(kotlin.math.abs(snap.netSpentMinor), snap.currency),
                                 style = SubDebtType.displayAmount,
-                                color = if (snap.netSpentMinor < 0) palette.receivable else palette.payable
+                                color = if (snap.netSpentMinor < 0) palette.receivable else palette.payable,
                             )
                             Text(
-                                text = if (snap.refundsMinor > 0) {
-                                    "Gross ${DisplayFormatters.formatMinorDisplay(snap.grossExpenseMinor, snap.currency)} · Refunds ${DisplayFormatters.formatMinorDisplay(snap.refundsMinor, snap.currency)}"
-                                } else {
-                                    "${snap.expenseCount} ${if (snap.expenseCount == 1) "expense" else "expenses"}"
-                                },
+                                text =
+                                    if (snap.refundsMinor > 0) {
+                                        "Gross ${DisplayFormatters.formatMinorDisplay(
+                                            snap.grossExpenseMinor,
+                                            snap.currency,
+                                        )} · Refunds ${DisplayFormatters.formatMinorDisplay(snap.refundsMinor, snap.currency)}"
+                                    } else {
+                                        "${snap.expenseCount} ${if (snap.expenseCount == 1) "expense" else "expenses"}"
+                                    },
                                 style = MaterialTheme.typography.labelMedium,
-                                color = palette.textTertiary
+                                color = palette.textTertiary,
                             )
                         }
                     }
                     if (snap.entries.isEmpty()) {
                         item(key = "empty_day") {
-                            EmptyStateView("No expenses recorded", "Nothing logged for this date. Missing history is distinct from a no-spend streak.", "Add expense", onAddExpense)
+                            EmptyStateView(
+                                "No expenses recorded",
+                                "Nothing logged for this date. Missing history is distinct from a no-spend streak.",
+                                "Add expense",
+                                onAddExpense,
+                            )
                         }
                     } else {
                         items(snap.entries, key = { it.id }) { ev ->
@@ -163,16 +202,33 @@ fun SpendScreen(
                 val rep = diaryState.report
                 item(key = "cal_grid") {
                     SpendCalendarGrid(
-                        monthKey = diaryState.selectedDate.take(7).ifBlank { java.time.LocalDate.now().toString().take(7) },
+                        monthKey =
+                            diaryState.selectedDate.take(7).ifBlank {
+                                java.time.LocalDate
+                                    .now()
+                                    .toString()
+                                    .take(7)
+                            },
                         selectedDate = diaryState.selectedDate,
                         currency = rep?.currency ?: "INR",
                         dailySeries = rep?.dailySeries.orEmpty(),
                         onShiftMonth = { delta ->
-                            val ym = runCatching { java.time.YearMonth.parse(diaryState.selectedDate.take(7)) }.getOrElse { java.time.YearMonth.now() }
+                            val ym =
+                                runCatching {
+                                    java.time.YearMonth.parse(
+                                        diaryState.selectedDate.take(7),
+                                    )
+                                }.getOrElse { java.time.YearMonth.now() }
                             onSelectDate(ym.plusMonths(delta).atDay(1).toString())
                         },
-                        onSelectDate = { d -> onSelectDate(d); onSelectTab(SpendTab.DAILY) },
-                        onJumpToday = { onSelectToday(); onSelectTab(SpendTab.DAILY) }
+                        onSelectDate = { d ->
+                            onSelectDate(d)
+                            onSelectTab(SpendTab.DAILY)
+                        },
+                        onJumpToday = {
+                            onSelectToday()
+                            onSelectTab(SpendTab.DAILY)
+                        },
                     )
                 }
             }
@@ -180,7 +236,12 @@ fun SpendScreen(
                 val rep = diaryState.report
                 if (rep == null || rep.categories.isEmpty()) {
                     item(key = "ins_empty") {
-                        EmptyStateView("Not enough history yet", "Record expenses to view ranked category breakdowns and 12-month forecasts.", "Add expense", onAddExpense)
+                        EmptyStateView(
+                            "Not enough history yet",
+                            "Record expenses to view ranked category breakdowns and 12-month forecasts.",
+                            "Add expense",
+                            onAddExpense,
+                        )
                     }
                 } else {
                     if (rep.dailySeries.isNotEmpty()) {
@@ -189,33 +250,69 @@ fun SpendScreen(
                                 points = rep.dailySeries,
                                 currency = rep.currency,
                                 selectedDate = diaryState.selectedDate,
-                                onCommitDate = onSelectDate
+                                onCommitDate = onSelectDate,
                             )
                         }
                     }
-                    item(key = "cat_head") { Text("Category breakdown (${rep.dateFrom} – ${rep.dateTo})", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary) }
+                    item(key = "cat_head") {
+                        Text(
+                            "Category breakdown (${rep.dateFrom} – ${rep.dateTo})",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = palette.textPrimary,
+                        )
+                    }
                     items(rep.categories, key = { "cat_${it.category}" }) { row ->
                         val shape = RoundedCornerShape(metrics.radiusMedium)
                         Row(
-                            modifier = Modifier.fillMaxWidth().background(palette.surface, shape).border(BorderStroke(1.dp, palette.divider), shape).clickable { onDrillDownCategory(row.category); onSelectTab(SpendTab.ALL) }.padding(metrics.cardPadding),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .background(
+                                        palette.surface,
+                                        shape,
+                                    ).border(BorderStroke(1.dp, palette.divider), shape)
+                                    .clickable {
+                                        onDrillDownCategory(row.category)
+                                        onSelectTab(SpendTab.ALL)
+                                    }.padding(metrics.cardPadding),
                             horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(row.category, style = MaterialTheme.typography.bodyLarge, color = palette.textPrimary)
-                                Text("${row.entryCount} entries · ${row.sharePercent}%", style = MaterialTheme.typography.labelMedium, color = palette.textTertiary)
+                                Text(
+                                    "${row.entryCount} entries · ${row.sharePercent}%",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = palette.textTertiary,
+                                )
                             }
-                            Text(DisplayFormatters.formatMinorDisplay(row.netSpentMinor, rep.currency), style = SubDebtType.rowAmount, color = palette.textPrimary)
+                            Text(
+                                DisplayFormatters.formatMinorDisplay(row.netSpentMinor, rep.currency),
+                                style = SubDebtType.rowAmount,
+                                color = palette.textPrimary,
+                            )
                         }
                     }
-                    item(key = "fc_head") { Text("12-month anchored plan forecast", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary) }
+                    item(
+                        key = "fc_head",
+                    ) { Text("12-month anchored plan forecast", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary) }
                     items(rep.forecast12m, key = { "fc_${it.monthKey}" }) { f ->
                         Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(f.monthKey, style = MaterialTheme.typography.bodyMedium, color = palette.textSecondary)
                             Text(
-                                text = "${DisplayFormatters.formatMinorDisplay(f.knownChargesMinor, rep.currency)}${if (f.conditionalTrialMinor > 0) " (+${DisplayFormatters.formatMinorDisplay(f.conditionalTrialMinor, rep.currency)} trial)" else ""}",
+                                text = "${DisplayFormatters.formatMinorDisplay(
+                                    f.knownChargesMinor,
+                                    rep.currency,
+                                )}${if (f.conditionalTrialMinor > 0) {
+                                    " (+${DisplayFormatters.formatMinorDisplay(
+                                        f.conditionalTrialMinor,
+                                        rep.currency,
+                                    )} trial)"
+                                } else {
+                                    ""
+                                }}",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = palette.textPrimary
+                                color = palette.textPrimary,
                             )
                         }
                     }
@@ -230,7 +327,7 @@ fun SpendScreen(
 private fun SpendTabBar(
     active: SpendTab,
     onSelect: (SpendTab) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val metrics = SubDebtThemeDefaults.metrics
     LazyRow(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -239,7 +336,7 @@ private fun SpendTabBar(
                 selected = active == tab,
                 onClick = { onSelect(tab) },
                 label = { Text(tab.label) },
-                modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget)
+                modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget),
             )
         }
     }

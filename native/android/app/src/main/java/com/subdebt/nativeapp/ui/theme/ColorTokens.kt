@@ -35,16 +35,20 @@ data class SubDebtPalette(
     val overdueSoft: Color,
     val neutralBadgeBg: Color,
     val neutralBadgeText: Color,
-    val scrim: Color
+    val scrim: Color,
 )
 
 object SubDebtColors {
-    private fun accentColor(option: AccentOption, isDark: Boolean): Pair<Color, Color> = when (option) {
-        AccentOption.TEAL -> if (isDark) Color(0xFF68E0C1) to Color(0xFF06211B) else Color(0xFF006B5B) to Color(0xFFFFFFFF)
-        AccentOption.INDIGO -> if (isDark) Color(0xFFA5B4FC) to Color(0xFF1E1B4B) else Color(0xFF4338CA) to Color(0xFFFFFFFF)
-        AccentOption.SLATE -> if (isDark) Color(0xFFCBD5E1) to Color(0xFF0F172A) else Color(0xFF334155) to Color(0xFFFFFFFF)
-        AccentOption.AMBER -> if (isDark) Color(0xFFFCD34D) to Color(0xFF451A03) else Color(0xFFB45309) to Color(0xFFFFFFFF)
-    }
+    private fun accentColor(
+        option: AccentOption,
+        isDark: Boolean,
+    ): Pair<Color, Color> =
+        when (option) {
+            AccentOption.TEAL -> if (isDark) Color(0xFF68E0C1) to Color(0xFF06211B) else Color(0xFF006B5B) to Color(0xFFFFFFFF)
+            AccentOption.INDIGO -> if (isDark) Color(0xFFA5B4FC) to Color(0xFF1E1B4B) else Color(0xFF4338CA) to Color(0xFFFFFFFF)
+            AccentOption.SLATE -> if (isDark) Color(0xFFCBD5E1) to Color(0xFF0F172A) else Color(0xFF334155) to Color(0xFFFFFFFF)
+            AccentOption.AMBER -> if (isDark) Color(0xFFFCD34D) to Color(0xFF451A03) else Color(0xFFB45309) to Color(0xFFFFFFFF)
+        }
 
     fun light(accentOption: AccentOption): SubDebtPalette {
         val (accent, onAccent) = accentColor(accentOption, isDark = false)
@@ -78,7 +82,7 @@ object SubDebtColors {
             overdueSoft = Color(0xFFFFF1E6),
             neutralBadgeBg = Color(0xFFE6EEEE),
             neutralBadgeText = Color(0xFF28413E),
-            scrim = Color(0x66102624)
+            scrim = Color(0x66102624),
         )
     }
 
@@ -114,7 +118,7 @@ object SubDebtColors {
             overdueSoft = Color(0x2BF97316),
             neutralBadgeBg = Color(0xFF223336),
             neutralBadgeText = Color(0xFFD0E3DF),
-            scrim = Color(0x99000000)
+            scrim = Color(0x99000000),
         )
     }
 }

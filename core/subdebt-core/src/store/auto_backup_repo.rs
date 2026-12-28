@@ -37,7 +37,9 @@ const SELECT_COLS: &str =
 
 impl LedgerStore {
     pub fn record_auto_backup_run(&mut self, rec: &AutoBackupRunRecord) -> Result<(), LedgerError> {
-        let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(|_| LedgerError::storage("autobak_tx_begin"))?;
         if rec.is_manual {
             tx.execute(
@@ -80,14 +82,26 @@ impl LedgerStore {
                             updated_at_epoch_ms = ?15
                          WHERE destination_id = ?16 AND schedule_day = ?17 AND is_manual = 0",
                         params![
-                            rec.id, rec.schedule_generation, rec.file_name, rec.doc_uri_hash,
-                            rec.remote_or_doc_ref, rec.manifest_sha256, rec.archive_format,
-                            rec.protection_version, if rec.includes_wallet { 1i64 } else { 0i64 },
-                            rec.wallet_bundle_rev, rec.receipt_rev, rec.db_revision as i64,
-                            rec.byte_size as i64, rec.status, rec.updated_at_epoch_ms,
-                            rec.destination_id, rec.schedule_day
+                            rec.id,
+                            rec.schedule_generation,
+                            rec.file_name,
+                            rec.doc_uri_hash,
+                            rec.remote_or_doc_ref,
+                            rec.manifest_sha256,
+                            rec.archive_format,
+                            rec.protection_version,
+                            if rec.includes_wallet { 1i64 } else { 0i64 },
+                            rec.wallet_bundle_rev,
+                            rec.receipt_rev,
+                            rec.db_revision as i64,
+                            rec.byte_size as i64,
+                            rec.status,
+                            rec.updated_at_epoch_ms,
+                            rec.destination_id,
+                            rec.schedule_day
                         ],
-                    ).map_err(|_| LedgerError::storage("autobak_update_failed"))?;
+                    )
+                    .map_err(|_| LedgerError::storage("autobak_update_failed"))?;
                 }
                 None => {
                     tx.execute(
@@ -108,31 +122,51 @@ impl LedgerStore {
                 }
             }
         }
-        tx.commit().map_err(|_| LedgerError::storage("autobak_tx_commit"))?;
+        tx.commit()
+            .map_err(|_| LedgerError::storage("autobak_tx_commit"))?;
         Ok(())
     }
 
-    pub fn list_auto_backup_runs(&self, destination_kind: &str) -> Result<Vec<AutoBackupRunRecord>, LedgerError> {
+    pub fn list_auto_backup_runs(
+        &self,
+        destination_kind: &str,
+    ) -> Result<Vec<AutoBackupRunRecord>, LedgerError> {
         let sql = format!(
             "SELECT {SELECT_COLS} FROM auto_backup_runs WHERE destination_kind = ?1 ORDER BY schedule_day DESC, created_at_epoch_ms DESC LIMIT 90"
         );
-        let mut s = self.conn.prepare(&sql).map_err(|_| LedgerError::storage("autobak_prep"))?;
-        let rows = s.query_map(params![destination_kind], map_run_row)
+        let mut s = self
+            .conn
+            .prepare(&sql)
+            .map_err(|_| LedgerError::storage("autobak_prep"))?;
+        let rows = s
+            .query_map(params![destination_kind], map_run_row)
             .map_err(|_| LedgerError::storage("autobak_query"))?;
-        rows.collect::<Result<Vec<_>, _>>().map_err(|_| LedgerError::storage("autobak_row"))
+        rows.collect::<Result<Vec<_>, _>>()
+            .map_err(|_| LedgerError::storage("autobak_row"))
     }
 
-    pub fn list_auto_backup_runs_for_destination(&self, destination_id: &str) -> Result<Vec<AutoBackupRunRecord>, LedgerError> {
+    pub fn list_auto_backup_runs_for_destination(
+        &self,
+        destination_id: &str,
+    ) -> Result<Vec<AutoBackupRunRecord>, LedgerError> {
         let sql = format!(
             "SELECT {SELECT_COLS} FROM auto_backup_runs WHERE destination_id = ?1 ORDER BY schedule_day DESC, created_at_epoch_ms DESC LIMIT 90"
         );
-        let mut s = self.conn.prepare(&sql).map_err(|_| LedgerError::storage("autobak_dest_prep"))?;
-        let rows = s.query_map(params![destination_id], map_run_row)
+        let mut s = self
+            .conn
+            .prepare(&sql)
+            .map_err(|_| LedgerError::storage("autobak_dest_prep"))?;
+        let rows = s
+            .query_map(params![destination_id], map_run_row)
             .map_err(|_| LedgerError::storage("autobak_dest_query"))?;
-        rows.collect::<Result<Vec<_>, _>>().map_err(|_| LedgerError::storage("autobak_dest_row"))
+        rows.collect::<Result<Vec<_>, _>>()
+            .map_err(|_| LedgerError::storage("autobak_dest_row"))
     }
 
-    pub fn mark_interrupted_auto_backup_runs(&mut self, older_than_epoch_ms: i64) -> Result<u32, LedgerError> {
+    pub fn mark_interrupted_auto_backup_runs(
+        &mut self,
+        older_than_epoch_ms: i64,
+    ) -> Result<u32, LedgerError> {
         let changed = self.conn.execute(
             "UPDATE auto_backup_runs SET status = 'interrupted', updated_at_epoch_ms = ?1
              WHERE status IN ('claimed', 'preparing', 'writing', 'verifying') AND updated_at_epoch_ms < ?2",
@@ -142,11 +176,13 @@ impl LedgerStore {
     }
 
     pub fn mark_auto_backup_pruned(&mut self, id: &str) -> Result<(), LedgerError> {
-        self.conn.execute(
-            "UPDATE auto_backup_runs SET status = 'pruned', remote_or_doc_ref = NULL
+        self.conn
+            .execute(
+                "UPDATE auto_backup_runs SET status = 'pruned', remote_or_doc_ref = NULL
              WHERE id = ?1 AND status IN ('verified', 'succeeded')",
-            params![id],
-        ).map_err(|_| LedgerError::storage("autobak_prune_mark"))?;
+                params![id],
+            )
+            .map_err(|_| LedgerError::storage("autobak_prune_mark"))?;
         Ok(())
     }
 }

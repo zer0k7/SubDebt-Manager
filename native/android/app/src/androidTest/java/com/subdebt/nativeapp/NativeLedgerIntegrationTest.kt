@@ -98,17 +98,59 @@ class NativeLedgerIntegrationTest {
         val dbFile = File(context.cacheDir, "integration_phase2_${System.nanoTime()}.db")
         try {
             val port = UniFfiLedgerPort.openAtPath(dbFile.absolutePath)
-            val bank = port.createAccount(CreateAccountRequest("p2-b", "Bank", DomainAccountType.BANK, "INR", null, "10000", "2026-12-01", false, 1L)).createdEntityId!!
-            val cash = port.createAccount(CreateAccountRequest("p2-c", "Cash", DomainAccountType.CASH, "INR", null, "1000", "2026-12-01", false, 2L)).createdEntityId!!
+            val bank =
+                port
+                    .createAccount(
+                        CreateAccountRequest("p2-b", "Bank", DomainAccountType.BANK, "INR", null, "10000", "2026-12-01", false, 1L),
+                    ).createdEntityId!!
+            val cash =
+                port
+                    .createAccount(
+                        CreateAccountRequest("p2-c", "Cash", DomainAccountType.CASH, "INR", null, "1000", "2026-12-01", false, 2L),
+                    ).createdEntityId!!
             port.setBudget(SetBudgetRequest("p2-cap", "INR", "2026-12", null, "2000", 3L))
             port.recordIncome(RecordIncomeRequest("p2-inc", bank, "INR", "5000", "2026-12-02", "Salary", null, 4L))
             port.recordTransfer(RecordTransferRequest("p2-xf", bank, cash, "INR", "2000", null, "2026-12-03", null, 5L))
-            val groc = port.recordExpense(RecordExpenseRequest("p2-exp", cash, "INR", "800", "2026-12-04", "Groceries", null, emptyList(), 6L)).createdEntityId!!
+            val groc =
+                port
+                    .recordExpense(
+                        RecordExpenseRequest("p2-exp", cash, "INR", "800", "2026-12-04", "Groceries", null, emptyList(), 6L),
+                    ).createdEntityId!!
             port.recordRefund(RecordRefundRequest("p2-ref", groc, cash, "200", "2026-12-05", null, emptyList(), 7L))
             val p1 = port.createPerson(CreatePersonRequest("p2-p1", "P1", null, 8L)).createdEntityId!!
             val p2 = port.createPerson(CreatePersonRequest("p2-p2", "P2", null, 9L)).createdEntityId!!
-            port.recordSharedBill(RecordSharedBillRequest("p2-bill", bank, "INR", "900", "300", "2026-12-06", "Dining", null, listOf(DomainSharedParticipantInput(p1, "300"), DomainSharedParticipantInput(p2, "300")), 10L))
-            port.recordLinkedPersonEntry(RecordLinkedPersonEntryRequest("p2-col", p1, bank, DomainDirection.GOT, "INR", "125", "2026-12-07", null, null, false, DomainSettlementMode.FIFO_OLDEST_FIRST, null, DomainOverpaymentChoice.REJECT, 11L))
+            port.recordSharedBill(
+                RecordSharedBillRequest(
+                    "p2-bill",
+                    bank,
+                    "INR",
+                    "900",
+                    "300",
+                    "2026-12-06",
+                    "Dining",
+                    null,
+                    listOf(DomainSharedParticipantInput(p1, "300"), DomainSharedParticipantInput(p2, "300")),
+                    10L,
+                ),
+            )
+            port.recordLinkedPersonEntry(
+                RecordLinkedPersonEntryRequest(
+                    "p2-col",
+                    p1,
+                    bank,
+                    DomainDirection.GOT,
+                    "INR",
+                    "125",
+                    "2026-12-07",
+                    null,
+                    null,
+                    false,
+                    DomainSettlementMode.FIFO_OLDEST_FIRST,
+                    null,
+                    DomainOverpaymentChoice.REJECT,
+                    11L,
+                ),
+            )
 
             val reopened = UniFfiLedgerPort.openAtPath(dbFile.absolutePath)
             val overview = reopened.queryOverview("INR", "2026-12", "2026-12-28")
@@ -119,9 +161,21 @@ class NativeLedgerIntegrationTest {
             assertEquals(110_000L, overview.monthlyBudget.remainingMinor)
             assertEquals(47_500L, overview.ledgerTotals.first().grossToCollectMinor)
 
-            val lastEventId = reopened.queryAccountPassbook(bank, null, 10, 0).events.first().id
+            val lastEventId =
+                reopened
+                    .queryAccountPassbook(bank, null, 10, 0)
+                    .events
+                    .first()
+                    .id
             reopened.reverseFinancialEvent(ReverseFinancialEventRequest("p2-rev", lastEventId, "Undo", 20L))
-            assertEquals(60_000L, reopened.queryOverview("INR", "2026-12", "2026-12-28").ledgerTotals.first().grossToCollectMinor)
+            assertEquals(
+                60_000L,
+                reopened
+                    .queryOverview("INR", "2026-12", "2026-12-28")
+                    .ledgerTotals
+                    .first()
+                    .grossToCollectMinor,
+            )
         } finally {
             cleanupDb(dbFile)
         }
@@ -133,15 +187,50 @@ class NativeLedgerIntegrationTest {
         val dbFile = File(context.cacheDir, "integration_phase3_${System.nanoTime()}.db")
         try {
             val port = UniFfiLedgerPort.openAtPath(dbFile.absolutePath)
-            val bank = port.createAccount(CreateAccountRequest("p3-b", "Bank", DomainAccountType.BANK, "INR", null, "5000", "2027-01-01", false, 1L)).createdEntityId!!
-            val billId = port.createPlan(
-                CreatePlanRequest("p3-bill", "Electricity", DomainPlanKind.BILL, DomainPlanScheduleKind.ONE_OFF, null, "INR", "1200", null, false, "self", false, false, null, null, "2027-01-20", bank, "Bills", null, DomainItemReminderMode.BOTH, emptyList(), 2L)
-            ).createdEntityId!!
+            val bank =
+                port
+                    .createAccount(
+                        CreateAccountRequest("p3-b", "Bank", DomainAccountType.BANK, "INR", null, "5000", "2027-01-01", false, 1L),
+                    ).createdEntityId!!
+            val billId =
+                port
+                    .createPlan(
+                        CreatePlanRequest(
+                            "p3-bill",
+                            "Electricity",
+                            DomainPlanKind.BILL,
+                            DomainPlanScheduleKind.ONE_OFF,
+                            null,
+                            "INR",
+                            "1200",
+                            null,
+                            false,
+                            "self",
+                            false,
+                            false,
+                            null,
+                            null,
+                            "2027-01-20",
+                            bank,
+                            "Bills",
+                            null,
+                            DomainItemReminderMode.BOTH,
+                            emptyList(),
+                            2L,
+                        ),
+                    ).createdEntityId!!
             val occId = port.queryPlanDetail(billId, "2027-01-10").plan.activeOccurrenceId!!
             port.recordPlanPayment(RecordPlanPaymentRequest("p3-pay1", occId, bank, "500", "2027-01-12", null, 3L))
             val reopened = UniFfiLedgerPort.openAtPath(dbFile.absolutePath)
             assertEquals(70_000L, reopened.queryPlanDetail(billId, "2027-01-12").plan.remainingDueMinor)
-            assertEquals(450_000L, reopened.queryAccounts().accounts.first().currentBalanceMinor)
+            assertEquals(
+                450_000L,
+                reopened
+                    .queryAccounts()
+                    .accounts
+                    .first()
+                    .currentBalanceMinor,
+            )
             assertTrue(reopened.planReminders(1_799_550_000_000L, "2027-01-10", "Asia/Kolkata").items.isNotEmpty())
         } finally {
             cleanupDb(dbFile)
@@ -154,9 +243,50 @@ class NativeLedgerIntegrationTest {
         File("${dbFile.absolutePath}-shm").delete()
     }
 
-    private fun newOb(op: String, personId: String, dir: DomainDirection, amount: String, date: String, ts: Long) =
-        RecordEntryRequest(op, personId, dir, "INR", amount, date, null, null, false, DomainSettlementMode.NEW_OBLIGATION, null, DomainOverpaymentChoice.REJECT, ts)
+    private fun newOb(
+        op: String,
+        personId: String,
+        dir: DomainDirection,
+        amount: String,
+        date: String,
+        ts: Long,
+    ) = RecordEntryRequest(
+        op,
+        personId,
+        dir,
+        "INR",
+        amount,
+        date,
+        null,
+        null,
+        false,
+        DomainSettlementMode.NEW_OBLIGATION,
+        null,
+        DomainOverpaymentChoice.REJECT,
+        ts,
+    )
 
-    private fun target(op: String, personId: String, dir: DomainDirection, amount: String, targetId: String, date: String, ts: Long) =
-        RecordEntryRequest(op, personId, dir, "INR", amount, date, null, null, false, DomainSettlementMode.TARGET_OBLIGATION, targetId, DomainOverpaymentChoice.REJECT, ts)
+    private fun target(
+        op: String,
+        personId: String,
+        dir: DomainDirection,
+        amount: String,
+        targetId: String,
+        date: String,
+        ts: Long,
+    ) = RecordEntryRequest(
+        op,
+        personId,
+        dir,
+        "INR",
+        amount,
+        date,
+        null,
+        null,
+        false,
+        DomainSettlementMode.TARGET_OBLIGATION,
+        targetId,
+        DomainOverpaymentChoice.REJECT,
+        ts,
+    )
 }

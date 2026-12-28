@@ -13,9 +13,8 @@ import java.util.UUID
 
 class DailyFolderBackupWorker(
     appContext: Context,
-    params: WorkerParameters
+    params: WorkerParameters,
 ) : CoroutineWorker(appContext, params) {
-
     override suspend fun doWork(): Result {
         val app = applicationContext as SubDebtApplication
         val prefs = app.backupPreferencesStore.snapshot()
@@ -27,21 +26,38 @@ class DailyFolderBackupWorker(
 
         val nowMs = System.currentTimeMillis()
         if (!prefs.isRecoveryReady) {
-            app.backupPreferencesStore.recordFolderOutcome(BackupStepStatus.FINISH_SETUP.label, "Set up a recovery passphrase first.", null, nowMs)
+            app.backupPreferencesStore.recordFolderOutcome(
+                BackupStepStatus.FINISH_SETUP.label,
+                "Set up a recovery passphrase first.",
+                null,
+                nowMs,
+            )
             return Result.failure()
         }
 
-        val uriStr = prefs.folderTreeUri ?: run {
-            app.backupPreferencesStore.recordFolderOutcome(BackupStepStatus.FOLDER_ACCESS_LOST.label, "No backup folder selected.", null, nowMs)
-            return Result.failure()
-        }
+        val uriStr =
+            prefs.folderTreeUri ?: run {
+                app.backupPreferencesStore.recordFolderOutcome(
+                    BackupStepStatus.FOLDER_ACCESS_LOST.label,
+                    "No backup folder selected.",
+                    null,
+                    nowMs,
+                )
+                return Result.failure()
+            }
         val treeUri = runCatching { Uri.parse(uriStr) }.getOrNull() ?: return Result.failure()
-        val hasGrant = applicationContext.contentResolver.persistedUriPermissions.any {
-            it.uri == treeUri && it.isReadPermission && it.isWritePermission
-        }
+        val hasGrant =
+            applicationContext.contentResolver.persistedUriPermissions.any {
+                it.uri == treeUri && it.isReadPermission && it.isWritePermission
+            }
         val treeDir = DocumentFile.fromTreeUri(applicationContext, treeUri)
         if (!hasGrant || treeDir == null || !treeDir.exists() || !treeDir.canWrite()) {
-            app.backupPreferencesStore.recordFolderOutcome(BackupStepStatus.FOLDER_ACCESS_LOST.label, "Folder access lost. Choose folder again.", null, nowMs)
+            app.backupPreferencesStore.recordFolderOutcome(
+                BackupStepStatus.FOLDER_ACCESS_LOST.label,
+                "Folder access lost. Choose folder again.",
+                null,
+                nowMs,
+            )
             return Result.failure()
         }
 
@@ -59,50 +75,83 @@ class DailyFolderBackupWorker(
         val fileName = BackupSchedulePolicy.buildFileName(nowMs, shortId)
 
         app.backupPreferencesStore.recordFolderOutcome(BackupStepStatus.PREPARING.label, null, null, nowMs)
-        val bundle = app.securityRepository.buildBackupBundle(false, localDay).getOrElse { err ->
-            app.backupPreferencesStore.recordFolderOutcome(BackupStepStatus.FAILED.label, err.message ?: "Could not prepare backup.", null, nowMs)
-            return Result.retry()
-        }
+        val bundle =
+            app.securityRepository.buildBackupBundle(false, localDay).getOrElse { err ->
+                app.backupPreferencesStore.recordFolderOutcome(
+                    BackupStepStatus.FAILED.label,
+                    err.message ?: "Could not prepare backup.",
+                    null,
+                    nowMs,
+                )
+                return Result.retry()
+            }
 
         app.backupPreferencesStore.recordFolderOutcome(BackupStepStatus.ENCRYPTING.label, null, null, nowMs)
         val receiptsDir = File(applicationContext.noBackupFilesDir, "receipts")
         val walletBundleFile = File(applicationContext.noBackupFilesDir, PortableBackupWriter.WALLET_BUNDLE_FILE_NAME)
-        val built = when (val res = PortableBackupWriter.buildPortableArchive(
-            bundle.jsonPayload, bundle.dbRevision, prefs, prefs.folderIncludeWallet, receiptsDir, walletBundleFile
-        )) {
-            is PortableBuildResult.SetupRequired -> {
-                app.backupPreferencesStore.recordFolderOutcome(BackupStepStatus.FINISH_SETUP.label, res.reason, null, nowMs)
-                return Result.failure()
+        val built =
+            when (
+                val res =
+                    PortableBackupWriter.buildPortableArchive(
+                        bundle.jsonPayload,
+                        bundle.dbRevision,
+                        prefs,
+                        prefs.folderIncludeWallet,
+                        receiptsDir,
+                        walletBundleFile,
+                    )
+            ) {
+                is PortableBuildResult.SetupRequired -> {
+                    app.backupPreferencesStore.recordFolderOutcome(BackupStepStatus.FINISH_SETUP.label, res.reason, null, nowMs)
+                    return Result.failure()
+                }
+                is PortableBuildResult.Ready -> res
             }
-            is PortableBuildResult.Ready -> res
-        }
 
         app.securityRepository.recordAutoBackupRun(
             DomainAutoBackupRun(
-                id = runId, destinationKind = DEST_FOLDER, destinationId = destId,
-                scheduleDay = localDay, scheduleGeneration = expectedGen, isManual = isManual,
-                fileName = fileName, docUriHash = BackupSchedulePolicy.sha256Hex(uriStr),
-                remoteOrDocRef = null, manifestSha256 = built.manifestSha256,
-                archiveFormat = built.archiveFormat, protectionVersion = built.protectionVersion.toLong(),
-                includesWallet = built.includesWallet, walletBundleRev = built.walletBundleRev,
-                receiptRev = built.receiptRev, dbRevision = built.dbRevision,
-                byteSize = built.archiveBytes.size.toLong(), status = "writing",
-                createdAtEpochMs = nowMs, updatedAtEpochMs = nowMs
-            )
+                id = runId,
+                destinationKind = DEST_FOLDER,
+                destinationId = destId,
+                scheduleDay = localDay,
+                scheduleGeneration = expectedGen,
+                isManual = isManual,
+                fileName = fileName,
+                docUriHash = BackupSchedulePolicy.sha256Hex(uriStr),
+                remoteOrDocRef = null,
+                manifestSha256 = built.manifestSha256,
+                archiveFormat = built.archiveFormat,
+                protectionVersion = built.protectionVersion.toLong(),
+                includesWallet = built.includesWallet,
+                walletBundleRev = built.walletBundleRev,
+                receiptRev = built.receiptRev,
+                dbRevision = built.dbRevision,
+                byteSize = built.archiveBytes.size.toLong(),
+                status = "writing",
+                createdAtEpochMs = nowMs,
+                updatedAtEpochMs = nowMs,
+            ),
         )
 
         app.backupPreferencesStore.recordFolderOutcome(BackupStepStatus.WRITING_FILE.label, null, null, nowMs)
-        val targetDoc = treeDir.createFile("application/octet-stream", fileName) ?: run {
-            app.backupPreferencesStore.recordFolderOutcome(BackupStepStatus.FAILED.label, "Could not create file in chosen folder.", null, nowMs)
-            return Result.retry()
-        }
+        val targetDoc =
+            treeDir.createFile("application/octet-stream", fileName) ?: run {
+                app.backupPreferencesStore.recordFolderOutcome(
+                    BackupStepStatus.FAILED.label,
+                    "Could not create file in chosen folder.",
+                    null,
+                    nowMs,
+                )
+                return Result.retry()
+            }
 
-        val writtenOk = runCatching {
-            applicationContext.contentResolver.openOutputStream(targetDoc.uri, "wt")?.use { out ->
-                out.write(built.archiveBytes)
-                out.flush()
-            } ?: error("Output stream unavailable.")
-        }.isSuccess
+        val writtenOk =
+            runCatching {
+                applicationContext.contentResolver.openOutputStream(targetDoc.uri, "wt")?.use { out ->
+                    out.write(built.archiveBytes)
+                    out.flush()
+                } ?: error("Output stream unavailable.")
+            }.isSuccess
         if (!writtenOk) {
             runCatching { targetDoc.delete() }
             app.backupPreferencesStore.recordFolderOutcome(BackupStepStatus.FAILED.label, "Write interrupted or storage full.", null, nowMs)
@@ -110,10 +159,11 @@ class DailyFolderBackupWorker(
         }
 
         app.backupPreferencesStore.recordFolderOutcome(BackupStepStatus.CHECKING_COPY.label, null, fileName, nowMs)
-        val verified = runCatching {
-            val readBack = applicationContext.contentResolver.openInputStream(targetDoc.uri)?.use { it.readBytes() }
-            readBack != null && readBack.size == built.archiveBytes.size && PortableRecoveryArchive.isSdarV2Archive(readBack)
-        }.getOrDefault(false)
+        val verified =
+            runCatching {
+                val readBack = applicationContext.contentResolver.openInputStream(targetDoc.uri)?.use { it.readBytes() }
+                readBack != null && readBack.size == built.archiveBytes.size && PortableRecoveryArchive.isSdarV2Archive(readBack)
+            }.getOrDefault(false)
         if (!verified) {
             runCatching { targetDoc.delete() }
             app.backupPreferencesStore.recordFolderOutcome(BackupStepStatus.FAILED.label, "Read-back verification failed.", null, nowMs)
@@ -122,16 +172,27 @@ class DailyFolderBackupWorker(
 
         app.securityRepository.recordAutoBackupRun(
             DomainAutoBackupRun(
-                id = runId, destinationKind = DEST_FOLDER, destinationId = destId,
-                scheduleDay = localDay, scheduleGeneration = expectedGen, isManual = isManual,
-                fileName = fileName, docUriHash = BackupSchedulePolicy.sha256Hex(targetDoc.uri.toString()),
-                remoteOrDocRef = targetDoc.uri.toString(), manifestSha256 = built.manifestSha256,
-                archiveFormat = built.archiveFormat, protectionVersion = built.protectionVersion.toLong(),
-                includesWallet = built.includesWallet, walletBundleRev = built.walletBundleRev,
-                receiptRev = built.receiptRev, dbRevision = built.dbRevision,
-                byteSize = built.archiveBytes.size.toLong(), status = "succeeded",
-                createdAtEpochMs = nowMs, updatedAtEpochMs = System.currentTimeMillis()
-            )
+                id = runId,
+                destinationKind = DEST_FOLDER,
+                destinationId = destId,
+                scheduleDay = localDay,
+                scheduleGeneration = expectedGen,
+                isManual = isManual,
+                fileName = fileName,
+                docUriHash = BackupSchedulePolicy.sha256Hex(targetDoc.uri.toString()),
+                remoteOrDocRef = targetDoc.uri.toString(),
+                manifestSha256 = built.manifestSha256,
+                archiveFormat = built.archiveFormat,
+                protectionVersion = built.protectionVersion.toLong(),
+                includesWallet = built.includesWallet,
+                walletBundleRev = built.walletBundleRev,
+                receiptRev = built.receiptRev,
+                dbRevision = built.dbRevision,
+                byteSize = built.archiveBytes.size.toLong(),
+                status = "succeeded",
+                createdAtEpochMs = nowMs,
+                updatedAtEpochMs = System.currentTimeMillis(),
+            ),
         )
 
         if (!built.isPartialWallet) {

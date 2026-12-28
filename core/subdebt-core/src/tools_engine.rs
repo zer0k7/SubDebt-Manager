@@ -77,11 +77,17 @@ pub fn compute_payoff(
         if monthly_payment_minor <= interest && annual_rate_bps > 0 {
             return Err(LedgerError::validation("payment_below_interest"));
         }
-        let due = balance.checked_add(interest).ok_or(LedgerError::AmountOverflow)?;
+        let due = balance
+            .checked_add(interest)
+            .ok_or(LedgerError::AmountOverflow)?;
         let pay = due.min(monthly_payment_minor);
         balance = due - pay;
-        total_paid = total_paid.checked_add(pay).ok_or(LedgerError::AmountOverflow)?;
-        total_interest = total_interest.checked_add(interest).ok_or(LedgerError::AmountOverflow)?;
+        total_paid = total_paid
+            .checked_add(pay)
+            .ok_or(LedgerError::AmountOverflow)?;
+        total_interest = total_interest
+            .checked_add(interest)
+            .ok_or(LedgerError::AmountOverflow)?;
         last_payment = pay;
         months += 1;
     }
@@ -103,16 +109,27 @@ pub fn convert_with_manual_fx(amount_minor: i64, rate_scaled: i64) -> Result<i64
     let prod = (amount_minor as i128)
         .checked_mul(rate_scaled as i128)
         .ok_or(LedgerError::AmountOverflow)?;
-    let rounded = if prod >= 0 { (prod + 500_000) / 1_000_000 } else { (prod - 500_000) / 1_000_000 };
+    let rounded = if prod >= 0 {
+        (prod + 500_000) / 1_000_000
+    } else {
+        (prod - 500_000) / 1_000_000
+    };
     if rounded > i64::MAX as i128 || rounded < i64::MIN as i128 {
         return Err(LedgerError::AmountOverflow);
     }
     Ok(rounded as i64)
 }
 
-pub fn build_12_month_forecast(plans: &[PlanRecord], start_month_key: &str) -> Result<Vec<ForecastMonthRow>, LedgerError> {
-    let sy = start_month_key[0..4].parse::<i32>().map_err(|_| LedgerError::validation("invalid_month_key"))?;
-    let sm = start_month_key[5..7].parse::<u32>().map_err(|_| LedgerError::validation("invalid_month_key"))?;
+pub fn build_12_month_forecast(
+    plans: &[PlanRecord],
+    start_month_key: &str,
+) -> Result<Vec<ForecastMonthRow>, LedgerError> {
+    let sy = start_month_key[0..4]
+        .parse::<i32>()
+        .map_err(|_| LedgerError::validation("invalid_month_key"))?;
+    let sm = start_month_key[5..7]
+        .parse::<u32>()
+        .map_err(|_| LedgerError::validation("invalid_month_key"))?;
     let mut rows: Vec<ForecastMonthRow> = Vec::with_capacity(12);
     let mut keys: Vec<String> = Vec::with_capacity(12);
     for i in 0..12 {
@@ -121,7 +138,12 @@ pub fn build_12_month_forecast(plans: &[PlanRecord], start_month_key: &str) -> R
         let m = (total_m % 12) + 1;
         let mk = format!("{:04}-{:02}", y, m);
         keys.push(mk.clone());
-        rows.push(ForecastMonthRow { month_key: mk, known_charges_minor: 0, conditional_trial_minor: 0, item_count: 0 });
+        rows.push(ForecastMonthRow {
+            month_key: mk,
+            known_charges_minor: 0,
+            conditional_trial_minor: 0,
+            item_count: 0,
+        });
     }
     let max_month = keys.last().cloned().unwrap_or_default();
     let min_month = keys.first().cloned().unwrap_or_default();
@@ -130,23 +152,36 @@ pub fn build_12_month_forecast(plans: &[PlanRecord], start_month_key: &str) -> R
         let mut cursor = Some(plan.next_due_date.clone());
         let mut guard = 0usize;
         while let Some(date_str) = cursor.take() {
-            if guard > 64 { break; }
+            if guard > 64 {
+                break;
+            }
             guard += 1;
             if let Ok((py, pm, _)) = parse_ymd(&date_str) {
                 let mk = format!("{:04}-{:02}", py, pm);
-                if mk > max_month { break; }
+                if mk > max_month {
+                    break;
+                }
                 if mk >= min_month {
                     if let Some(idx) = keys.iter().position(|k| k == &mk) {
                         if plan.is_trial {
-                            rows[idx].conditional_trial_minor = rows[idx].conditional_trial_minor.saturating_add(plan.my_share_minor);
+                            rows[idx].conditional_trial_minor = rows[idx]
+                                .conditional_trial_minor
+                                .saturating_add(plan.my_share_minor);
                         } else {
-                            rows[idx].known_charges_minor = rows[idx].known_charges_minor.saturating_add(plan.my_share_minor);
+                            rows[idx].known_charges_minor = rows[idx]
+                                .known_charges_minor
+                                .saturating_add(plan.my_share_minor);
                         }
                         rows[idx].item_count += 1;
                     }
                 }
             }
-            cursor = next_due_date(&date_str, plan.schedule_kind, plan.anchor_day, plan.custom_interval_days)?;
+            cursor = next_due_date(
+                &date_str,
+                plan.schedule_kind,
+                plan.anchor_day,
+                plan.custom_interval_days,
+            )?;
         }
     }
     Ok(rows)

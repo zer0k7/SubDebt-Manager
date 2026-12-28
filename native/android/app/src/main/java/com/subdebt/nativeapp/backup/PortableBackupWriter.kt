@@ -18,10 +18,12 @@ sealed class PortableBuildResult {
         val walletBundleRev: Long,
         val receiptRev: Long,
         val isPartialWallet: Boolean,
-        val statusNote: String?
+        val statusNote: String?,
     ) : PortableBuildResult()
 
-    data class SetupRequired(val reason: String) : PortableBuildResult()
+    data class SetupRequired(
+        val reason: String,
+    ) : PortableBuildResult()
 }
 
 object PortableBackupWriter {
@@ -35,10 +37,11 @@ object PortableBackupWriter {
         prefs: BackupAndLockPreferences,
         includeWalletRequested: Boolean,
         receiptsDir: File?,
-        walletBundleFile: File?
+        walletBundleFile: File?,
     ): PortableBuildResult {
-        val setup = prefs.toRecoverySetup()
-            ?: return PortableBuildResult.SetupRequired("Finish backup setup before automatic or portable backups can run.")
+        val setup =
+            prefs.toRecoverySetup()
+                ?: return PortableBuildResult.SetupRequired("Finish backup setup before automatic or portable backups can run.")
         return buildPortableArchiveWithSetup(
             baseJsonPayload = baseJsonPayload,
             dbRevision = dbRevision,
@@ -49,7 +52,7 @@ object PortableBackupWriter {
             walletBundleItemCount = prefs.walletBundleItemCount,
             walletBundleUpdatedMs = prefs.walletBundleUpdatedEpochMs,
             walletBundleStale = prefs.isWalletBundleStale,
-            receiptsDir = receiptsDir
+            receiptsDir = receiptsDir,
         )
     }
 
@@ -63,7 +66,7 @@ object PortableBackupWriter {
         walletBundleItemCount: Int,
         walletBundleUpdatedMs: Long?,
         walletBundleStale: Boolean,
-        receiptsDir: File?
+        receiptsDir: File?,
     ): PortableBuildResult {
         val root = JSONObject(baseJsonPayload)
         var totalEmbeddedBytes = 0L
@@ -91,7 +94,7 @@ object PortableBackupWriter {
                         put("file_name", f.name)
                         put("mime_type", row.optString(3, "application/octet-stream"))
                         put("bytes_b64", Base64.getEncoder().encodeToString(bytes))
-                    }
+                    },
                 )
             }
         }
@@ -127,11 +130,12 @@ object PortableBackupWriter {
         }
 
         val finalBytes = root.toString().toByteArray(Charsets.UTF_8)
-        val archiveBytes = PortableRecoveryArchive.encryptWithPublicKey(
-            plaintext = finalBytes,
-            publicKeySpkiB64 = setup.publicKeySpkiB64,
-            recoveryKeyEnvelopeB64 = setup.recoveryKeyEnvelopeB64
-        )
+        val archiveBytes =
+            PortableRecoveryArchive.encryptWithPublicKey(
+                plaintext = finalBytes,
+                publicKeySpkiB64 = setup.publicKeySpkiB64,
+                recoveryKeyEnvelopeB64 = setup.recoveryKeyEnvelopeB64,
+            )
         val manifestSha = MessageDigest.getInstance("SHA-256").digest(archiveBytes).joinToString("") { "%02x".format(it) }
         return PortableBuildResult.Ready(
             archiveBytes = archiveBytes,
@@ -143,20 +147,20 @@ object PortableBackupWriter {
             walletBundleRev = if (includesWallet) walletBundleRev else 0L,
             receiptRev = receiptRevLong,
             isPartialWallet = isPartialWallet,
-            statusNote = note
+            statusNote = note,
         )
     }
 
     fun convertLegacySdabToPortable(
         sdabBytes: ByteArray,
-        setup: RecoverySetupMaterial
+        setup: RecoverySetupMaterial,
     ): ByteArray {
         require(BackupKeyEnvelope.isDeviceBoundAutoArchive(sdabBytes)) { "File is not a legacy SDAB archive." }
         val plaintext = BackupKeyEnvelope.decryptUnattended(sdabBytes)
         return PortableRecoveryArchive.encryptWithPublicKey(
             plaintext = plaintext,
             publicKeySpkiB64 = setup.publicKeySpkiB64,
-            recoveryKeyEnvelopeB64 = setup.recoveryKeyEnvelopeB64
+            recoveryKeyEnvelopeB64 = setup.recoveryKeyEnvelopeB64,
         )
     }
 

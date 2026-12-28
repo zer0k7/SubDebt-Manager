@@ -10,7 +10,7 @@ import com.subdebt.nativeapp.SubDebtApplication
 
 class ReminderRepairWorker(
     appContext: Context,
-    workerParams: WorkerParameters
+    workerParams: WorkerParameters,
 ) : CoroutineWorker(appContext, workerParams) {
     override suspend fun doWork(): Result {
         val app = applicationContext as? SubDebtApplication ?: return Result.failure()
@@ -24,7 +24,7 @@ class ReminderRepairWorker(
             WorkManager.getInstance(context).enqueueUniqueWork(
                 ReminderConstants.REPAIR_WORK_NAME,
                 ExistingWorkPolicy.REPLACE,
-                request
+                request,
             )
         }
     }

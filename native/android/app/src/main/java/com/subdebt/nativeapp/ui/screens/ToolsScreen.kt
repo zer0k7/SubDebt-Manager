@@ -30,7 +30,7 @@ fun ToolsSheet(
     onConvertFx: () -> Unit,
     onOpenReports: () -> Unit,
     onOpenReminders: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     if (!state.isOpen) return
     val palette = SubDebtThemeDefaults.palette
@@ -49,15 +49,37 @@ fun ToolsSheet(
 
         Text("EMI Calculator", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SubDebtTextField(state.emiPrincipalInput, { v -> onChange { it.copy(emiPrincipalInput = v) } }, "Principal", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
-            SubDebtTextField(state.emiRatePercentInput, { v -> onChange { it.copy(emiRatePercentInput = v) } }, "Rate %", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(0.7f))
-            SubDebtTextField(state.emiMonthsInput, { v -> onChange { it.copy(emiMonthsInput = v) } }, "Months", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(0.7f))
+            SubDebtTextField(state.emiPrincipalInput, { v ->
+                onChange {
+                    it.copy(emiPrincipalInput = v)
+                }
+            }, "Principal", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
+            SubDebtTextField(state.emiRatePercentInput, { v ->
+                onChange {
+                    it.copy(emiRatePercentInput = v)
+                }
+            }, "Rate %", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(0.7f))
+            SubDebtTextField(state.emiMonthsInput, { v ->
+                onChange {
+                    it.copy(emiMonthsInput = v)
+                }
+            }, "Months", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(0.7f))
         }
         Spacer(modifier = Modifier.height(6.dp))
         SubDebtButton("Calculate EMI", onCalculateEmi, modifier = Modifier.fillMaxWidth())
         state.emiResult?.let { r ->
             Spacer(modifier = Modifier.height(4.dp))
-            Text("Monthly: ${DisplayFormatters.formatMinorDisplay(r.monthlyEmiMinor, "INR")} · Total interest: ${DisplayFormatters.formatMinorDisplay(r.totalInterestMinor, "INR")} · Final: ${DisplayFormatters.formatMinorDisplay(r.finalInstallmentMinor, "INR")}", style = MaterialTheme.typography.labelMedium, color = palette.accent)
+            Text(
+                "Monthly: ${DisplayFormatters.formatMinorDisplay(
+                    r.monthlyEmiMinor,
+                    "INR",
+                )} · Total interest: ${DisplayFormatters.formatMinorDisplay(
+                    r.totalInterestMinor,
+                    "INR",
+                )} · Final: ${DisplayFormatters.formatMinorDisplay(r.finalInstallmentMinor, "INR")}",
+                style = MaterialTheme.typography.labelMedium,
+                color = palette.accent,
+            )
         }
 
         Spacer(modifier = Modifier.height(14.dp))
@@ -65,29 +87,68 @@ fun ToolsSheet(
         Spacer(modifier = Modifier.height(10.dp))
         Text("Payoff Planner", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SubDebtTextField(state.payoffPrincipalInput, { v -> onChange { it.copy(payoffPrincipalInput = v) } }, "Debt", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
-            SubDebtTextField(state.payoffRatePercentInput, { v -> onChange { it.copy(payoffRatePercentInput = v) } }, "Rate %", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(0.7f))
-            SubDebtTextField(state.payoffMonthlyInput, { v -> onChange { it.copy(payoffMonthlyInput = v) } }, "Monthly", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(0.9f))
+            SubDebtTextField(state.payoffPrincipalInput, { v ->
+                onChange {
+                    it.copy(payoffPrincipalInput = v)
+                }
+            }, "Debt", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
+            SubDebtTextField(state.payoffRatePercentInput, { v ->
+                onChange {
+                    it.copy(payoffRatePercentInput = v)
+                }
+            }, "Rate %", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(0.7f))
+            SubDebtTextField(state.payoffMonthlyInput, { v ->
+                onChange {
+                    it.copy(payoffMonthlyInput = v)
+                }
+            }, "Monthly", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(0.9f))
         }
         Spacer(modifier = Modifier.height(6.dp))
         SubDebtButton("Plan payoff", onCalculatePayoff, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
         state.payoffResult?.let { r ->
             Spacer(modifier = Modifier.height(4.dp))
-            Text("${r.monthsToPayoff} months · Interest: ${DisplayFormatters.formatMinorDisplay(r.totalInterestMinor, "INR")} · Final: ${DisplayFormatters.formatMinorDisplay(r.finalPaymentMinor, "INR")}", style = MaterialTheme.typography.labelMedium, color = palette.accent)
+            Text(
+                "${r.monthsToPayoff} months · Interest: ${DisplayFormatters.formatMinorDisplay(
+                    r.totalInterestMinor,
+                    "INR",
+                )} · Final: ${DisplayFormatters.formatMinorDisplay(r.finalPaymentMinor, "INR")}",
+                style = MaterialTheme.typography.labelMedium,
+                color = palette.accent,
+            )
         }
 
         Spacer(modifier = Modifier.height(14.dp))
         HorizontalDivider(color = palette.divider)
         Spacer(modifier = Modifier.height(10.dp))
         Text("Manual Offline FX Converter", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
-        Text("Offline estimates only. Always displays your saved rate and date.", style = MaterialTheme.typography.labelSmall, color = palette.textTertiary)
+        Text(
+            "Offline estimates only. Always displays your saved rate and date.",
+            style = MaterialTheme.typography.labelSmall,
+            color = palette.textTertiary,
+        )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SubDebtTextField(state.fxBase, { v -> onChange { it.copy(fxBase = v) } }, "From", modifier = Modifier.weight(0.6f))
             SubDebtTextField(state.fxQuote, { v -> onChange { it.copy(fxQuote = v) } }, "To", modifier = Modifier.weight(0.6f))
-            SubDebtTextField(state.fxAmountInput, { v -> onChange { it.copy(fxAmountInput = v) } }, "Amount", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
+            SubDebtTextField(state.fxAmountInput, { v ->
+                onChange {
+                    it.copy(fxAmountInput = v)
+                }
+            }, "Amount", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
         }
         Spacer(modifier = Modifier.height(6.dp))
-        SubDebtTextField(state.fxRateInput, { v -> onChange { it.copy(fxRateInput = v) } }, "Manual rate (1 ${state.fxBase.uppercase()} = ? ${state.fxQuote.uppercase()})", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+        SubDebtTextField(
+            state.fxRateInput,
+            { v ->
+                onChange {
+                    it.copy(fxRateInput = v)
+                }
+            },
+            "Manual rate (1 ${state.fxBase.uppercase()} = ? ${state.fxQuote.uppercase()})",
+            keyboardOptions =
+                KeyboardOptions(
+                    keyboardType = KeyboardType.Decimal,
+                ),
+        )
         Spacer(modifier = Modifier.height(6.dp))
         SubDebtButton("Save rate & convert", onConvertFx, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
         state.fxConvertedText?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = palette.accent) }

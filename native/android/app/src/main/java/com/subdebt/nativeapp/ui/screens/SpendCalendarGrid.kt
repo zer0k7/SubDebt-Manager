@@ -46,7 +46,7 @@ fun SpendCalendarGrid(
     weekStartsMonday: Boolean = true,
     onShiftMonth: (Long) -> Unit,
     onSelectDate: (String) -> Unit,
-    onJumpToday: () -> Unit
+    onJumpToday: () -> Unit,
 ) {
     val palette = SubDebtThemeDefaults.palette
     val metrics = SubDebtThemeDefaults.metrics
@@ -58,7 +58,7 @@ fun SpendCalendarGrid(
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             SubDebtButton("Prev", { onShiftMonth(-1) }, variant = SubDebtButtonVariant.SECONDARY)
             Text(
@@ -66,7 +66,7 @@ fun SpendCalendarGrid(
                 style = MaterialTheme.typography.titleMedium,
                 color = palette.textPrimary,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
             )
             SubDebtButton("Next", { onShiftMonth(1) }, variant = SubDebtButtonVariant.SECONDARY)
         }
@@ -82,21 +82,26 @@ fun SpendCalendarGrid(
                         dailySeries.reversed().forEach { pt ->
                             val shape = RoundedCornerShape(metrics.radiusMedium)
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .defaultMinSize(minHeight = metrics.minTouchTarget)
-                                    .background(if (pt.date == selectedDate) palette.accentSoft else palette.surface, shape)
-                                    .border(BorderStroke(1.dp, if (pt.date == selectedDate) palette.accent else palette.divider), shape)
-                                    .clickable { onSelectDate(pt.date) }
-                                    .padding(metrics.cardPadding),
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .defaultMinSize(minHeight = metrics.minTouchTarget)
+                                        .background(if (pt.date == selectedDate) palette.accentSoft else palette.surface, shape)
+                                        .border(BorderStroke(1.dp, if (pt.date == selectedDate) palette.accent else palette.divider), shape)
+                                        .clickable { onSelectDate(pt.date) }
+                                        .padding(metrics.cardPadding),
                                 horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(DisplayFormatters.formatIsoDate(pt.date), style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
+                                Text(
+                                    DisplayFormatters.formatIsoDate(pt.date),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = palette.textPrimary,
+                                )
                                 Text(
                                     text = DisplayFormatters.formatMinorDisplay(kotlin.math.abs(pt.netSpentMinor), currency),
                                     style = SubDebtType.rowAmount,
-                                    color = if (pt.netSpentMinor < 0) palette.receivable else palette.payable
+                                    color = if (pt.netSpentMinor < 0) palette.receivable else palette.payable,
                                 )
                             }
                         }
@@ -118,7 +123,7 @@ fun SpendCalendarGrid(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = palette.textTertiary,
                                 textAlign = TextAlign.Center,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f),
                             )
                         }
                     }
@@ -133,29 +138,44 @@ fun SpendCalendarGrid(
                                     val pt = seriesByDate[iso]
                                     val isSel = iso == selectedDate
                                     val shape = RoundedCornerShape(10.dp)
-                                    val spokenAmt = pt?.let { DisplayFormatters.formatMinorDisplay(kotlin.math.abs(it.netSpentMinor), currency) } ?: "No expenses"
+                                    val spokenAmt =
+                                        pt?.let { DisplayFormatters.formatMinorDisplay(kotlin.math.abs(it.netSpentMinor), currency) }
+                                            ?: "No expenses"
                                     Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(48.dp)
-                                            .clip(shape)
-                                            .background(if (isSel) palette.accentSoft else palette.surface, shape)
-                                            .border(BorderStroke(1.dp, if (isSel) palette.accent else palette.divider), shape)
-                                            .clickable { onSelectDate(iso) }
-                                            .semantics { contentDescription = "$iso, $spokenAmt" }
-                                            .padding(2.dp),
-                                        contentAlignment = Alignment.Center
+                                        modifier =
+                                            Modifier
+                                                .weight(1f)
+                                                .height(48.dp)
+                                                .clip(shape)
+                                                .background(if (isSel) palette.accentSoft else palette.surface, shape)
+                                                .border(BorderStroke(1.dp, if (isSel) palette.accent else palette.divider), shape)
+                                                .clickable { onSelectDate(iso) }
+                                                .semantics { contentDescription = "$iso, $spokenAmt" }
+                                                .padding(2.dp),
+                                        contentAlignment = Alignment.Center,
                                     ) {
                                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                            Text(day.toString(), style = MaterialTheme.typography.labelMedium, color = palette.textPrimary, maxLines = 1)
+                                            Text(
+                                                day.toString(),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = palette.textPrimary,
+                                                maxLines = 1,
+                                            )
                                             if (pt != null) {
-                                                val short = if (kotlin.math.abs(pt.netSpentMinor) >= 100_000L) "${kotlin.math.abs(pt.netSpentMinor) / 100_000L}k" else "${kotlin.math.abs(pt.netSpentMinor) / 100L}"
+                                                val short =
+                                                    if (kotlin.math.abs(pt.netSpentMinor) >=
+                                                        100_000L
+                                                    ) {
+                                                        "${kotlin.math.abs(pt.netSpentMinor) / 100_000L}k"
+                                                    } else {
+                                                        "${kotlin.math.abs(pt.netSpentMinor) / 100L}"
+                                                    }
                                                 Text(
                                                     text = if (pt.netSpentMinor < 0) "+$short" else "₹$short",
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = if (pt.netSpentMinor < 0) palette.receivable else palette.payable,
                                                     maxLines = 1,
-                                                    overflow = TextOverflow.Clip
+                                                    overflow = TextOverflow.Clip,
                                                 )
                                             }
                                         }
