@@ -1,8 +1,8 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useTheme } from '../../hooks/useTheme';
 import { useSettings } from '../../context/SettingsContext';
+import { useTheme } from '../../hooks/useTheme';
 import { getAvatarColor, hexToRgba } from '../../utils/colorHelpers';
 import { getDaysRemaining } from '../../utils/dateHelpers';
 import { PersonLedgerSummary } from '../../utils/personLedger';
@@ -44,16 +44,19 @@ export const PersonLedgerCard: React.FC<PersonLedgerCardProps> = ({
   const gotFlex = totalFlow > 0 ? Math.max(8, 100 - gaveFlex) : 50;
 
   const dueDays = ledger.nextDueDate ? getDaysRemaining(ledger.nextDueDate) : null;
+  const balanceText = formatCurrency(Math.abs(ledger.netBalance), currencyCode);
 
   return (
     <TouchableOpacity
       style={[
         styles.card,
-        ledger.hasOverdue && styles.cardOverdue,
+        ledger.hasOverdue && { borderColor: colors.status.expired.border },
         isSettled && styles.cardSettled,
       ]}
       onPress={onPress}
-      activeOpacity={0.84}
+      activeOpacity={0.82}
+      accessibilityRole="button"
+      accessibilityLabel={`${ledger.displayName}, ${balanceTag} ${balanceText}, ${ledger.entriesCount} entries`}
     >
       <View style={styles.topRow}>
         <View
@@ -80,13 +83,13 @@ export const PersonLedgerCard: React.FC<PersonLedgerCardProps> = ({
               {formatDate(ledger.lastActivityAt)}
             </Text>
             {ledger.hasOverdue ? (
-              <View style={[styles.duePill, { backgroundColor: `${colors.accent.red}1E` }]}>
+              <View style={[styles.duePill, { backgroundColor: colors.status.expired.bg }]}>
                 <Text style={[styles.duePillText, { color: colors.accent.red }]}>Overdue</Text>
               </View>
             ) : dueDays !== null && dueDays >= 0 && dueDays <= 7 && !isSettled ? (
-              <View style={[styles.duePill, { backgroundColor: `${colors.accent.amber}1E` }]}>
+              <View style={[styles.duePill, { backgroundColor: colors.status.expiring.bg }]}>
                 <Text style={[styles.duePillText, { color: colors.accent.amber }]}>
-                  {dueDays === 0 ? 'Due today' : `${dueDays}d left`}
+                  {dueDays === 0 ? 'Due today' : `${dueDays}d`}
                 </Text>
               </View>
             ) : null}
@@ -100,11 +103,11 @@ export const PersonLedgerCard: React.FC<PersonLedgerCardProps> = ({
             adjustsFontSizeToFit
             minimumFontScale={0.7}
           >
-            {formatCurrency(Math.abs(ledger.netBalance), currencyCode)}
+            {balanceText}
           </Text>
           <View style={styles.balanceTagRow}>
             <Text style={[styles.balanceTag, { color: balanceColor }]}>{balanceTag}</Text>
-            <Ionicons name="chevron-forward" size={13} color={colors.text.muted} />
+            <Ionicons name="chevron-forward" size={12} color={colors.text.muted} />
           </View>
         </View>
       </View>
@@ -119,9 +122,9 @@ export const PersonLedgerCard: React.FC<PersonLedgerCardProps> = ({
           </Text>
         </View>
         <View style={styles.flowTrack}>
-          <View style={[styles.flowFillGave, { flex: gaveFlex, backgroundColor: colors.accent.red }]} />
+          <View style={[styles.flowFill, { flex: gaveFlex, backgroundColor: colors.accent.red }]} />
           <View style={styles.flowGap} />
-          <View style={[styles.flowFillGot, { flex: gotFlex, backgroundColor: colors.accent.green }]} />
+          <View style={[styles.flowFill, { flex: gotFlex, backgroundColor: colors.accent.green }]} />
         </View>
       </View>
     </TouchableOpacity>
@@ -132,45 +135,43 @@ const getStyles = (colors: any, isDark: boolean) =>
   StyleSheet.create({
     card: {
       marginHorizontal: 16,
-      marginBottom: 10,
-      padding: 15,
-      borderRadius: 20,
+      marginBottom: 8,
+      paddingHorizontal: 12,
+      paddingVertical: 11,
+      borderRadius: 16,
       backgroundColor: isDark ? colors.glass.card : '#FFFFFF',
       borderWidth: 1,
-      borderColor: isDark ? colors.glass.cardBorder : 'rgba(0,0,0,0.07)',
-      gap: 11,
-    },
-    cardOverdue: {
-      borderColor: 'rgba(244, 63, 94, 0.38)',
+      borderColor: colors.glass.cardBorder,
+      gap: 8,
     },
     cardSettled: {
-      opacity: 0.84,
+      opacity: 0.85,
     },
     topRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 12,
+      gap: 10,
     },
     avatar: {
-      width: 44,
-      height: 44,
-      borderRadius: 15,
+      width: 38,
+      height: 38,
+      borderRadius: 12,
       borderWidth: 1,
       alignItems: 'center',
       justifyContent: 'center',
     },
     avatarText: {
-      fontSize: 18,
+      fontSize: 15,
       fontWeight: '800',
     },
     infoCol: {
       flex: 1,
       minWidth: 0,
-      gap: 3,
+      gap: 2,
     },
     personName: {
       color: colors.text.primary,
-      fontSize: 15.5,
+      fontSize: 14.5,
       fontWeight: '700',
     },
     metaRow: {
@@ -181,16 +182,16 @@ const getStyles = (colors: any, isDark: boolean) =>
     },
     metaText: {
       color: colors.text.muted,
-      fontSize: 11.5,
+      fontSize: 10.5,
       fontWeight: '500',
     },
     duePill: {
-      paddingHorizontal: 7,
-      paddingVertical: 2,
-      borderRadius: 6,
+      paddingHorizontal: 6,
+      paddingVertical: 1,
+      borderRadius: 5,
     },
     duePillText: {
-      fontSize: 10,
+      fontSize: 9.5,
       fontWeight: '700',
     },
     balanceCol: {
@@ -198,22 +199,22 @@ const getStyles = (colors: any, isDark: boolean) =>
       maxWidth: '36%',
     },
     balanceAmount: {
-      fontSize: 16.5,
+      fontSize: 15,
       fontWeight: '800',
       fontVariant: ['tabular-nums'],
     },
     balanceTagRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 2,
-      marginTop: 2,
+      gap: 1,
+      marginTop: 1,
     },
     balanceTag: {
-      fontSize: 11,
+      fontSize: 10,
       fontWeight: '700',
     },
     footerBarWrap: {
-      gap: 5,
+      gap: 4,
     },
     flowMetaRow: {
       flexDirection: 'row',
@@ -221,25 +222,22 @@ const getStyles = (colors: any, isDark: boolean) =>
     },
     flowMiniText: {
       color: colors.text.muted,
-      fontSize: 10.5,
+      fontSize: 10,
       fontWeight: '600',
+      fontVariant: ['tabular-nums'],
     },
     flowTrack: {
-      height: 4,
+      height: 3,
       borderRadius: 2,
       flexDirection: 'row',
       overflow: 'hidden',
-      backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)',
+      backgroundColor: isDark ? colors.badge.glass : colors.background.secondary,
     },
-    flowFillGave: {
+    flowFill: {
       height: '100%',
       borderRadius: 2,
     },
     flowGap: {
       width: 2,
-    },
-    flowFillGot: {
-      height: '100%',
-      borderRadius: 2,
     },
   });

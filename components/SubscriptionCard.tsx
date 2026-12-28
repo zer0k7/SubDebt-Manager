@@ -59,6 +59,16 @@ export const SubscriptionCard: React.FC<SubscriptionCardProps> = ({
         <View style={styles.titleBox}>
           <View style={styles.nameRow}>
             <Text style={styles.name} numberOfLines={1}>{subscription.name}</Text>
+            {subscription.kind === 'bill' && (
+              <View style={styles.pausedBadge}>
+                <Text style={styles.pausedBadgeText}>Bill</Text>
+              </View>
+            )}
+            {subscription.kind === 'recharge' && (
+              <View style={styles.pausedBadge}>
+                <Text style={styles.pausedBadgeText}>Recharge</Text>
+              </View>
+            )}
             {isTrial && (
               <View style={styles.trialBadge}>
                 <Ionicons name="timer-outline" size={11} color="#EA580C" />

@@ -390,14 +390,14 @@ export default function DashboardScreen() {
             style={styles.actionTile}
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              router.push('/modals/add-debt');
+              router.push({ pathname: '/(tabs)/owed', params: { mode: 'people', filter: 'all' } } as any);
             }}
             activeOpacity={0.8}
           >
-            <View style={[styles.actionIconBox, { backgroundColor: 'rgba(239, 68, 68, 0.15)' }]}>
-              <Ionicons name="hand-right-outline" size={19} color={colors.accent.red} />
+            <View style={[styles.actionIconBox, { backgroundColor: colors.accent.alpha(0.15) }]}>
+              <Ionicons name="people-outline" size={19} color={colors.accent.green} />
             </View>
-            <Text style={styles.actionText}>+ Debt</Text>
+            <Text style={styles.actionText}>Ledger</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -598,7 +598,12 @@ export default function DashboardScreen() {
         <View style={styles.matrixGrid}>
           <TouchableOpacity
             style={[styles.matrixCard, { borderColor: 'rgba(239, 68, 68, 0.25)' }]}
-            onPress={() => router.push('/(tabs)/debts')}
+            onPress={() =>
+              router.push({
+                pathname: '/(tabs)/owed',
+                params: { mode: 'people', filter: 'give' },
+              } as any)
+            }
             activeOpacity={0.8}
           >
             <View style={styles.matrixCardTop}>
@@ -625,7 +630,12 @@ export default function DashboardScreen() {
 
           <TouchableOpacity
             style={[styles.matrixCard, { borderColor: 'rgba(16, 185, 129, 0.25)' }]}
-            onPress={() => router.push('/(tabs)/credits')}
+            onPress={() =>
+              router.push({
+                pathname: '/(tabs)/owed',
+                params: { mode: 'people', filter: 'get' },
+              } as any)
+            }
             activeOpacity={0.8}
           >
             <View style={styles.matrixCardTop}>

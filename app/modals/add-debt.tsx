@@ -18,6 +18,10 @@ import { useCurrency } from '../../hooks/useCurrency';
 import { formatShortDate } from '../../utils/dateHelpers';
 import { getCurrencyByCode } from '../../constants/currencies';
 import { ContactSuggestionsStrip } from '../../components/owed/ContactSuggestionsStrip';
+import { pickDeviceContact } from '../../utils/contactPicker';
+import { ItemReminderControls } from '../../components/notifications/ItemReminderControls';
+import { DEFAULT_REMINDER_OFFSETS_DEBT } from '../../constants/notifications';
+import { getCalendarDateFromMs, getDeviceTimeZone, toDateKey } from '../../utils/notificationDate';
 
 export default function AddDebtModal() {
   const { colors } = useTheme();
@@ -39,7 +43,21 @@ export default function AddDebtModal() {
   const [showTakenPicker, setShowTakenPicker] = useState(false);
   const [showDuePicker, setShowDuePicker] = useState(false);
   const [hasDueDate, setHasDueDate] = useState(false);
+  const [reminderDays, setReminderDays] = useState<number[]>(DEFAULT_REMINDER_OFFSETS_DEBT);
+  const [reminderEnabled, setReminderEnabled] = useState(true);
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  const handlePickContact = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const result = await pickDeviceContact();
+    if (result.status === 'selected') {
+      setPersonName(result.contact.name);
+      if (result.contact.phoneNumber) setPhoneNumber(result.contact.phoneNumber);
+      setErrors((prev) => ({ ...prev, personName: '' }));
+    } else if (result.status !== 'cancelled') {
+      setErrors((prev) => ({ ...prev, personName: result.message }));
+    }
+  };
 
   const validate = () => {
     const e: Record<string, string> = {};
@@ -55,8 +73,11 @@ export default function AddDebtModal() {
     addDebt({
       personName: personName.trim(), phoneNumber: phoneNumber.trim() || undefined,
       amount: Number(amount), currency, purpose: purpose.trim() || undefined,
-      takenDate: takenDate.toISOString(), dueDate: dueDate?.toISOString(),
+      takenDate: toDateKey(getCalendarDateFromMs(takenDate.getTime(), getDeviceTimeZone())),
+      dueDate: dueDate ? toDateKey(getCalendarDateFromMs(dueDate.getTime(), getDeviceTimeZone())) : undefined,
       notes: notes.trim() || undefined, isPaid: false,
+      reminderDaysBefore: reminderDays,
+      reminderEnabled,
     });
     router.back();
   };
@@ -73,6 +94,15 @@ export default function AddDebtModal() {
       </View>
       <FormScrollView contentContainerStyle={styles.content}>
           <GlassInput label="Person Name" placeholder="Who do you need to pay?" value={personName} onChangeText={setPersonName} error={errors.personName} />
+          <TouchableOpacity
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1, borderColor: colors.accent.alpha(0.35), backgroundColor: colors.accent.alpha(0.1), marginTop: -6, marginBottom: 10 }}
+            onPress={handlePickContact}
+            accessibilityRole="button"
+            accessibilityLabel="Pick contact from phonebook"
+          >
+            <Ionicons name="book-outline" size={14} color={colors.accent.blue} />
+            <Text style={{ color: colors.accent.blue, fontSize: 12, fontWeight: '700' }}>Pick from Phonebook</Text>
+          </TouchableOpacity>
           <ContactSuggestionsStrip
             query={personName}
             onSelectContact={(name, phone) => {
@@ -81,7 +111,7 @@ export default function AddDebtModal() {
             }}
           />
           <GlassInput label="Phone (Optional)" placeholder="Contact number" value={phoneNumber} onChangeText={setPhoneNumber} keyboardType="phone-pad" />
-          <GlassInput label="Amount (₹)" placeholder="0.00" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" error={errors.amount} />
+          <GlassInput label={`Amount (${getCurrencyByCode(currency).symbol})`} placeholder="0.00" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" error={errors.amount} />
           <GlassInput label="Purpose (Optional)" placeholder="What is this payment for?" value={purpose} onChangeText={setPurpose} />
           <Text style={styles.sectionLabel}>Dates</Text>
           <TouchableOpacity style={styles.dateRow} onPress={() => setShowTakenPicker(true)}>
@@ -96,11 +126,23 @@ export default function AddDebtModal() {
             </TouchableOpacity>
           </View>
           {hasDueDate && (
-            <TouchableOpacity style={[styles.dateRow, errors.dueDate && {borderColor: colors.accent.red}]} onPress={() => setShowDuePicker(true)}>
-              <Ionicons name="calendar-outline" size={18} color={colors.accent.amber} />
-              <Text style={styles.dateLabel}>Due Date</Text>
-              <Text style={styles.dateValue}>{dueDate ? formatShortDate(dueDate) : 'Select'}</Text>
-            </TouchableOpacity>
+            <>
+              <TouchableOpacity style={[styles.dateRow, errors.dueDate && {borderColor: colors.accent.red}]} onPress={() => setShowDuePicker(true)}>
+                <Ionicons name="calendar-outline" size={18} color={colors.accent.amber} />
+                <Text style={styles.dateLabel}>Due Date</Text>
+                <Text style={styles.dateValue}>{dueDate ? formatShortDate(dueDate) : 'Select'}</Text>
+              </TouchableOpacity>
+              <ItemReminderControls
+                kind="debt"
+                targetDate={dueDate ? toDateKey(getCalendarDateFromMs(dueDate.getTime(), getDeviceTimeZone())) : null}
+                reminderDays={reminderDays}
+                reminderEnabled={reminderEnabled}
+                onChange={(nextOffsets, nextEnabled) => {
+                  setReminderDays(nextOffsets);
+                  setReminderEnabled(nextEnabled);
+                }}
+              />
+            </>
           )}
           {errors.dueDate && <Text style={styles.err}>{errors.dueDate}</Text>}
           <GlassInput label="Notes (Optional)" placeholder="Additional details..." value={notes} onChangeText={setNotes} multiline numberOfLines={3} />

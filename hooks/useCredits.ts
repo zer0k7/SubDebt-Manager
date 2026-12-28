@@ -2,7 +2,7 @@ import { useState, useCallback, useEffect, useMemo } from 'react';
 import { storage } from '../storage/mmkv';
 import { STORAGE_KEYS } from '../storage/keys';
 import * as Crypto from 'expo-crypto';
-import { scheduleDebtReminder, cancelNotification, rescheduleDailyReminder } from '../utils/notificationHelpers';
+import { syncNotifications } from '../utils/notificationHelpers';
 import { subscribeVaultRestored } from '../utils/vaultEvents';
 
 export type ConvertFn = (amount: number, fromCurrency: string) => number;
@@ -27,6 +27,8 @@ export interface Credit {
   returnedDate?: string;
   notes?: string;
   payments?: CreditPayment[];
+  reminderDaysBefore?: number[];
+  reminderEnabled?: boolean;
   notificationId?: string;
   createdAt: string;
 }
@@ -41,6 +43,8 @@ export interface CreditInput {
   expectedReturnDate?: string;
   notes?: string;
   isReturned?: boolean;
+  reminderDaysBefore?: number[];
+  reminderEnabled?: boolean;
 }
 
 export const useCredits = () => {
@@ -73,22 +77,16 @@ export const useCredits = () => {
   const saveCredits = useCallback(async (creditsList: Credit[]) => {
     setCredits(creditsList);
     await storage.set(STORAGE_KEYS.CREDITS, JSON.stringify(creditsList));
-    rescheduleDailyReminder().catch(() => {});
+    syncNotifications('credits_changed').catch(() => {});
   }, []);
 
   const addCredit = useCallback(async (input: CreditInput) => {
     const id = Crypto.randomUUID();
-    let notificationId: string | undefined;
-
-    if (!input.isReturned && input.expectedReturnDate) {
-      notificationId = await scheduleDebtReminder(id, input.personName, input.expectedReturnDate) || undefined;
-    }
-
     const newCredit: Credit = {
       ...input,
       id,
       isReturned: input.isReturned ?? false,
-      notificationId,
+      notificationId: undefined,
       createdAt: new Date().toISOString(),
     };
 
@@ -101,72 +99,36 @@ export const useCredits = () => {
     const creditToUpdate = credits.find(c => c.id === id);
     if (!creditToUpdate) return;
 
-    let newNotificationId = creditToUpdate.notificationId;
-
-    if (
-      (updates.personName && updates.personName !== creditToUpdate.personName) ||
-      (updates.expectedReturnDate && updates.expectedReturnDate !== creditToUpdate.expectedReturnDate) ||
-      (updates.isReturned !== undefined && updates.isReturned !== creditToUpdate.isReturned)
-    ) {
-      if (creditToUpdate.notificationId) {
-        await cancelNotification(creditToUpdate.notificationId);
-      }
-
-      const updatedName = updates.personName || creditToUpdate.personName;
-      const updatedDate = updates.expectedReturnDate || creditToUpdate.expectedReturnDate;
-      const updatedIsReturned = updates.isReturned !== undefined ? updates.isReturned : creditToUpdate.isReturned;
-
-      if (!updatedIsReturned && updatedDate) {
-        newNotificationId = await scheduleDebtReminder(id, updatedName, updatedDate) || undefined;
-      } else {
-        newNotificationId = undefined;
-      }
-    }
-
     const updated = credits.map((credit) =>
-      credit.id === id ? { ...credit, ...updates, notificationId: newNotificationId } : credit
+      credit.id === id ? { ...credit, ...updates, notificationId: undefined } : credit
     );
     await saveCredits(updated);
   }, [credits, saveCredits]);
 
   const deleteCredit = useCallback(async (id: string) => {
-    const creditToDelete = credits.find(c => c.id === id);
-    if (creditToDelete?.notificationId) {
-      await cancelNotification(creditToDelete.notificationId);
-    }
     const updated = credits.filter((credit) => credit.id !== id);
-    saveCredits(updated);
+    await saveCredits(updated);
   }, [credits, saveCredits]);
 
   const markCreditAsReturned = useCallback(async (id: string) => {
-    const creditToUpdate = credits.find(c => c.id === id);
-    if (creditToUpdate?.notificationId) {
-      await cancelNotification(creditToUpdate.notificationId);
-    }
-
     const updated = credits.map((credit) =>
       credit.id === id
         ? { ...credit, isReturned: true, returnedDate: new Date().toISOString(), notificationId: undefined }
         : credit
     );
-    saveCredits(updated);
+    await saveCredits(updated);
   }, [credits, saveCredits]);
 
   const markCreditAsPending = useCallback(async (id: string) => {
     const creditToUpdate = credits.find(c => c.id === id);
     if (!creditToUpdate) return;
 
-    let newNotificationId: string | undefined;
-    if (creditToUpdate.expectedReturnDate) {
-      newNotificationId = await scheduleDebtReminder(id, creditToUpdate.personName, creditToUpdate.expectedReturnDate) || undefined;
-    }
-
     const updated = credits.map((credit) =>
       credit.id === id
-        ? { ...credit, isReturned: false, returnedDate: undefined, notificationId: newNotificationId }
+        ? { ...credit, isReturned: false, returnedDate: undefined, notificationId: undefined }
         : credit
     );
-    saveCredits(updated);
+    await saveCredits(updated);
   }, [credits, saveCredits]);
 
   const getRemainingAmount = useCallback((credit: Credit) => {
@@ -192,6 +154,7 @@ export const useCredits = () => {
           payments,
           isReturned,
           returnedDate: isReturned ? new Date().toISOString() : credit.returnedDate,
+          notificationId: undefined,
         };
       }
       return credit;
@@ -244,10 +207,6 @@ export const useCredits = () => {
       const remainingAfter = credit.amount - payments.reduce((s, p) => s + p.amount, 0);
       const isReturned = remainingAfter <= 0.01;
 
-      if (isReturned && credit.notificationId) {
-        await cancelNotification(credit.notificationId);
-      }
-
       if (isReturned) {
         settledIds.push(credit.id);
       }
@@ -257,7 +216,7 @@ export const useCredits = () => {
         payments,
         isReturned,
         returnedDate: isReturned ? nowIso : credit.returnedDate,
-        notificationId: isReturned ? undefined : credit.notificationId,
+        notificationId: undefined,
       });
 
       remainingInBase = Math.max(0, remainingInBase - allocateBase);

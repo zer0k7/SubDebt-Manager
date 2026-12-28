@@ -1,19 +1,21 @@
-## SubDebt Manager v2.24.0
+## SubDebt Manager v2.25.0
 
 ![Platform](https://img.shields.io/badge/Platform-Android_ARM64-0D9488?style=flat-square&logo=android&logoColor=white)
-![Version](https://img.shields.io/badge/Release-v2.24.0-0284C7?style=flat-square)
-![Vault](https://img.shields.io/badge/Security-AES_256_GCM-10B981?style=flat-square&logo=shield&logoColor=white)
-![Ledger](https://img.shields.io/badge/Ledger-People_Passbook-8B5CF6?style=flat-square)
+![Version](https://img.shields.io/badge/Release-v2.25.0-0284C7?style=flat-square)
+![Reminders](https://img.shields.io/badge/Reminders-Offline_Event_Based-10B981?style=flat-square)
+![Privacy](https://img.shields.io/badge/Privacy-Redacted_Previews-8B5CF6?style=flat-square)
 
 > [!IMPORTANT]
-> Introduces unified People Ledger passbooks with running balance graphs, atomic FIFO settlements, and fixes the floating bottom tab bar capsule alignment.
+> Rebuilds offline reminders with one-shot event scheduling and removes daily repeating alarms, duplicate bursts, spending prompts, account pulses, and backup completion alerts.
 
 ### What Changed
 
-1. **People Ledger Passbooks:** Added a People mode in the Owed tab that groups Borrowed and Lent records per contact with net receivable or payable balances and a complete chronological passbook view.
-2. **Interactive Balance Timeline & Quick Actions:** Added a touchable running balance graph, direct You Gave and You Got entry sheets with FIFO debt or credit settlement, direct reminder date pickers, and recent contact autofill.
-3. **Floating Navigation Bar Fix:** Fixed sliding capsule width and offset caused by hidden tab routes and upgraded active tab transitions with exact slot measurements.
-4. **Persistence & Sync Reliability:** Awaited disk writes across debt and credit mutations and kept full historical records available for contact graphs across local and cloud backups.
+1. **Serialized Local Scheduler:** Replaced overlapping daily repeating triggers with a single locked, diff-based scheduler using stable identifiers and one-shot DATE triggers.
+2. **Bills, Recharges, and Item Controls:** Added Bill and Recharge item types with 28-day custom validity support, one-off completion, cutoff times, and explicit Off, Same day, Advance, Both, and Custom options.
+3. **Reliable Off and Legacy Migration:** Enforced master switch overrides across scheduled and budget alerts, cleaned up legacy daily alarms while keeping unrelated schedules intact, and prevented restores from re-enabling disabled notifications.
+4. **Event-Based Budget Alerts:** Triggered monthly alerts only once per threshold at 80% and 100%, added optional category budget alerts off by default, and established silent baselines on edits and restores.
+5. **Private Previews and Diagnostics:** Redacted names and amounts by default, added lock-aware tap routing, and added upcoming reminders, test reminder, channel status, and repair actions inside Settings.
+6. **Contacts and Motion Polish:** Added phonebook contact selection, People Ledger summary enhancements, and refined motion sheets across forms and tabs.
 
 > [!TIP]
-> Open the **Owed** tab and tap any contact to view their balance graph, transaction history, and quick settlement actions.
+> Open **Settings > Reminders & Alerts** to verify phone permissions, preview upcoming schedules, send a 5-second test reminder, or run **Repair reminders**.

@@ -1,42 +1,58 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  Share,
   Linking,
+  ScrollView,
+  Share,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useTheme } from '../../hooks/useTheme';
-import { useDebts } from '../../hooks/useDebts';
-import { useCredits } from '../../hooks/useCredits';
-import { useDailySpending } from '../../hooks/useDailySpending';
-import { useCurrency } from '../../hooks/useCurrency';
-import { useSettings } from '../../context/SettingsContext';
-import { getAvatarColor, hexToRgba } from '../../utils/colorHelpers';
-import { buildPersonLedgers, LedgerDirection, PersonLedgerEvent } from '../../utils/personLedger';
 import { AmbientBackground } from '../../components/AmbientBackground';
 import { AppDatePicker } from '../../components/AppDatePicker';
+import { Confetti } from '../../components/Confetti';
+import { GlassPillFilter } from '../../components/GlassPillFilter';
+import { LedgerMathStrip } from '../../components/owed/LedgerMathStrip';
 import { PersonLedgerChart } from '../../components/owed/PersonLedgerChart';
 import {
   QuickEntrySubmitPayload,
   QuickLedgerEntrySheet,
 } from '../../components/owed/QuickLedgerEntrySheet';
-import { Confetti } from '../../components/Confetti';
+import { getCurrencyByCode } from '../../constants/currencies';
+import { useSettings } from '../../context/SettingsContext';
+import { useCredits } from '../../hooks/useCredits';
+import { useCurrency } from '../../hooks/useCurrency';
+import { useDailySpending } from '../../hooks/useDailySpending';
+import { useDebts } from '../../hooks/useDebts';
+import { useTheme } from '../../hooks/useTheme';
+import { getAvatarColor, hexToRgba } from '../../utils/colorHelpers';
+import {
+  buildPersonLedgers,
+  LedgerDirection,
+  normalizePersonKey,
+  PersonLedgerEvent,
+} from '../../utils/personLedger';
+import { getCalendarDateFromMs, getDeviceTimeZone, toDateKey } from '../../utils/notificationDate';
+
+const timelineFilterOptions = [
+  { key: 'all', label: 'All' },
+  { key: 'gave', label: 'Gave' },
+  { key: 'got', label: 'Got' },
+];
 
 export default function PersonLedgerScreen() {
   const { colors, isDark } = useTheme();
   const styles = getStyles(colors, isDark);
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { personKey, fallbackName } = useLocalSearchParams<{
+  const { personKey, fallbackName, fallbackPhone } = useLocalSearchParams<{
     personKey: string;
     fallbackName?: string;
+    fallbackPhone?: string;
   }>();
 
   const {
@@ -58,6 +74,7 @@ export default function PersonLedgerScreen() {
   const { formatCurrency, formatDate } = useSettings();
 
   const [entryDirection, setEntryDirection] = useState<LedgerDirection | null>(null);
+  const [timelineFilter, setTimelineFilter] = useState<'all' | 'gave' | 'got'>('all');
   const [showConfetti, setShowConfetti] = useState(false);
   const [showDuePicker, setShowDuePicker] = useState(false);
 
@@ -69,12 +86,22 @@ export default function PersonLedgerScreen() {
     }, [refreshDebts, refreshCredits, refreshCurrency])
   );
 
+  const normalizedKey = normalizePersonKey(personKey || fallbackName || '');
+
   const ledger = useMemo(() => {
     const all = buildPersonLedgers(rawDebts, rawCredits, (amt, cur) => convertAmount(amt, cur));
-    return all.find((item) => item.personKey === personKey) || null;
-  }, [rawDebts, rawCredits, personKey, convertAmount]);
+    return all.find((item) => item.personKey === normalizedKey) || null;
+  }, [rawDebts, rawCredits, normalizedKey, convertAmount]);
+
+  const filteredEvents = useMemo(() => {
+    if (!ledger) return [];
+    if (timelineFilter === 'all') return ledger.timelineNewestFirst;
+    return ledger.timelineNewestFirst.filter((ev) => ev.direction === timelineFilter);
+  }, [ledger, timelineFilter]);
 
   const displayName = ledger?.displayName || fallbackName || 'Contact Ledger';
+  const contactPhone = ledger?.phoneNumber || fallbackPhone;
+  const currencySymbol = getCurrencyByCode(currencyCode).symbol;
   const avatarColor = getAvatarColor(displayName);
   const netBalance = ledger?.netBalance ?? 0;
   const isReceivable = netBalance > 0;
@@ -97,11 +124,11 @@ export default function PersonLedgerScreen() {
 
     const recentLines = ledger.timelineNewestFirst.slice(0, 6).map((ev) => {
       const sign = ev.direction === 'gave' ? 'Gave' : 'Got';
-      return `• ${formatDate(ev.date)}: ${sign} ${formatCurrency(ev.amount, currencyCode)} (${ev.title})`;
+      return `${formatDate(ev.date)}: ${sign} ${formatCurrency(ev.amount, currencyCode)} (${ev.title})`;
     });
 
     const msg = [
-      `Ledger Statement — ${ledger.displayName}`,
+      `Ledger Statement for ${ledger.displayName}`,
       statusLine,
       `Total Gave: ${formatCurrency(ledger.totalYouGave, currencyCode)} | Total Got: ${formatCurrency(ledger.totalYouGot, currencyCode)}`,
       '',
@@ -115,30 +142,29 @@ export default function PersonLedgerScreen() {
   };
 
   const handleCallContact = () => {
-    if (!ledger?.phoneNumber) return;
+    if (!contactPhone) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    Linking.openURL(`tel:${ledger.phoneNumber}`).catch(() => {});
+    Linking.openURL(`tel:${contactPhone}`).catch(() => {});
   };
 
   const handleConfirmDueDate = async (selectedDate: Date) => {
     setShowDuePicker(false);
     if (!ledger) return;
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    const iso = selectedDate.toISOString();
+    const dateKey = toDateKey(getCalendarDateFromMs(selectedDate.getTime(), getDeviceTimeZone()));
     if (ledger.netBalance >= 0 && ledger.openCredits.length > 0) {
-      await updateCredit(ledger.openCredits[0].id, { expectedReturnDate: iso });
+      await updateCredit(ledger.openCredits[0].id, { expectedReturnDate: dateKey });
     } else if (ledger.openDebts.length > 0) {
-      await updateDebt(ledger.openDebts[0].id, { dueDate: iso });
+      await updateDebt(ledger.openDebts[0].id, { dueDate: dateKey });
     } else if (ledger.openCredits.length > 0) {
-      await updateCredit(ledger.openCredits[0].id, { expectedReturnDate: iso });
+      await updateCredit(ledger.openCredits[0].id, { expectedReturnDate: dateKey });
     }
   };
 
   const handleSubmitQuickEntry = async (payload: QuickEntrySubmitPayload) => {
     const nowIso = new Date().toISOString();
     const targetName = displayName;
-    const targetPhone = ledger?.phoneNumber;
-    const pKey = ledger?.personKey || (personKey || '').toLowerCase();
+    const pKey = ledger?.personKey || normalizedKey;
 
     if (payload.direction === 'gave') {
       if (payload.intent === 'settle_first' && (ledger?.openDebtPending || 0) > 0) {
@@ -162,7 +188,7 @@ export default function PersonLedgerScreen() {
         if (res.excessInBase > 0.01) {
           await addCredit({
             personName: targetName,
-            phoneNumber: targetPhone,
+            phoneNumber: contactPhone,
             amount: Number(res.excessInBase.toFixed(2)),
             currency: currencyCode,
             purpose: payload.notes || 'Advance / Balance Lent',
@@ -177,7 +203,7 @@ export default function PersonLedgerScreen() {
       } else {
         await addCredit({
           personName: targetName,
-          phoneNumber: targetPhone,
+          phoneNumber: contactPhone,
           amount: payload.amount,
           currency: currencyCode,
           purpose: payload.notes || 'Money Lent',
@@ -186,42 +212,40 @@ export default function PersonLedgerScreen() {
           isReturned: false,
         });
       }
-    } else {
-      if (payload.intent === 'settle_first' && (ledger?.openCreditPending || 0) > 0) {
-        const res = await settlePersonCreditsFifo(
-          pKey,
-          payload.amount,
-          payload.notes,
-          (amt, cur) => convertAmount(amt, cur),
-          (baseAmt, targetCur) => convertAmount(baseAmt, currencyCode, targetCur)
-        );
-        if (res.excessInBase > 0.01) {
-          await addDebt({
-            personName: targetName,
-            phoneNumber: targetPhone,
-            amount: Number(res.excessInBase.toFixed(2)),
-            currency: currencyCode,
-            purpose: payload.notes || 'Advance / Balance Borrowed',
-            takenDate: nowIso,
-            notes: payload.notes,
-            isPaid: false,
-          });
-        }
-        if (res.settledIds.length > 0 && res.excessInBase <= 0.01) {
-          setShowConfetti(true);
-        }
-      } else {
+    } else if (payload.intent === 'settle_first' && (ledger?.openCreditPending || 0) > 0) {
+      const res = await settlePersonCreditsFifo(
+        pKey,
+        payload.amount,
+        payload.notes,
+        (amt, cur) => convertAmount(amt, cur),
+        (baseAmt, targetCur) => convertAmount(baseAmt, currencyCode, targetCur)
+      );
+      if (res.excessInBase > 0.01) {
         await addDebt({
           personName: targetName,
-          phoneNumber: targetPhone,
-          amount: payload.amount,
+          phoneNumber: contactPhone,
+          amount: Number(res.excessInBase.toFixed(2)),
           currency: currencyCode,
-          purpose: payload.notes || 'Money Borrowed',
+          purpose: payload.notes || 'Advance / Balance Borrowed',
           takenDate: nowIso,
           notes: payload.notes,
           isPaid: false,
         });
       }
+      if (res.settledIds.length > 0 && res.excessInBase <= 0.01) {
+        setShowConfetti(true);
+      }
+    } else {
+      await addDebt({
+        personName: targetName,
+        phoneNumber: contactPhone,
+        amount: payload.amount,
+        currency: currencyCode,
+        purpose: payload.notes || 'Money Borrowed',
+        takenDate: nowIso,
+        notes: payload.notes,
+        isPaid: false,
+      });
     }
   };
 
@@ -252,7 +276,12 @@ export default function PersonLedgerScreen() {
       <Confetti visible={showConfetti} onComplete={() => setShowConfetti(false)} />
 
       <View style={styles.topBar}>
-        <TouchableOpacity style={styles.iconBtn} onPress={() => router.back()}>
+        <TouchableOpacity
+          style={styles.iconBtn}
+          onPress={() => router.back()}
+          accessibilityRole="button"
+          accessibilityLabel="Back to ledger"
+        >
           <Ionicons name="arrow-back" size={20} color={colors.text.primary} />
         </TouchableOpacity>
 
@@ -275,18 +304,33 @@ export default function PersonLedgerScreen() {
             {displayName}
           </Text>
           <Text style={styles.headerSub} numberOfLines={1}>
-            {ledger?.phoneNumber || `${ledger?.entriesCount || 0} recorded transactions`}
+            {contactPhone || `${ledger?.entriesCount || 0} recorded entries`}
           </Text>
         </View>
 
         <View style={styles.headerActions}>
-          {ledger?.phoneNumber ? (
-            <TouchableOpacity style={styles.iconBtn} onPress={handleCallContact}>
+          {contactPhone ? (
+            <TouchableOpacity
+              style={styles.iconBtn}
+              onPress={handleCallContact}
+              accessibilityRole="button"
+              accessibilityLabel={`Call ${displayName}`}
+            >
               <Ionicons name="call-outline" size={18} color={colors.accent.green} />
             </TouchableOpacity>
           ) : null}
-          <TouchableOpacity style={styles.iconBtn} onPress={handleShareSummary}>
-            <Ionicons name="share-social-outline" size={18} color={colors.accent.blue} />
+          <TouchableOpacity
+            style={styles.iconBtn}
+            onPress={handleShareSummary}
+            disabled={!ledger}
+            accessibilityRole="button"
+            accessibilityLabel={`Share statement for ${displayName}`}
+          >
+            <Ionicons
+              name="share-social-outline"
+              size={18}
+              color={ledger ? colors.accent.blue : colors.text.muted}
+            />
           </TouchableOpacity>
         </View>
       </View>
@@ -294,7 +338,7 @@ export default function PersonLedgerScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingBottom: Math.max(insets.bottom, 16) + 96 },
+          { paddingBottom: Math.max(insets.bottom, 16) + 92 },
         ]}
         showsVerticalScrollIndicator={false}
       >
@@ -309,8 +353,8 @@ export default function PersonLedgerScreen() {
                   styles.dueChip,
                   {
                     backgroundColor: ledger?.hasOverdue
-                      ? `${colors.accent.red}1E`
-                      : `${colors.accent.blue}1A`,
+                      ? colors.status.expired.bg
+                      : colors.accent.alpha(0.14),
                   },
                 ]}
                 onPress={() => {
@@ -318,6 +362,8 @@ export default function PersonLedgerScreen() {
                   setShowDuePicker(true);
                 }}
                 activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel="Set due date reminder"
               >
                 <Ionicons
                   name="calendar-outline"
@@ -330,7 +376,7 @@ export default function PersonLedgerScreen() {
                     { color: ledger?.hasOverdue ? colors.accent.red : colors.accent.blue },
                   ]}
                 >
-                  {ledger?.nextDueDate ? `Due ${formatDate(ledger.nextDueDate)}` : 'Set Reminder'}
+                  {ledger?.nextDueDate ? `Due ${formatDate(ledger.nextDueDate)}` : 'Reminder'}
                 </Text>
               </TouchableOpacity>
             ) : null}
@@ -344,28 +390,9 @@ export default function PersonLedgerScreen() {
           >
             {formatCurrency(Math.abs(netBalance), currencyCode)}
           </Text>
-
-          <View style={styles.statsRow}>
-            <View style={styles.statCol}>
-              <Text style={styles.statLabel}>You Gave</Text>
-              <Text style={[styles.statVal, { color: colors.accent.red }]} numberOfLines={1}>
-                {formatCurrency(ledger?.totalYouGave || 0, currencyCode)}
-              </Text>
-            </View>
-            <View style={styles.statDivider} />
-            <View style={styles.statCol}>
-              <Text style={styles.statLabel}>You Got</Text>
-              <Text style={[styles.statVal, { color: colors.accent.green }]} numberOfLines={1}>
-                {formatCurrency(ledger?.totalYouGot || 0, currencyCode)}
-              </Text>
-            </View>
-            <View style={styles.statDivider} />
-            <View style={styles.statCol}>
-              <Text style={styles.statLabel}>Entries</Text>
-              <Text style={styles.statVal}>{ledger?.entriesCount || 0}</Text>
-            </View>
-          </View>
         </View>
+
+        {ledger ? <LedgerMathStrip ledger={ledger} currencyCode={currencyCode} /> : null}
 
         {ledger && ledger.chartPoints.length > 0 ? (
           <PersonLedgerChart
@@ -377,6 +404,20 @@ export default function PersonLedgerScreen() {
           />
         ) : null}
 
+        {ledger && ledger.timelineNewestFirst.length > 0 ? (
+          <View style={styles.timelineFilterWrap}>
+            <GlassPillFilter
+              options={timelineFilterOptions}
+              selected={timelineFilter}
+              onSelect={(next) => {
+                if (next === 'all' || next === 'gave' || next === 'got') {
+                  setTimelineFilter(next);
+                }
+              }}
+            />
+          </View>
+        ) : null}
+
         <View style={styles.ledgerBox}>
           <View style={styles.ledgerColsHeader}>
             <Text style={[styles.colHeaderText, { flex: 1.5 }]}>ENTRIES</Text>
@@ -384,13 +425,17 @@ export default function PersonLedgerScreen() {
             <Text style={[styles.colHeaderText, styles.numColHeader]}>YOU GOT</Text>
           </View>
 
-          {!ledger || ledger.timelineNewestFirst.length === 0 ? (
+          {!ledger || filteredEvents.length === 0 ? (
             <View style={styles.emptyTimeline}>
-              <Ionicons name="receipt-outline" size={32} color={colors.text.muted} />
-              <Text style={styles.emptyTimelineText}>No ledger entries yet with {displayName}</Text>
+              <Ionicons name="receipt-outline" size={28} color={colors.text.muted} />
+              <Text style={styles.emptyTimelineText}>
+                {ledger
+                  ? `No ${timelineFilter} entries recorded`
+                  : `Tap You Gave or You Got to add your first entry with ${displayName}`}
+              </Text>
             </View>
           ) : (
-            ledger.timelineNewestFirst.map((ev, index) => {
+            filteredEvents.map((ev, index) => {
               const isGave = ev.direction === 'gave';
               const bal = ev.runningBalanceAfter;
               const balLabel =
@@ -405,10 +450,12 @@ export default function PersonLedgerScreen() {
                   key={ev.id}
                   style={[
                     styles.entryRow,
-                    index === ledger.timelineNewestFirst.length - 1 && { borderBottomWidth: 0 },
+                    index === filteredEvents.length - 1 && { borderBottomWidth: 0 },
                   ]}
                   onPress={() => handleOpenUnderlyingRecord(ev)}
                   activeOpacity={0.78}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${ev.title}, ${isGave ? 'gave' : 'got'} ${formatCurrency(ev.amount, currencyCode)}, running balance ${balLabel}`}
                 >
                   <View style={styles.entryLeft}>
                     <View style={styles.entryDateKindRow}>
@@ -432,7 +479,12 @@ export default function PersonLedgerScreen() {
 
                   <View style={[styles.amountCell, isGave && styles.gaveCellBg]}>
                     {isGave ? (
-                      <Text style={[styles.amountCellVal, { color: colors.accent.red }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                      <Text
+                        style={[styles.amountCellVal, { color: colors.accent.red }]}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.7}
+                      >
                         {formatCurrency(ev.amount, currencyCode)}
                       </Text>
                     ) : null}
@@ -440,7 +492,12 @@ export default function PersonLedgerScreen() {
 
                   <View style={[styles.amountCell, !isGave && styles.gotCellBg]}>
                     {!isGave ? (
-                      <Text style={[styles.amountCellVal, { color: colors.accent.green }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                      <Text
+                        style={[styles.amountCellVal, { color: colors.accent.green }]}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.7}
+                      >
                         {formatCurrency(ev.amount, currencyCode)}
                       </Text>
                     ) : null}
@@ -453,10 +510,7 @@ export default function PersonLedgerScreen() {
       </ScrollView>
 
       <View
-        style={[
-          styles.bottomBar,
-          { paddingBottom: Math.max(insets.bottom, 12) + 4 },
-        ]}
+        style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 12) + 4 }]}
       >
         <TouchableOpacity
           style={[styles.actionBtn, { backgroundColor: colors.accent.red }]}
@@ -465,9 +519,11 @@ export default function PersonLedgerScreen() {
             setEntryDirection('gave');
           }}
           activeOpacity={0.86}
+          accessibilityRole="button"
+          accessibilityLabel={`Record money you gave to ${displayName}`}
         >
-          <Ionicons name="arrow-up-circle-outline" size={19} color="#FFFFFF" />
-          <Text style={styles.actionBtnText}>YOU GAVE ₹</Text>
+          <Ionicons name="arrow-up-circle-outline" size={18} color="#FFFFFF" />
+          <Text style={styles.actionBtnText}>YOU GAVE {currencySymbol}</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -477,9 +533,11 @@ export default function PersonLedgerScreen() {
             setEntryDirection('got');
           }}
           activeOpacity={0.86}
+          accessibilityRole="button"
+          accessibilityLabel={`Record money you got from ${displayName}`}
         >
-          <Ionicons name="arrow-down-circle-outline" size={19} color="#FFFFFF" />
-          <Text style={styles.actionBtnText}>YOU GOT ₹</Text>
+          <Ionicons name="arrow-down-circle-outline" size={18} color="#FFFFFF" />
+          <Text style={styles.actionBtnText}>YOU GOT {currencySymbol}</Text>
         </TouchableOpacity>
       </View>
 
@@ -496,7 +554,11 @@ export default function PersonLedgerScreen() {
 
       <AppDatePicker
         visible={showDuePicker}
-        date={ledger?.nextDueDate ? new Date(ledger.nextDueDate) : new Date(Date.now() + 7 * 86400000)}
+        date={
+          ledger?.nextDueDate
+            ? new Date(ledger.nextDueDate)
+            : new Date(Date.now() + 7 * 86400000)
+        }
         minimumDate={new Date()}
         onConfirm={handleConfirmDueDate}
         onCancel={() => setShowDuePicker(false)}
@@ -514,14 +576,14 @@ const getStyles = (colors: any, isDark: boolean) =>
     topBar: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingHorizontal: 16,
-      paddingVertical: 10,
-      gap: 10,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      gap: 9,
     },
     iconBtn: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
+      width: 34,
+      height: 34,
+      borderRadius: 17,
       backgroundColor: colors.glass.card,
       borderWidth: 1,
       borderColor: colors.glass.cardBorder,
@@ -529,15 +591,15 @@ const getStyles = (colors: any, isDark: boolean) =>
       justifyContent: 'center',
     },
     avatar: {
-      width: 38,
-      height: 38,
-      borderRadius: 13,
+      width: 36,
+      height: 36,
+      borderRadius: 12,
       borderWidth: 1,
       alignItems: 'center',
       justifyContent: 'center',
     },
     avatarText: {
-      fontSize: 16,
+      fontSize: 15,
       fontWeight: '800',
     },
     nameCol: {
@@ -546,29 +608,30 @@ const getStyles = (colors: any, isDark: boolean) =>
     },
     headerName: {
       color: colors.text.primary,
-      fontSize: 16,
+      fontSize: 15.5,
       fontWeight: '800',
     },
     headerSub: {
       color: colors.text.muted,
-      fontSize: 11,
+      fontSize: 10.5,
       marginTop: 1,
     },
     headerActions: {
       flexDirection: 'row',
-      gap: 8,
+      gap: 6,
     },
     scrollContent: {
-      paddingHorizontal: 16,
-      paddingTop: 6,
-      gap: 14,
+      paddingHorizontal: 14,
+      paddingTop: 4,
+      gap: 10,
     },
     heroCard: {
       backgroundColor: isDark ? colors.glass.card : '#FFFFFF',
-      borderRadius: 22,
-      padding: 18,
+      borderRadius: 18,
+      paddingHorizontal: 16,
+      paddingVertical: 13,
       borderWidth: 1,
-      gap: 10,
+      gap: 4,
     },
     heroTop: {
       flexDirection: 'row',
@@ -578,9 +641,9 @@ const getStyles = (colors: any, isDark: boolean) =>
     },
     heroKicker: {
       color: colors.text.muted,
-      fontSize: 11,
+      fontSize: 10,
       fontWeight: '800',
-      letterSpacing: 0.8,
+      letterSpacing: 0.7,
     },
     dueChip: {
       flexDirection: 'row',
@@ -591,47 +654,21 @@ const getStyles = (colors: any, isDark: boolean) =>
       borderRadius: 8,
     },
     dueChipText: {
-      fontSize: 10.5,
+      fontSize: 10,
       fontWeight: '700',
     },
     heroBalance: {
-      fontSize: 34,
+      fontSize: 28,
       fontWeight: '800',
-      letterSpacing: -0.8,
+      letterSpacing: -0.7,
       fontVariant: ['tabular-nums'],
     },
-    statsRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingTop: 10,
-      borderTopWidth: 1,
-      borderColor: colors.glass.cardBorder,
-    },
-    statCol: {
-      flex: 1,
-      minWidth: 0,
-      alignItems: 'center',
-      gap: 2,
-    },
-    statLabel: {
-      color: colors.text.muted,
-      fontSize: 10.5,
-      fontWeight: '600',
-    },
-    statVal: {
-      color: colors.text.primary,
-      fontSize: 13.5,
-      fontWeight: '800',
-      fontVariant: ['tabular-nums'],
-    },
-    statDivider: {
-      width: 1,
-      height: 26,
-      backgroundColor: colors.glass.cardBorder,
+    timelineFilterWrap: {
+      marginHorizontal: -2,
     },
     ledgerBox: {
       backgroundColor: isDark ? colors.glass.card : '#FFFFFF',
-      borderRadius: 20,
+      borderRadius: 18,
       borderWidth: 1,
       borderColor: colors.glass.cardBorder,
       overflow: 'hidden',
@@ -639,105 +676,108 @@ const getStyles = (colors: any, isDark: boolean) =>
     ledgerColsHeader: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingHorizontal: 14,
-      paddingVertical: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
       borderBottomWidth: 1,
       borderColor: colors.glass.cardBorder,
-      backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(15,23,42,0.03)',
+      backgroundColor: isDark ? colors.badge.glass : colors.background.secondary,
     },
     colHeaderText: {
       color: colors.text.muted,
-      fontSize: 10,
+      fontSize: 9.5,
       fontWeight: '800',
       letterSpacing: 0.6,
     },
     numColHeader: {
-      width: 78,
+      width: 74,
       textAlign: 'right',
     },
     emptyTimeline: {
       alignItems: 'center',
-      paddingVertical: 32,
+      paddingHorizontal: 20,
+      paddingVertical: 28,
       gap: 8,
     },
     emptyTimelineText: {
       color: colors.text.muted,
-      fontSize: 13,
+      fontSize: 12.5,
       fontWeight: '600',
+      textAlign: 'center',
     },
     entryRow: {
       flexDirection: 'row',
       alignItems: 'stretch',
-      paddingHorizontal: 14,
-      paddingVertical: 11,
+      paddingHorizontal: 12,
+      paddingVertical: 9,
       borderBottomWidth: 1,
       borderColor: colors.glass.cardBorder,
-      gap: 6,
+      gap: 5,
     },
     entryLeft: {
       flex: 1.5,
       minWidth: 0,
-      gap: 3,
+      gap: 2,
       paddingRight: 4,
     },
     entryDateKindRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 6,
+      gap: 5,
     },
     entryDate: {
       color: colors.text.muted,
-      fontSize: 10.5,
+      fontSize: 10,
       fontWeight: '600',
     },
     kindChip: {
-      paddingHorizontal: 6,
-      paddingVertical: 1.5,
-      borderRadius: 5,
-      backgroundColor: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.06)',
+      paddingHorizontal: 5,
+      paddingVertical: 1,
+      borderRadius: 4,
+      backgroundColor: isDark ? colors.badge.glass : colors.background.secondary,
     },
     kindChipText: {
       color: colors.text.secondary,
-      fontSize: 9.5,
+      fontSize: 9,
       fontWeight: '700',
     },
     entryTitle: {
       color: colors.text.primary,
-      fontSize: 13.5,
+      fontSize: 13,
       fontWeight: '700',
     },
     entryNotes: {
       color: colors.text.muted,
-      fontSize: 11,
+      fontSize: 10.5,
     },
     balChip: {
       alignSelf: 'flex-start',
       marginTop: 2,
-      paddingHorizontal: 7,
-      paddingVertical: 2,
-      borderRadius: 6,
-      backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(15,23,42,0.05)',
+      paddingHorizontal: 6,
+      paddingVertical: 1.5,
+      borderRadius: 5,
+      backgroundColor: isDark ? colors.badge.glass : colors.background.secondary,
     },
     balChipText: {
       color: colors.text.secondary,
-      fontSize: 10,
+      fontSize: 9.5,
       fontWeight: '700',
+      fontVariant: ['tabular-nums'],
     },
     amountCell: {
-      width: 78,
+      width: 74,
       alignItems: 'flex-end',
       justifyContent: 'center',
-      borderRadius: 10,
-      paddingHorizontal: 6,
+      borderRadius: 8,
+      paddingHorizontal: 5,
     },
     gaveCellBg: {
-      backgroundColor: isDark ? 'rgba(244, 63, 94, 0.1)' : 'rgba(225, 29, 72, 0.06)',
+      backgroundColor: colors.status.expired.bg,
     },
     gotCellBg: {
-      backgroundColor: isDark ? 'rgba(16, 185, 129, 0.1)' : 'rgba(5, 150, 105, 0.06)',
+      backgroundColor: colors.status.active.bg,
     },
     amountCellVal: {
-      fontSize: 13,
+      fontSize: 12.5,
       fontWeight: '800',
       fontVariant: ['tabular-nums'],
     },
@@ -748,8 +788,8 @@ const getStyles = (colors: any, isDark: boolean) =>
       bottom: 0,
       flexDirection: 'row',
       gap: 10,
-      paddingHorizontal: 16,
-      paddingTop: 12,
+      paddingHorizontal: 14,
+      paddingTop: 10,
       backgroundColor: isDark ? 'rgba(10, 10, 14, 0.96)' : 'rgba(255, 255, 255, 0.97)',
       borderTopWidth: 1,
       borderColor: colors.glass.cardBorder,
@@ -759,13 +799,13 @@ const getStyles = (colors: any, isDark: boolean) =>
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 7,
-      paddingVertical: 14,
-      borderRadius: 15,
+      gap: 6,
+      paddingVertical: 12,
+      borderRadius: 14,
     },
     actionBtnText: {
       color: '#FFFFFF',
-      fontSize: 13.5,
+      fontSize: 13,
       fontWeight: '800',
       letterSpacing: 0.3,
     },

@@ -3,7 +3,12 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Crypto from 'expo-crypto';
 import { storage } from '../storage/mmkv';
 import { STORAGE_KEYS } from '../storage/keys';
-import { rescheduleDailyReminder, checkAndTriggerBudgetAlerts } from './notificationHelpers';
+import { getNotificationEngine } from './notificationEngine';
+import {
+  loadNotificationPreferences,
+  mergePortablePreferencesOnRestore,
+  saveNotificationPreferences,
+} from './notificationPreferences';
 import { ensureReceiptDirectoryExists } from './receiptHelper';
 import { ensureWalletPhotoDirectoryExists, WALLET_PHOTOS_DIR } from './walletPhotos';
 import { sealWalletItems, unsealWalletItems } from './walletSecurity';
@@ -60,6 +65,13 @@ const getItemIdentifier = (item: any): string => {
 
 const sanitizeFileName = (rawName: string): string =>
   rawName.replace(/[^a-zA-Z0-9._-]/g, '_');
+
+const stripDeviceNotificationFields = (items: any[]): any[] =>
+  items.map((item) => {
+    if (!item || typeof item !== 'object') return item;
+    const { notificationId: _ignored, ...rest } = item;
+    return rest;
+  });
 
 const mergeByIds = async (storageKey: string, incoming: any[]): Promise<number> => {
   if (!incoming || incoming.length === 0) return 0;
@@ -264,9 +276,9 @@ export const importDataObj = async (
     if (mode === 'replace') {
       const sealedWallet = incomingWalletItems.length > 0 ? await sealWalletItems(incomingWalletItems) : [];
       await Promise.all([
-        storage.set(STORAGE_KEYS.SUBSCRIPTIONS, JSON.stringify(subscriptions)),
-        storage.set(STORAGE_KEYS.DEBTS, JSON.stringify(debts)),
-        storage.set(STORAGE_KEYS.CREDITS, JSON.stringify(credits)),
+        storage.set(STORAGE_KEYS.SUBSCRIPTIONS, JSON.stringify(stripDeviceNotificationFields(subscriptions))),
+        storage.set(STORAGE_KEYS.DEBTS, JSON.stringify(stripDeviceNotificationFields(debts))),
+        storage.set(STORAGE_KEYS.CREDITS, JSON.stringify(stripDeviceNotificationFields(credits))),
         storage.set(STORAGE_KEYS.DAILY_SPENDING, JSON.stringify(dailySpending)),
         storage.set(STORAGE_KEYS.CUSTOM_CATEGORIES, JSON.stringify(customCategories)),
         storage.set(STORAGE_KEYS.INCOME_ENTRIES, JSON.stringify(incomeEntries)),
@@ -303,9 +315,9 @@ export const importDataObj = async (
       accTxCount = accountTransactions.length;
       walletItemsCount = incomingWalletItems.length;
     } else {
-      subCount = await mergeByIds(STORAGE_KEYS.SUBSCRIPTIONS, subscriptions);
-      debtCount = await mergeByIds(STORAGE_KEYS.DEBTS, debts);
-      credCount = await mergeByIds(STORAGE_KEYS.CREDITS, credits);
+      subCount = await mergeByIds(STORAGE_KEYS.SUBSCRIPTIONS, stripDeviceNotificationFields(subscriptions));
+      debtCount = await mergeByIds(STORAGE_KEYS.DEBTS, stripDeviceNotificationFields(debts));
+      credCount = await mergeByIds(STORAGE_KEYS.CREDITS, stripDeviceNotificationFields(credits));
       spendCount = await mergeByIds(STORAGE_KEYS.DAILY_SPENDING, dailySpending);
       catCount = await mergeByIds(STORAGE_KEYS.CUSTOM_CATEGORIES, customCategories);
       incomeCount = await mergeByIds(STORAGE_KEYS.INCOME_ENTRIES, incomeEntries);
@@ -373,16 +385,21 @@ export const importDataObj = async (
       if (settings.defaultLaunchTab) await storage.set(STORAGE_KEYS.DEFAULT_LAUNCH_TAB, settings.defaultLaunchTab);
       if (settings.privacyModeEnabled !== undefined) await storage.set(STORAGE_KEYS.PRIVACY_MODE_ENABLED, String(settings.privacyModeEnabled));
       if (settings.privacyScreenEnabled !== undefined) await storage.set(STORAGE_KEYS.PRIVACY_SCREEN_ENABLED, String(settings.privacyScreenEnabled));
-      if (settings.dailyRemindersEnabled !== undefined) await storage.set(STORAGE_KEYS.DAILY_REMINDER_ENABLED, String(settings.dailyRemindersEnabled));
-      if (settings.notifDebtsEnabled !== undefined) await storage.set(STORAGE_KEYS.NOTIF_DEBTS_ENABLED, String(settings.notifDebtsEnabled));
-      if (settings.notifSubscriptionsEnabled !== undefined) await storage.set(STORAGE_KEYS.NOTIF_SUBSCRIPTIONS_ENABLED, String(settings.notifSubscriptionsEnabled));
-      if (settings.notifSpendingEnabled !== undefined) await storage.set(STORAGE_KEYS.NOTIF_SPENDING_ENABLED, String(settings.notifSpendingEnabled));
-      if (settings.notifCreditsEnabled !== undefined) await storage.set(STORAGE_KEYS.NOTIF_CREDITS_ENABLED, String(settings.notifCreditsEnabled));
-      if (settings.notifAccountsEnabled !== undefined) await storage.set(STORAGE_KEYS.NOTIF_ACCOUNTS_ENABLED, String(settings.notifAccountsEnabled));
-      if (settings.notifSmartTimingEnabled !== undefined) await storage.set(STORAGE_KEYS.NOTIF_SMART_TIMING_ENABLED, String(settings.notifSmartTimingEnabled));
-      if (settings.morningReminderTime) await storage.set(STORAGE_KEYS.MORNING_REMINDER_TIME, settings.morningReminderTime);
-      if (settings.middayReminderTime) await storage.set(STORAGE_KEYS.MIDDAY_REMINDER_TIME, settings.middayReminderTime);
-      if (settings.dailyReminderTime) await storage.set(STORAGE_KEYS.DAILY_REMINDER_TIME, settings.dailyReminderTime);
+      const localPrefs = await loadNotificationPreferences(storage);
+      const mergedNotifPrefs = mergePortablePreferencesOnRestore(
+        localPrefs,
+        settings.notificationPreferences,
+        {
+          dailyRemindersEnabled: settings.dailyRemindersEnabled,
+          notifDebtsEnabled: settings.notifDebtsEnabled,
+          notifSubscriptionsEnabled: settings.notifSubscriptionsEnabled,
+          notifSpendingEnabled: settings.notifSpendingEnabled,
+          notifCreditsEnabled: settings.notifCreditsEnabled,
+          morningReminderTime: settings.morningReminderTime,
+          dailyReminderTime: settings.dailyReminderTime,
+        }
+      );
+      await saveNotificationPreferences(storage, mergedNotifPrefs);
       if (settings.autoSnapshotEnabled !== undefined) await storage.set(STORAGE_KEYS.AUTO_SNAPSHOT_ENABLED, String(settings.autoSnapshotEnabled));
       if (settings.autoSnapshotFrequency) await storage.set(STORAGE_KEYS.AUTO_SNAPSHOT_FREQUENCY, settings.autoSnapshotFrequency);
       if (settings.autoSnapshotTime) await storage.set(STORAGE_KEYS.AUTO_SNAPSHOT_TIME, settings.autoSnapshotTime);
@@ -394,8 +411,7 @@ export const importDataObj = async (
       settingsRestored = true;
     }
 
-    await rescheduleDailyReminder().catch(() => {});
-    await checkAndTriggerBudgetAlerts().catch(() => {});
+    await getNotificationEngine().handlePostRestore({ resetBudgetBaseline: true }).catch(() => {});
     emitVaultRestored();
 
     return {

@@ -35,14 +35,7 @@ import { exportAllData } from '../../utils/exportData';
 import { exportSpendingCSV } from '../../utils/backupRestore';
 import { SPENDING_CATEGORIES, getCategoryIcon } from '../../constants/categories';
 import { hasBiometrics, toggleBiometricAuth } from '../../utils/authHelpers';
-import {
-  rescheduleDailyReminder,
-  cancelAllNotifications,
-  cancelDebtNotifications,
-  cancelSubscriptionNotifications,
-  cancelSpendingNotifications,
-  cancelAccountNotifications,
-} from '../../utils/notificationHelpers';
+import { ReminderSettingsSection } from '../../components/notifications/ReminderSettingsSection';
 import Constants from 'expo-constants';
 
 export default function SettingsModal() {
@@ -67,16 +60,6 @@ export default function SettingsModal() {
   const [biometricsSupported, setBiometricsSupported] = useState(false);
   const [pinCode, setPinCode] = useState('');
   const [showPinInput, setShowPinInput] = useState(false);
-
-  const [dailyRemindersEnabled, setDailyRemindersEnabled] = useState(true);
-  const [debtsNotifEnabled, setDebtsNotifEnabled] = useState(true);
-  const [subsNotifEnabled, setSubsNotifEnabled] = useState(true);
-  const [spendingNotifEnabled, setSpendingNotifEnabled] = useState(true);
-  const [creditsNotifEnabled, setCreditsNotifEnabled] = useState(true);
-  const [accountsNotifEnabled, setAccountsNotifEnabled] = useState(true);
-  const [smartTimingEnabled, setSmartTimingEnabled] = useState(true);
-  const [morningTime, setMorningTime] = useState('09:00');
-  const [middayTime, setMiddayTime] = useState('14:00');
 
   const [budgetInput, setBudgetInput] = useState('');
   const [categoryLimitsInput, setCategoryLimitsInput] = useState<Record<string, string>>({});
@@ -149,33 +132,6 @@ export default function SettingsModal() {
 
         const savedPin = await storage.getString(STORAGE_KEYS.SECURITY_PIN_CODE);
         if (savedPin) setPinCode(savedPin);
-
-        const notiVal = await storage.getString(STORAGE_KEYS.DAILY_REMINDER_ENABLED);
-        setDailyRemindersEnabled(notiVal !== 'false');
-
-        const dNotif = await storage.getString(STORAGE_KEYS.NOTIF_DEBTS_ENABLED);
-        setDebtsNotifEnabled(dNotif !== 'false');
-
-        const sNotif = await storage.getString(STORAGE_KEYS.NOTIF_SUBSCRIPTIONS_ENABLED);
-        setSubsNotifEnabled(sNotif !== 'false');
-
-        const spNotif = await storage.getString(STORAGE_KEYS.NOTIF_SPENDING_ENABLED);
-        setSpendingNotifEnabled(spNotif !== 'false');
-
-        const cNotif = await storage.getString(STORAGE_KEYS.NOTIF_CREDITS_ENABLED);
-        setCreditsNotifEnabled(cNotif !== 'false');
-
-        const aNotif = await storage.getString(STORAGE_KEYS.NOTIF_ACCOUNTS_ENABLED);
-        setAccountsNotifEnabled(aNotif !== 'false');
-
-        const stNotif = await storage.getString(STORAGE_KEYS.NOTIF_SMART_TIMING_ENABLED);
-        setSmartTimingEnabled(stNotif !== 'false');
-
-        const mTime = await storage.getString(STORAGE_KEYS.MORNING_REMINDER_TIME);
-        if (mTime) setMorningTime(mTime);
-
-        const dTime = await storage.getString(STORAGE_KEYS.MIDDAY_REMINDER_TIME);
-        if (dTime) setMiddayTime(dTime);
 
         const privVal = await storage.getString(STORAGE_KEYS.PRIVACY_SCREEN_ENABLED);
         setPrivacyScreenEnabled(privVal === 'true');
@@ -285,72 +241,6 @@ export default function SettingsModal() {
     setHasMasterPassword(false);
     setShowPasswordModal(false);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-  };
-
-  const handleToggleReminders = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    const newVal = !dailyRemindersEnabled;
-    setDailyRemindersEnabled(newVal);
-    await storage.set('daily_reminder_enabled', newVal ? 'true' : 'false');
-    if (!newVal) {
-      await cancelAllNotifications();
-    } else {
-      await rescheduleDailyReminder();
-    }
-  };
-
-  const handleToggleDebtsNotif = async (val: boolean) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setDebtsNotifEnabled(val);
-    await storage.set(STORAGE_KEYS.NOTIF_DEBTS_ENABLED, val ? 'true' : 'false');
-    if (!val) {
-      await cancelDebtNotifications();
-    }
-    await rescheduleDailyReminder();
-  };
-
-  const handleToggleSubsNotif = async (val: boolean) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setSubsNotifEnabled(val);
-    await storage.set(STORAGE_KEYS.NOTIF_SUBSCRIPTIONS_ENABLED, val ? 'true' : 'false');
-    if (!val) {
-      await cancelSubscriptionNotifications();
-    }
-    await rescheduleDailyReminder();
-  };
-
-  const handleToggleSpendingNotif = async (val: boolean) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setSpendingNotifEnabled(val);
-    await storage.set(STORAGE_KEYS.NOTIF_SPENDING_ENABLED, val ? 'true' : 'false');
-    if (!val) {
-      await cancelSpendingNotifications();
-    }
-    await rescheduleDailyReminder();
-  };
-
-  const handleToggleAccountsNotif = async (val: boolean) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setAccountsNotifEnabled(val);
-    await storage.set(STORAGE_KEYS.NOTIF_ACCOUNTS_ENABLED, val ? 'true' : 'false');
-    if (!val) {
-      await cancelAccountNotifications();
-    }
-    await rescheduleDailyReminder();
-  };
-
-  const handleToggleCreditsNotif = async (val: boolean) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setCreditsNotifEnabled(val);
-    await storage.set(STORAGE_KEYS.NOTIF_CREDITS_ENABLED, val ? 'true' : 'false');
-    await rescheduleDailyReminder();
-  };
-
-  const handleToggleSmartTiming = async (val: boolean) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setSmartTimingEnabled(val);
-    await storage.set(STORAGE_KEYS.NOTIF_SMART_TIMING_ENABLED, val ? 'true' : 'false');
-    await rescheduleDailyReminder();
   };
 
   const handleSaveBudget = () => {
@@ -718,134 +608,18 @@ export default function SettingsModal() {
           </TouchableOpacity>
         </View>
 
-        {/* SECTION 3: NOTIFICATIONS */}
-        <View style={styles.sectionCard}>
-          <View style={styles.sectionHeaderRow}>
-            <Ionicons name="notifications-outline" size={18} color={colors.accent.amber} />
-            <Text style={styles.sectionTitle}>SMART NOTIFICATION SCHEDULE</Text>
-          </View>
-
-          {/* Master Switch */}
-          <View style={[styles.settingRow, !dailyRemindersEnabled && { borderBottomWidth: 0 }]}>
-            <View style={styles.settingMeta}>
-              <Text style={styles.settingTitle}>Daily Reminders</Text>
-              <Text style={styles.settingSub}>Receive dynamic daily alerts for debts, bills & spending</Text>
-            </View>
-            <Switch
-              value={dailyRemindersEnabled}
-              onValueChange={handleToggleReminders}
-              trackColor={{ false: isDark ? '#2A2A3C' : '#E2E8F0', true: colors.accent.purple }}
-              thumbColor="#FFFFFF"
-            />
-          </View>
-
-          {/* Granular Notification Channels */}
-          {dailyRemindersEnabled && (
-            <View style={styles.subNotificationContainer}>
-              {/* Debts */}
-              <View style={styles.subNotifRow}>
-                <View style={[styles.subNotifIconBox, { backgroundColor: 'rgba(239, 68, 68, 0.15)' }]}>
-                  <Ionicons name="card-outline" size={15} color={colors.accent.red} />
-                </View>
-                <View style={styles.settingMeta}>
-                  <Text style={styles.subNotifTitle}>Pending Debt Reminders</Text>
-                  <Text style={styles.subNotifSub}>Daily reminder of open debts to pay (e.g. "You have to pay Nazakat ₹200")</Text>
-                </View>
-                <Switch
-                  value={debtsNotifEnabled}
-                  onValueChange={handleToggleDebtsNotif}
-                  trackColor={{ false: isDark ? '#2A2A3C' : '#E2E8F0', true: colors.accent.red }}
-                  thumbColor="#FFFFFF"
-                />
-              </View>
-
-              {/* Subscriptions */}
-              <View style={styles.subNotifRow}>
-                <View style={[styles.subNotifIconBox, { backgroundColor: 'rgba(168, 85, 247, 0.15)' }]}>
-                  <Ionicons name="timer-outline" size={15} color={colors.accent.purple} />
-                </View>
-                <View style={styles.settingMeta}>
-                  <Text style={styles.subNotifTitle}>Subscription Renewals</Text>
-                  <Text style={styles.subNotifSub}>Alerts for upcoming renewals & expiring free trials</Text>
-                </View>
-                <Switch
-                  value={subsNotifEnabled}
-                  onValueChange={handleToggleSubsNotif}
-                  trackColor={{ false: isDark ? '#2A2A3C' : '#E2E8F0', true: colors.accent.purple }}
-                  thumbColor="#FFFFFF"
-                />
-              </View>
-
-              {/* Daily Spending & Allowance */}
-              <View style={styles.subNotifRow}>
-                <View style={[styles.subNotifIconBox, { backgroundColor: 'rgba(16, 185, 129, 0.15)' }]}>
-                  <Ionicons name="receipt-outline" size={15} color={colors.accent.green} />
-                </View>
-                <View style={styles.settingMeta}>
-                  <Text style={styles.subNotifTitle}>Daily Spending & Allowance</Text>
-                  <Text style={styles.subNotifSub}>Morning budget allowance & evening total spending summary</Text>
-                </View>
-                <Switch
-                  value={spendingNotifEnabled}
-                  onValueChange={handleToggleSpendingNotif}
-                  trackColor={{ false: isDark ? '#2A2A3C' : '#E2E8F0', true: colors.accent.green }}
-                  thumbColor="#FFFFFF"
-                />
-              </View>
-
-              {/* Bank Accounts & Cash Flow */}
-              <View style={styles.subNotifRow}>
-                <View style={[styles.subNotifIconBox, { backgroundColor: 'rgba(2, 132, 199, 0.15)' }]}>
-                  <Ionicons name="business-outline" size={15} color={colors.accent.blue} />
-                </View>
-                <View style={styles.settingMeta}>
-                  <Text style={styles.subNotifTitle}>Bank Accounts & Cash Flow</Text>
-                  <Text style={styles.subNotifSub}>Liquid reserve pulses & monthly account balance tracking</Text>
-                </View>
-                <Switch
-                  value={accountsNotifEnabled}
-                  onValueChange={handleToggleAccountsNotif}
-                  trackColor={{ false: isDark ? '#2A2A3C' : '#E2E8F0', true: colors.accent.blue }}
-                  thumbColor="#FFFFFF"
-                />
-              </View>
-
-              {/* Credit Returns */}
-              <View style={styles.subNotifRow}>
-                <View style={[styles.subNotifIconBox, { backgroundColor: 'rgba(59, 130, 246, 0.15)' }]}>
-                  <Ionicons name="people-outline" size={15} color={colors.accent.blue} />
-                </View>
-                <View style={styles.settingMeta}>
-                  <Text style={styles.subNotifTitle}>Credit Item Returns</Text>
-                  <Text style={styles.subNotifSub}>Reminders for money or items owed to you by others</Text>
-                </View>
-                <Switch
-                  value={creditsNotifEnabled}
-                  onValueChange={handleToggleCreditsNotif}
-                  trackColor={{ false: isDark ? '#2A2A3C' : '#E2E8F0', true: colors.accent.blue }}
-                  thumbColor="#FFFFFF"
-                />
-              </View>
-
-              {/* Natural Smart Timing */}
-              <View style={[styles.subNotifRow, { borderBottomWidth: 0 }]}>
-                <View style={[styles.subNotifIconBox, { backgroundColor: 'rgba(217, 119, 6, 0.15)' }]}>
-                  <Ionicons name="time-outline" size={15} color={colors.accent.amber} />
-                </View>
-                <View style={styles.settingMeta}>
-                  <Text style={styles.subNotifTitle}>Natural Smart Timing</Text>
-                  <Text style={styles.subNotifSub}>Dynamic time variance (+/- 15 mins) and weekend schedule shifts</Text>
-                </View>
-                <Switch
-                  value={smartTimingEnabled}
-                  onValueChange={handleToggleSmartTiming}
-                  trackColor={{ false: isDark ? '#2A2A3C' : '#E2E8F0', true: colors.accent.amber }}
-                  thumbColor="#FFFFFF"
-                />
-              </View>
-            </View>
-          )}
-        </View>
+        <ReminderSettingsSection
+          onShowMessage={(title, message, isError) =>
+            showPopup({
+              title,
+              message,
+              icon: isError ? 'alert-circle-outline' : 'checkmark-circle-outline',
+              iconColor: isError ? colors.accent.red : colors.accent.green,
+              confirmText: 'OK',
+              onConfirm: closePopup,
+            })
+          }
+        />
 
         {/* SECTION 4: BUDGET & CATEGORY MANAGER */}
         <View style={styles.sectionCard}>

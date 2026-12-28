@@ -1,40 +1,58 @@
-import { useTheme } from '../hooks/useTheme';
-import React, { useState, useRef, useEffect } from 'react';
-import { View, TextInput, StyleSheet, TouchableOpacity, Animated } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { StyleSheet, TextInput, TouchableOpacity } from 'react-native';
+import Animated, {
+  interpolateColor,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
+import { MOTION_DURATIONS } from '../constants/motion';
+import { useMotionConfig } from '../hooks/useMotionConfig';
+import { useTheme } from '../hooks/useTheme';
 
 interface SearchBarProps {
   value: string;
   onChangeText: (text: string) => void;
   placeholder?: string;
   accentColor?: string;
+  accessibilityLabel?: string;
 }
 
 export const SearchBar: React.FC<SearchBarProps> = ({
-  value, onChangeText, placeholder = 'Search...', accentColor,
+  value,
+  onChangeText,
+  placeholder = 'Search...',
+  accentColor,
+  accessibilityLabel,
 }) => {
   const { colors } = useTheme();
+  const { reduceMotion } = useMotionConfig();
   const styles = getStyles(colors);
   const resolvedAccentColor = accentColor || colors.accent.blue;
   const [isFocused, setIsFocused] = useState(false);
   const inputRef = useRef<TextInput>(null);
-  const borderAnim = useRef(new Animated.Value(0)).current;
+  const focusProgress = useSharedValue(0);
 
   useEffect(() => {
-    Animated.timing(borderAnim, {
-      toValue: isFocused ? 1 : 0,
-      duration: 200,
-      useNativeDriver: false,
-    }).start();
-  }, [isFocused]);
+    const target = isFocused ? 1 : 0;
+    if (reduceMotion) {
+      focusProgress.value = target;
+      return;
+    }
+    focusProgress.value = withTiming(target, { duration: MOTION_DURATIONS.focus });
+  }, [focusProgress, isFocused, reduceMotion]);
 
-  const borderColor = borderAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [colors.glass.cardBorder, resolvedAccentColor],
-  });
+  const containerAnimatedStyle = useAnimatedStyle(() => ({
+    borderColor: interpolateColor(
+      focusProgress.value,
+      [0, 1],
+      [colors.glass.cardBorder, resolvedAccentColor]
+    ),
+  }));
 
   return (
-    <Animated.View style={[styles.container, { borderColor }]}>
+    <Animated.View style={[styles.container, containerAnimatedStyle]}>
       <Ionicons
         name="search-outline"
         size={18}
@@ -52,39 +70,44 @@ export const SearchBar: React.FC<SearchBarProps> = ({
         autoCorrect={false}
         autoCapitalize="none"
         returnKeyType="search"
+        accessibilityRole="search"
+        accessibilityLabel={accessibilityLabel || placeholder}
       />
-      {value.length > 0 && (
+      {value.length > 0 ? (
         <TouchableOpacity
           onPress={() => {
             onChangeText('');
-            inputRef.current?.blur();
+            inputRef.current?.focus();
           }}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          accessibilityRole="button"
+          accessibilityLabel="Clear search"
         >
           <Ionicons name="close-circle" size={18} color={colors.text.muted} />
         </TouchableOpacity>
-      )}
+      ) : null}
     </Animated.View>
   );
 };
 
-const getStyles = (colors: any) => StyleSheet.create({
-  container: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.glass.card,
-    borderWidth: 0.5,
-    borderRadius: 14,
-    marginHorizontal: 20,
-    marginBottom: 12,
-    paddingHorizontal: 14,
-    height: 42,
-    gap: 10,
-  },
-  input: {
-    flex: 1,
-    color: colors.text.primary,
-    fontSize: 15,
-    height: '100%',
-  },
-});
+const getStyles = (colors: any) =>
+  StyleSheet.create({
+    container: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.glass.card,
+      borderWidth: 1,
+      borderRadius: 14,
+      marginHorizontal: 20,
+      marginBottom: 12,
+      paddingHorizontal: 14,
+      height: 44,
+      gap: 10,
+    },
+    input: {
+      flex: 1,
+      color: colors.text.primary,
+      fontSize: 15,
+      height: '100%',
+    },
+  });

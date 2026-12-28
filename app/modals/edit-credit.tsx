@@ -15,6 +15,9 @@ import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { useCredits } from '../../hooks/useCredits';
 import { formatShortDate } from '../../utils/dateHelpers';
 import { getCurrencyByCode } from '../../constants/currencies';
+import { ItemReminderControls } from '../../components/notifications/ItemReminderControls';
+import { DEFAULT_REMINDER_OFFSETS_CREDIT } from '../../constants/notifications';
+import { getCalendarDateFromMs, getDeviceTimeZone, toDateKey } from '../../utils/notificationDate';
 
 export default function EditCreditModal() {
   const { colors } = useTheme();
@@ -38,6 +41,8 @@ export default function EditCreditModal() {
   const [showLentPicker, setShowLentPicker] = useState(false);
   const [showReturnPicker, setShowReturnPicker] = useState(false);
   const [hasReturnDate, setHasReturnDate] = useState(false);
+  const [reminderDays, setReminderDays] = useState<number[]>(DEFAULT_REMINDER_OFFSETS_CREDIT);
+  const [reminderEnabled, setReminderEnabled] = useState(true);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [popupConfig, setPopupConfig] = useState<any>(null);
   const showPopup = (config: any) => setPopupConfig(config);
@@ -106,6 +111,10 @@ export default function EditCreditModal() {
         setExpectedReturnDate(new Date(credit.expectedReturnDate));
         setHasReturnDate(true);
       }
+      setReminderEnabled(credit.reminderEnabled !== false);
+      if (Array.isArray(credit.reminderDaysBefore)) {
+        setReminderDays(credit.reminderDaysBefore);
+      }
     }
   }, [credit]);
 
@@ -142,10 +151,14 @@ export default function EditCreditModal() {
       amount: Number(amount),
       currency,
       purpose: purpose.trim() || undefined,
-      lentDate: lentDate.toISOString(),
-      expectedReturnDate: expectedReturnDate?.toISOString(),
+      lentDate: toDateKey(getCalendarDateFromMs(lentDate.getTime(), getDeviceTimeZone())),
+      expectedReturnDate: expectedReturnDate
+        ? toDateKey(getCalendarDateFromMs(expectedReturnDate.getTime(), getDeviceTimeZone()))
+        : undefined,
       notes: notes.trim() || undefined,
       isReturned,
+      reminderDaysBefore: reminderDays,
+      reminderEnabled,
     });
     router.back();
   };
@@ -206,11 +219,24 @@ export default function EditCreditModal() {
             </TouchableOpacity>
           </View>
           {hasReturnDate && (
-            <TouchableOpacity style={[styles.dateRow, errors.expectedReturnDate && {borderColor: colors.accent.red}]} onPress={() => setShowReturnPicker(true)}>
-              <Ionicons name="calendar-outline" size={18} color={colors.accent.green} />
-              <Text style={styles.dateLabel}>Expected Return</Text>
-              <Text style={styles.dateValue}>{expectedReturnDate ? formatShortDate(expectedReturnDate) : 'Select'}</Text>
-            </TouchableOpacity>
+            <>
+              <TouchableOpacity style={[styles.dateRow, errors.expectedReturnDate && {borderColor: colors.accent.red}]} onPress={() => setShowReturnPicker(true)}>
+                <Ionicons name="calendar-outline" size={18} color={colors.accent.green} />
+                <Text style={styles.dateLabel}>Expected Return</Text>
+                <Text style={styles.dateValue}>{expectedReturnDate ? formatShortDate(expectedReturnDate) : 'Select'}</Text>
+              </TouchableOpacity>
+              <ItemReminderControls
+                kind="credit"
+                targetDate={expectedReturnDate ? toDateKey(getCalendarDateFromMs(expectedReturnDate.getTime(), getDeviceTimeZone())) : null}
+                reminderDays={reminderDays}
+                reminderEnabled={reminderEnabled}
+                isCompleted={isReturned}
+                onChange={(nextOffsets, nextEnabled) => {
+                  setReminderDays(nextOffsets);
+                  setReminderEnabled(nextEnabled);
+                }}
+              />
+            </>
           )}
           {errors.expectedReturnDate && <Text style={styles.err}>{errors.expectedReturnDate}</Text>}
           <GlassInput label="Notes (Optional)" placeholder="Additional details..." value={notes} onChangeText={setNotes} multiline numberOfLines={3} />

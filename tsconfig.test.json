@@ -1,0 +1,26 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "CommonJS",
+    "moduleResolution": "node",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "outDir": ".tmp-test",
+    "rootDir": "."
+  },
+  "include": [
+    "storage/keys.ts",
+    "types/notifications.ts",
+    "constants/notifications.ts",
+    "constants/currencies.ts",
+    "utils/notificationDate.ts",
+    "utils/notificationCopy.ts",
+    "utils/notificationPlanner.ts",
+    "utils/notificationPreferences.ts",
+    "utils/notificationBudget.ts",
+    "utils/notificationAdapter.ts",
+    "utils/notificationEngine.ts",
+    "utils/notificationRouting.ts"
+  ]
+}

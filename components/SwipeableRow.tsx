@@ -1,16 +1,28 @@
 import React, { useRef } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, StyleProp, ViewStyle } from 'react-native';
-import ReanimatedSwipeable, { SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
+import {
+  AccessibilityActionEvent,
+  StyleProp,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+  ViewStyle,
+} from 'react-native';
+import ReanimatedSwipeable, {
+  SwipeableMethods,
+} from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, {
-  SharedValue,
-  useAnimatedStyle,
-  interpolate,
   Extrapolation,
+  SharedValue,
+  interpolate,
+  useAnimatedStyle,
 } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { useTheme } from '../hooks/useTheme';
+import { MOTION_DISTANCES } from '../constants/motion';
 import { spacing } from '../constants/typography';
+import { useMotionConfig } from '../hooks/useMotionConfig';
+import { useTheme } from '../hooks/useTheme';
 
 interface SwipeableRowProps {
   children?: React.ReactNode;
@@ -22,6 +34,7 @@ interface SwipeableRowProps {
 interface AnimatedActionTileProps {
   progress: SharedValue<number>;
   initialOffset: number;
+  reduceMotion: boolean;
   style: StyleProp<ViewStyle>;
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
@@ -32,6 +45,7 @@ interface AnimatedActionTileProps {
 const AnimatedActionTile: React.FC<AnimatedActionTileProps> = ({
   progress,
   initialOffset,
+  reduceMotion,
   style,
   icon,
   label,
@@ -39,8 +53,12 @@ const AnimatedActionTile: React.FC<AnimatedActionTileProps> = ({
   onPress,
 }) => {
   const animatedStyle = useAnimatedStyle(() => {
+    if (reduceMotion) {
+      const opacity = interpolate(progress.value, [0, 0.15, 1], [0, 1, 1], Extrapolation.CLAMP);
+      return { opacity };
+    }
     const translateX = interpolate(progress.value, [0, 1], [initialOffset, 0], Extrapolation.CLAMP);
-    const scale = interpolate(progress.value, [0, 0.4, 1], [0.85, 0.94, 1], Extrapolation.CLAMP);
+    const scale = interpolate(progress.value, [0, 0.4, 1], [0.88, 0.96, 1], Extrapolation.CLAMP);
     const opacity = interpolate(progress.value, [0, 0.25, 1], [0.2, 0.85, 1], Extrapolation.CLAMP);
     return {
       transform: [{ translateX }, { scale }],
@@ -50,7 +68,13 @@ const AnimatedActionTile: React.FC<AnimatedActionTileProps> = ({
 
   return (
     <Animated.View style={[style, animatedStyle]}>
-      <TouchableOpacity style={tileStyles.actionButton} onPress={onPress} activeOpacity={0.78}>
+      <TouchableOpacity
+        style={tileStyles.actionButton}
+        onPress={onPress}
+        activeOpacity={0.78}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+      >
         <Ionicons name={icon} size={20} color={color} />
         <Text style={[tileStyles.actionText, { color }]} numberOfLines={1}>
           {label}
@@ -67,6 +91,7 @@ export const SwipeableRow: React.FC<SwipeableRowProps> = ({
   actionsContainerStyle,
 }) => {
   const { colors } = useTheme();
+  const { reduceMotion } = useMotionConfig();
   const styles = getStyles(colors);
   const swipeableRef = useRef<SwipeableMethods>(null);
   const actionCount = (onEdit ? 1 : 0) + (onDelete ? 1 : 0);
@@ -77,12 +102,32 @@ export const SwipeableRow: React.FC<SwipeableRowProps> = ({
 
   const panelWidth = actionCount === 2 ? 152 : 76;
 
+  const accessibilityActions = [
+    ...(onEdit ? [{ name: 'edit', label: 'Edit item' }] : []),
+    ...(onDelete ? [{ name: 'delete', label: 'Delete item' }] : []),
+  ];
+
+  const handleAccessibilityAction = (event: AccessibilityActionEvent) => {
+    if (event.nativeEvent.actionName === 'edit' && onEdit) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      onEdit();
+    } else if (event.nativeEvent.actionName === 'delete' && onDelete) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      onDelete();
+    }
+  };
+
   const renderRightActions = (progress: SharedValue<number>) => (
     <View style={[styles.actionsContainer, { width: panelWidth }, actionsContainerStyle]}>
-      {onEdit && (
+      {onEdit ? (
         <AnimatedActionTile
           progress={progress}
-          initialOffset={actionCount === 2 ? 120 : 64}
+          initialOffset={
+            actionCount === 2
+              ? MOTION_DISTANCES.swipeEditOffsetLong
+              : MOTION_DISTANCES.swipeActionOffsetShort
+          }
+          reduceMotion={reduceMotion}
           style={[styles.action, styles.editAction]}
           icon="create-outline"
           label="Edit"
@@ -93,11 +138,12 @@ export const SwipeableRow: React.FC<SwipeableRowProps> = ({
             onEdit();
           }}
         />
-      )}
-      {onDelete && (
+      ) : null}
+      {onDelete ? (
         <AnimatedActionTile
           progress={progress}
-          initialOffset={64}
+          initialOffset={MOTION_DISTANCES.swipeActionOffsetShort}
+          reduceMotion={reduceMotion}
           style={[styles.action, styles.deleteAction]}
           icon="trash-outline"
           label="Delete"
@@ -108,27 +154,32 @@ export const SwipeableRow: React.FC<SwipeableRowProps> = ({
             onDelete();
           }}
         />
-      )}
+      ) : null}
     </View>
   );
 
   return (
-    <ReanimatedSwipeable
-      ref={swipeableRef}
-      renderRightActions={renderRightActions}
-      friction={1}
-      rightThreshold={38}
-      overshootRight={true}
-      overshootFriction={8}
-      dragOffsetFromRightEdge={14}
-      activeOffsetX={[-14, 14]}
-      failOffsetY={[-12, 12]}
-      onSwipeableWillOpen={() => {
-        Haptics.selectionAsync();
-      }}
+    <View
+      accessibilityActions={accessibilityActions}
+      onAccessibilityAction={handleAccessibilityAction}
     >
-      {children}
-    </ReanimatedSwipeable>
+      <ReanimatedSwipeable
+        ref={swipeableRef}
+        renderRightActions={renderRightActions}
+        friction={1}
+        rightThreshold={38}
+        overshootRight={!reduceMotion}
+        overshootFriction={8}
+        dragOffsetFromRightEdge={14}
+        activeOffsetX={[-14, 14]}
+        failOffsetY={[-12, 12]}
+        onSwipeableWillOpen={() => {
+          Haptics.selectionAsync();
+        }}
+      >
+        {children}
+      </ReanimatedSwipeable>
+    </View>
   );
 };
 

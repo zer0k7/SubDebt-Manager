@@ -3,7 +3,9 @@ import { storage } from '../storage/mmkv';
 import { STORAGE_KEYS } from '../storage/keys';
 import * as Crypto from 'expo-crypto';
 import { getIconKeyFromName } from '../utils/subscriptionIcons';
-import { scheduleSubscriptionReminder, cancelNotification, rescheduleDailyReminder } from '../utils/notificationHelpers';
+import { syncNotifications } from '../utils/notificationHelpers';
+import { calculateNextCycleIso } from '../utils/notificationDate';
+import { SubscriptionKind } from '../types/notifications';
 
 export type ConvertFn = (amount: number, fromCurrency: string) => number;
 
@@ -12,10 +14,15 @@ export type BillingCycle = 'monthly' | 'yearly' | 'weekly' | 'custom';
 export interface Subscription {
   id: string;
   name: string;
+  kind?: SubscriptionKind;
   description?: string;
   amount: number;
   currency: string;
   billingCycle: BillingCycle;
+  customCycleDays?: number;
+  anchorDay?: number;
+  isOneOff?: boolean;
+  isCompleted?: boolean;
   startDate: string;
   expiryDate: string;
   category?: string;
@@ -24,15 +31,17 @@ export interface Subscription {
   isActive: boolean;
   notificationId?: string;
   createdAt: string;
-  // Advanced features
   isTrial?: boolean;
   trialEndDate?: string;
+  trialAutoCharge?: boolean;
+  cutoffTime?: string;
   isShared?: boolean;
   totalPlanAmount?: number;
   myShareAmount?: number;
   sharedWithCount?: number;
   paymentMethod?: string;
   reminderDaysBefore?: number[];
+  reminderEnabled?: boolean;
   autoRenew?: boolean;
   urlOrNotes?: string;
   status?: 'active' | 'paused' | 'trial' | 'expired';
@@ -40,10 +49,15 @@ export interface Subscription {
 
 export interface SubscriptionInput {
   name: string;
+  kind?: SubscriptionKind;
   description?: string;
   amount: number;
   currency: string;
   billingCycle: BillingCycle;
+  customCycleDays?: number;
+  anchorDay?: number;
+  isOneOff?: boolean;
+  isCompleted?: boolean;
   startDate: string;
   expiryDate: string;
   category?: string;
@@ -52,41 +66,25 @@ export interface SubscriptionInput {
   isActive: boolean;
   isTrial?: boolean;
   trialEndDate?: string;
+  trialAutoCharge?: boolean;
+  cutoffTime?: string;
   isShared?: boolean;
   totalPlanAmount?: number;
   myShareAmount?: number;
   sharedWithCount?: number;
   paymentMethod?: string;
   reminderDaysBefore?: number[];
+  reminderEnabled?: boolean;
   autoRenew?: boolean;
   urlOrNotes?: string;
 }
 
-/**
- * Calculates the next renewal date after a given date based on the billing cycle.
- */
-export function calculateNextRenewalDate(currentDateStr: string, cycle: BillingCycle): string {
-  const base = new Date(currentDateStr);
-  if (isNaN(base.getTime())) return new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
-
-  const next = new Date(base.getTime());
-  if (cycle === 'weekly') {
-    next.setDate(next.getDate() + 7);
-  } else if (cycle === 'monthly') {
-    const originalDay = next.getDate();
-    next.setMonth(next.getMonth() + 1);
-    // Handle month length overflow (e.g., Jan 31 -> Feb 28)
-    if (next.getDate() !== originalDay && next.getDate() < 5) {
-      next.setDate(0); // Last day of previous month
-    }
-  } else if (cycle === 'yearly') {
-    next.setFullYear(next.getFullYear() + 1);
-  } else {
-    // Custom default to 30 days
-    next.setDate(next.getDate() + 30);
-  }
-
-  return next.toISOString();
+export function calculateNextRenewalDate(
+  currentDateStr: string,
+  cycle: BillingCycle,
+  options?: { anchorDay?: number; customCycleDays?: number }
+): string {
+  return calculateNextCycleIso(currentDateStr, cycle, options);
 }
 
 export const useSubscriptions = () => {
@@ -112,43 +110,29 @@ export const useSubscriptions = () => {
     loadSubscriptions();
   }, [loadSubscriptions]);
 
-  const saveSubscriptions = useCallback((subs: Subscription[]) => {
-    storage.set(STORAGE_KEYS.SUBSCRIPTIONS, JSON.stringify(subs));
+  const saveSubscriptions = useCallback(async (subs: Subscription[]) => {
     setSubscriptions(subs);
-    rescheduleDailyReminder().catch(() => {});
+    await storage.set(STORAGE_KEYS.SUBSCRIPTIONS, JSON.stringify(subs));
+    syncNotifications('subscriptions_changed').catch(() => {});
   }, []);
 
   const addSubscription = useCallback(async (input: SubscriptionInput) => {
     const id = Crypto.randomUUID();
-    let notificationId: string | undefined;
-
-    const effectiveAmount = input.isShared && input.myShareAmount ? input.myShareAmount : input.amount;
-    const targetDate = input.isTrial && input.trialEndDate ? input.trialEndDate : input.expiryDate;
-
-    if (input.isActive && targetDate) {
-      const nid = await scheduleSubscriptionReminder({
-        id,
-        name: input.name,
-        expiryDate: targetDate,
-        amount: effectiveAmount,
-        currency: input.currency,
-        reminderDaysBefore: input.reminderDaysBefore || [1],
-        isTrial: input.isTrial,
-      });
-      notificationId = nid || undefined;
-    }
+    const anchorDay = input.anchorDay || (input.expiryDate ? new Date(input.expiryDate).getDate() : undefined);
 
     const newSubscription: Subscription = {
       ...input,
       id,
+      kind: input.kind || 'subscription',
+      anchorDay: Number.isFinite(anchorDay) ? anchorDay : undefined,
       iconKey: input.iconKey || getIconKeyFromName(input.name),
-      notificationId,
+      notificationId: undefined,
       createdAt: new Date().toISOString(),
       status: !input.isActive ? 'paused' : input.isTrial ? 'trial' : 'active',
     };
 
     const updated = [newSubscription, ...subscriptions];
-    saveSubscriptions(updated);
+    await saveSubscriptions(updated);
     return newSubscription;
   }, [subscriptions, saveSubscriptions]);
 
@@ -156,37 +140,13 @@ export const useSubscriptions = () => {
     const subToUpdate = subscriptions.find(s => s.id === id);
     if (!subToUpdate) return;
 
-    let newNotificationId = subToUpdate.notificationId;
-
     const merged = { ...subToUpdate, ...updates };
-    const effectiveAmount = merged.isShared && merged.myShareAmount ? merged.myShareAmount : merged.amount;
-    const targetDate = merged.isTrial && merged.trialEndDate ? merged.trialEndDate : merged.expiryDate;
-
-    if (subToUpdate.notificationId) {
-      await cancelNotification(subToUpdate.notificationId);
-    }
-
-    if (merged.isActive && targetDate) {
-      const nid = await scheduleSubscriptionReminder({
-        id,
-        name: merged.name,
-        expiryDate: targetDate,
-        amount: effectiveAmount,
-        currency: merged.currency,
-        reminderDaysBefore: merged.reminderDaysBefore || [1],
-        isTrial: merged.isTrial,
-      });
-      newNotificationId = nid || undefined;
-    } else {
-      newNotificationId = undefined;
-    }
-
     const updated = subscriptions.map((sub) => {
       if (sub.id === id) {
         const updatedSub: Subscription = {
           ...sub,
           ...updates,
-          notificationId: newNotificationId,
+          notificationId: undefined,
           iconKey: updates.iconKey || (updates.name ? getIconKeyFromName(updates.name) : sub.iconKey),
           status: !merged.isActive ? 'paused' : merged.isTrial ? 'trial' : 'active',
         };
@@ -194,16 +154,12 @@ export const useSubscriptions = () => {
       }
       return sub;
     });
-    saveSubscriptions(updated);
+    await saveSubscriptions(updated);
   }, [subscriptions, saveSubscriptions]);
 
   const deleteSubscription = useCallback(async (id: string) => {
-    const subToDelete = subscriptions.find(s => s.id === id);
-    if (subToDelete?.notificationId) {
-      await cancelNotification(subToDelete.notificationId);
-    }
     const updated = subscriptions.filter((sub) => sub.id !== id);
-    saveSubscriptions(updated);
+    await saveSubscriptions(updated);
   }, [subscriptions, saveSubscriptions]);
 
   const toggleSubscriptionActive = useCallback(async (id: string) => {
@@ -211,95 +167,69 @@ export const useSubscriptions = () => {
     if (!subToToggle) return;
 
     const newActive = !subToToggle.isActive;
-    let newNotificationId = subToToggle.notificationId;
-
-    if (subToToggle.notificationId) {
-      await cancelNotification(subToToggle.notificationId);
-      newNotificationId = undefined;
-    }
-
-    if (newActive) {
-      const effectiveAmount = subToToggle.isShared && subToToggle.myShareAmount ? subToToggle.myShareAmount : subToToggle.amount;
-      const targetDate = subToToggle.isTrial && subToToggle.trialEndDate ? subToToggle.trialEndDate : subToToggle.expiryDate;
-      if (targetDate) {
-        const nid = await scheduleSubscriptionReminder({
-          id,
-          name: subToToggle.name,
-          expiryDate: targetDate,
-          amount: effectiveAmount,
-          currency: subToToggle.currency,
-          reminderDaysBefore: subToToggle.reminderDaysBefore || [1],
-          isTrial: subToToggle.isTrial,
-        });
-        newNotificationId = nid || undefined;
-      }
-    }
-
     const updated = subscriptions.map((sub) =>
       sub.id === id
         ? {
             ...sub,
             isActive: newActive,
             status: (newActive ? (sub.isTrial ? 'trial' : 'active') : 'paused') as Subscription['status'],
-            notificationId: newNotificationId,
+            notificationId: undefined,
           }
         : sub
     );
-    saveSubscriptions(updated);
+    await saveSubscriptions(updated);
   }, [subscriptions, saveSubscriptions]);
 
-  /**
-   * 1-Tap Mark As Renewed action.
-   * Advances expiry date to next billing cycle and optionally writes a record into Daily Spending.
-   */
   const markAsRenewed = useCallback(async (
     id: string,
-    options?: { logToSpending?: boolean; spendingCategory?: string; notes?: string }
+    options?: { logToSpending?: boolean; spendingCategory?: string; notes?: string; nextExpiryDate?: string; markCompletedOnly?: boolean }
   ) => {
     const sub = subscriptions.find(s => s.id === id);
     if (!sub) return;
 
-    const oldExpiry = sub.expiryDate || new Date().toISOString();
-    const nextExpiry = calculateNextRenewalDate(oldExpiry, sub.billingCycle);
-
-    // Cancel old reminder
-    if (sub.notificationId) {
-      await cancelNotification(sub.notificationId);
-    }
-
     const effectiveAmount = sub.isShared && sub.myShareAmount ? sub.myShareAmount : sub.amount;
 
-    // Schedule next reminder
-    const newNid = await scheduleSubscriptionReminder({
-      id,
-      name: sub.name,
-      expiryDate: nextExpiry,
-      amount: effectiveAmount,
-      currency: sub.currency,
-      reminderDaysBefore: sub.reminderDaysBefore || [1],
-      isTrial: false,
-    });
-
-    // Optionally append to Daily Spending
     if (options?.logToSpending) {
       try {
         const rawSpending = await storage.getString(STORAGE_KEYS.DAILY_SPENDING);
         const entries = rawSpending ? JSON.parse(rawSpending) : [];
         const newSpendingEntry = {
           id: Crypto.randomUUID(),
-          title: `${sub.name} Subscription`,
+          title: sub.kind === 'bill' ? `${sub.name} Bill` : sub.kind === 'recharge' ? `${sub.name} Recharge` : `${sub.name} Subscription`,
           amount: effectiveAmount,
           currency: sub.currency,
           category: options.spendingCategory || sub.category || 'Subscriptions',
           spentAt: new Date().toISOString(),
-          notes: options.notes || `Recurring renewal (${sub.billingCycle})`,
+          notes: options.notes || `Renewal (${sub.billingCycle})`,
           createdAt: new Date().toISOString(),
         };
-        storage.set(STORAGE_KEYS.DAILY_SPENDING, JSON.stringify([newSpendingEntry, ...entries]));
-      } catch (err) {
-        // Continue even if logging spending fails
-      }
+        await storage.set(STORAGE_KEYS.DAILY_SPENDING, JSON.stringify([newSpendingEntry, ...entries]));
+      } catch {}
     }
+
+    if (options?.markCompletedOnly || sub.isOneOff) {
+      const completedList = subscriptions.map((s) =>
+        s.id === id
+          ? {
+              ...s,
+              isCompleted: true,
+              isActive: false,
+              status: 'paused' as const,
+              notificationId: undefined,
+            }
+          : s
+      );
+      await saveSubscriptions(completedList);
+      return;
+    }
+
+    const oldExpiry = (sub.isTrial && sub.trialEndDate ? sub.trialEndDate : sub.expiryDate) || new Date().toISOString();
+    const nextExpiry = options?.nextExpiryDate
+      ? options.nextExpiryDate
+      : calculateNextRenewalDate(oldExpiry, sub.billingCycle, {
+          anchorDay: sub.anchorDay,
+          customCycleDays: sub.customCycleDays,
+        });
 
     const updated = subscriptions.map((s) => {
       if (s.id === id) {
@@ -308,18 +238,20 @@ export const useSubscriptions = () => {
           startDate: oldExpiry,
           expiryDate: nextExpiry,
           isActive: true,
-          isTrial: false, // Converted to paid on renewal
+          isCompleted: false,
+          isTrial: false,
+          trialEndDate: undefined,
           status: 'active' as const,
-          notificationId: newNid || undefined,
+          notificationId: undefined,
         };
       }
       return s;
     });
 
-    saveSubscriptions(updated);
+    await saveSubscriptions(updated);
   }, [subscriptions, saveSubscriptions]);
 
-  const duplicateSubscription = useCallback((id: string) => {
+  const duplicateSubscription = useCallback(async (id: string) => {
     const sub = subscriptions.find(s => s.id === id);
     if (!sub) return;
 
@@ -332,7 +264,7 @@ export const useSubscriptions = () => {
     };
 
     const updated = [newSub, ...subscriptions];
-    saveSubscriptions(updated);
+    await saveSubscriptions(updated);
     return newSub;
   }, [subscriptions, saveSubscriptions]);
 

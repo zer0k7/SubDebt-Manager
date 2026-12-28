@@ -1,5 +1,7 @@
 import { storage } from '../storage/mmkv';
 import { STORAGE_KEYS } from '../storage/keys';
+import { evaluateBudgetAlerts } from './notificationHelpers';
+import { convertCurrency } from '../constants/currencies';
 
 export interface ParsedCsvRow {
   date: string;
@@ -81,5 +83,21 @@ export async function importCsvToSpending(rows: ParsedCsvRow[], defaultCurrency:
 
   const updated = [...newEntries, ...existing];
   await storage.set(STORAGE_KEYS.DAILY_SPENDING, JSON.stringify(updated));
+
+  try {
+    const rawBudget = await storage.getString(STORAGE_KEYS.MONTHLY_BUDGET);
+    const budget = rawBudget ? JSON.parse(rawBudget) : null;
+    if (budget) {
+      await evaluateBudgetAlerts({
+        entriesBefore: existing,
+        entriesAfter: updated,
+        budget,
+        currencyCode: defaultCurrency,
+        convertAmount: (amt, from) => convertCurrency(amt, from || defaultCurrency, defaultCurrency),
+        reason: 'import',
+      });
+    }
+  } catch {}
+
   return newEntries.length;
 }

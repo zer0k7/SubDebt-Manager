@@ -1,17 +1,26 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
   Modal,
-  TouchableOpacity,
+  Platform,
   Pressable,
   ScrollView,
-  Platform,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
+import Animated, {
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { useTheme, hexToRgba } from '../hooks/useTheme';
+import { MOTION_DISTANCES, MOTION_SPRINGS } from '../constants/motion';
+import { useMotionConfig } from '../hooks/useMotionConfig';
+import { useTheme } from '../hooks/useTheme';
 
 export interface AppDatePickerProps {
   visible: boolean;
@@ -24,10 +33,9 @@ export interface AppDatePickerProps {
   title?: string;
 }
 
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December'
+  'July', 'August', 'September', 'October', 'November', 'December',
 ];
 
 export const AppDatePicker: React.FC<AppDatePickerProps> = ({
@@ -41,20 +49,25 @@ export const AppDatePicker: React.FC<AppDatePickerProps> = ({
   title,
 }) => {
   const { colors, isDark } = useTheme();
+  const { reduceMotion, fadeInDuration, fadeOutDuration } = useMotionConfig();
   const styles = getStyles(colors, isDark);
 
   const initialDate = date || new Date();
+  const [rendered, setRendered] = useState(visible);
   const [selectedDate, setSelectedDate] = useState<Date>(initialDate);
   const [viewYear, setViewYear] = useState<number>(initialDate.getFullYear());
   const [viewMonth, setViewMonth] = useState<number>(initialDate.getMonth());
 
-  // Time state for 'time' mode
   const [selectedHour, setSelectedHour] = useState<number>(initialDate.getHours() % 12 || 12);
   const [selectedMinute, setSelectedMinute] = useState<number>(initialDate.getMinutes());
   const [isAm, setIsAm] = useState<boolean>(initialDate.getHours() < 12);
 
+  const opacity = useSharedValue(0);
+  const scale = useSharedValue(reduceMotion ? 1 : MOTION_DISTANCES.dialogInitialScale);
+
   useEffect(() => {
     if (visible) {
+      setRendered(true);
       const d = date || new Date();
       setSelectedDate(d);
       setViewYear(d.getFullYear());
@@ -64,8 +77,40 @@ export const AppDatePicker: React.FC<AppDatePickerProps> = ({
       setSelectedHour(h % 12 || 12);
       setSelectedMinute(d.getMinutes());
       setIsAm(h < 12);
+
+      opacity.value = withTiming(1, { duration: fadeInDuration });
+      if (reduceMotion) {
+        scale.value = 1;
+      } else {
+        scale.value = MOTION_DISTANCES.dialogInitialScale;
+        scale.value = withSpring(1, MOTION_SPRINGS.dialog);
+      }
+      return;
     }
-  }, [visible, date]);
+
+    opacity.value = withTiming(0, { duration: fadeOutDuration }, (finished) => {
+      if (finished) {
+        runOnJS(setRendered)(false);
+      }
+    });
+    if (!reduceMotion) {
+      scale.value = withTiming(MOTION_DISTANCES.dialogInitialScale, { duration: fadeOutDuration });
+    }
+  }, [date, fadeInDuration, fadeOutDuration, opacity, reduceMotion, scale, visible]);
+
+  useEffect(() => {
+    if (!visible || Platform.OS !== 'web' || typeof window === 'undefined') {
+      return;
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onCancel();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onCancel, visible]);
 
   const weekStartDay = useMemo(() => {
     try {
@@ -80,22 +125,21 @@ export const AppDatePicker: React.FC<AppDatePickerProps> = ({
   const weekdaysList = useMemo(() => {
     if (weekStartDay === 'sunday') {
       return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    } else if (weekStartDay === 'saturday') {
-      return ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
-    } else {
-      return ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     }
+    if (weekStartDay === 'saturday') {
+      return ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+    }
+    return ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   }, [weekStartDay]);
 
   const startDayOffset = useMemo(() => {
     if (weekStartDay === 'sunday') return 0;
     if (weekStartDay === 'saturday') return 6;
-    return 1; // monday
+    return 1;
   }, [weekStartDay]);
 
-  // Calendar Days calculation
   const calendarGrid = useMemo(() => {
-    const rawFirstDay = new Date(viewYear, viewMonth, 1).getDay(); // 0 = Sun
+    const rawFirstDay = new Date(viewYear, viewMonth, 1).getDay();
     const firstDayIndex = (rawFirstDay - startDayOffset + 7) % 7;
     const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
     const daysInPrevMonth = new Date(viewYear, viewMonth, 0).getDate();
@@ -108,8 +152,7 @@ export const AppDatePicker: React.FC<AppDatePickerProps> = ({
       dateObj: Date;
     }> = [];
 
-    // Previous month padding
-    for (let i = firstDayIndex - 1; i >= 0; i--) {
+    for (let i = firstDayIndex - 1; i >= 0; i -= 1) {
       const pDay = daysInPrevMonth - i;
       const prevMonth = viewMonth === 0 ? 11 : viewMonth - 1;
       const prevYear = viewMonth === 0 ? viewYear - 1 : viewYear;
@@ -122,8 +165,7 @@ export const AppDatePicker: React.FC<AppDatePickerProps> = ({
       });
     }
 
-    // Current month days
-    for (let d = 1; d <= daysInMonth; d++) {
+    for (let d = 1; d <= daysInMonth; d += 1) {
       cells.push({
         day: d,
         month: viewMonth,
@@ -133,9 +175,8 @@ export const AppDatePicker: React.FC<AppDatePickerProps> = ({
       });
     }
 
-    // Next month padding to complete grid
     const remaining = 42 - cells.length;
-    for (let n = 1; n <= remaining; n++) {
+    for (let n = 1; n <= remaining; n += 1) {
       const nextMonth = viewMonth === 11 ? 0 : viewMonth + 1;
       const nextYear = viewMonth === 11 ? viewYear + 1 : viewYear;
       cells.push({
@@ -171,28 +212,37 @@ export const AppDatePicker: React.FC<AppDatePickerProps> = ({
   };
 
   const isDateDisabled = (targetDate: Date) => {
-    const target = new Date(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate()).getTime();
+    const target = new Date(
+      targetDate.getFullYear(),
+      targetDate.getMonth(),
+      targetDate.getDate()
+    ).getTime();
 
     if (minimumDate) {
-      const min = new Date(minimumDate.getFullYear(), minimumDate.getMonth(), minimumDate.getDate()).getTime();
+      const min = new Date(
+        minimumDate.getFullYear(),
+        minimumDate.getMonth(),
+        minimumDate.getDate()
+      ).getTime();
       if (target < min) return true;
     }
 
     if (maximumDate) {
-      const max = new Date(maximumDate.getFullYear(), maximumDate.getMonth(), maximumDate.getDate()).getTime();
+      const max = new Date(
+        maximumDate.getFullYear(),
+        maximumDate.getMonth(),
+        maximumDate.getDate()
+      ).getTime();
       if (target > max) return true;
     }
 
     return false;
   };
 
-  const isSameDay = (d1: Date, d2: Date) => {
-    return (
-      d1.getFullYear() === d2.getFullYear() &&
-      d1.getMonth() === d2.getMonth() &&
-      d1.getDate() === d2.getDate()
-    );
-  };
+  const isSameDay = (d1: Date, d2: Date) =>
+    d1.getFullYear() === d2.getFullYear() &&
+    d1.getMonth() === d2.getMonth() &&
+    d1.getDate() === d2.getDate();
 
   const handleSelectPreset = (type: 'today' | 'yesterday' | '7days' | '30days' | 'endOfMonth') => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -229,27 +279,61 @@ export const AppDatePicker: React.FC<AppDatePickerProps> = ({
     }
   };
 
-  if (!visible) return null;
+  const backdropStyle = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+  }));
+
+  const cardStyle = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+    transform: [{ scale: scale.value }],
+  }));
+
+  if (!rendered) return null;
 
   const today = new Date();
+  const resolvedTitle = title || (mode === 'date' ? 'Select Date' : 'Select Time');
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
-      <Pressable style={styles.backdrop} onPress={onCancel}>
-        <Pressable style={styles.card} onPress={(e) => e.stopPropagation()}>
-          {/* Header Bar */}
+    <Modal
+      visible={rendered}
+      transparent
+      animationType="none"
+      statusBarTranslucent
+      onRequestClose={onCancel}
+    >
+      <View style={styles.overlay} accessibilityViewIsModal>
+        <Animated.View style={[styles.backdrop, backdropStyle]}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={onCancel}
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss picker"
+          />
+        </Animated.View>
+
+        <Animated.View style={[styles.card, cardStyle]} accessibilityLabel={resolvedTitle}>
           <View style={styles.header}>
-            <Text style={styles.title}>{title || (mode === 'date' ? 'Select Date' : 'Select Time')}</Text>
-            <TouchableOpacity onPress={onCancel} style={styles.closeBtn}>
+            <Text style={styles.title}>{resolvedTitle}</Text>
+            <TouchableOpacity
+              onPress={onCancel}
+              style={styles.closeBtn}
+              accessibilityRole="button"
+              accessibilityLabel={`Close ${resolvedTitle}`}
+            >
               <Ionicons name="close" size={20} color={colors.text.secondary} />
             </TouchableOpacity>
           </View>
 
           {mode === 'date' ? (
             <>
-              {/* Month Navigation Row */}
               <View style={styles.monthNavRow}>
-                <TouchableOpacity onPress={handlePrevMonth} style={styles.navArrowBtn} activeOpacity={0.7}>
+                <TouchableOpacity
+                  onPress={handlePrevMonth}
+                  style={styles.navArrowBtn}
+                  activeOpacity={0.7}
+                  accessibilityRole="button"
+                  accessibilityLabel="Previous month"
+                >
                   <Ionicons name="chevron-back" size={20} color={colors.text.primary} />
                 </TouchableOpacity>
 
@@ -259,12 +343,17 @@ export const AppDatePicker: React.FC<AppDatePickerProps> = ({
                   </Text>
                 </View>
 
-                <TouchableOpacity onPress={handleNextMonth} style={styles.navArrowBtn} activeOpacity={0.7}>
+                <TouchableOpacity
+                  onPress={handleNextMonth}
+                  style={styles.navArrowBtn}
+                  activeOpacity={0.7}
+                  accessibilityRole="button"
+                  accessibilityLabel="Next month"
+                >
                   <Ionicons name="chevron-forward" size={20} color={colors.text.primary} />
                 </TouchableOpacity>
               </View>
 
-              {/* Quick Presets Bar */}
               <View style={styles.presetsRow}>
                 {[
                   { key: 'today', label: 'Today' },
@@ -277,13 +366,14 @@ export const AppDatePicker: React.FC<AppDatePickerProps> = ({
                     style={styles.presetChip}
                     onPress={() => handleSelectPreset(p.key as any)}
                     activeOpacity={0.75}
+                    accessibilityRole="button"
+                    accessibilityLabel={p.label}
                   >
                     <Text style={styles.presetChipText}>{p.label}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
 
-              {/* Weekdays Header */}
               <View style={styles.weekdaysRow}>
                 {weekdaysList.map((w, idx) => (
                   <View key={`${w}-${idx}`} style={styles.weekdayCell}>
@@ -292,7 +382,6 @@ export const AppDatePicker: React.FC<AppDatePickerProps> = ({
                 ))}
               </View>
 
-              {/* Calendar Grid */}
               <View style={styles.grid}>
                 {calendarGrid.map((item, idx) => {
                   const isSelected = isSameDay(item.dateObj, selectedDate);
@@ -314,6 +403,9 @@ export const AppDatePicker: React.FC<AppDatePickerProps> = ({
                         setSelectedDate(item.dateObj);
                       }}
                       activeOpacity={0.7}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${MONTH_NAMES[item.month]} ${item.day}, ${item.year}`}
+                      accessibilityState={{ selected: isSelected, disabled }}
                     >
                       <Text
                         style={[
@@ -331,10 +423,8 @@ export const AppDatePicker: React.FC<AppDatePickerProps> = ({
               </View>
             </>
           ) : (
-            /* Time Picker Mode UI */
             <View style={styles.timeContainer}>
               <View style={styles.timePickersRow}>
-                {/* Hour */}
                 <View style={styles.timeColumn}>
                   <Text style={styles.timeLabel}>HOUR</Text>
                   <ScrollView style={{ height: 140 }} showsVerticalScrollIndicator={false}>
@@ -346,8 +436,16 @@ export const AppDatePicker: React.FC<AppDatePickerProps> = ({
                           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                           setSelectedHour(h);
                         }}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Hour ${h}`}
+                        accessibilityState={{ selected: selectedHour === h }}
                       >
-                        <Text style={[styles.timeItemText, selectedHour === h && styles.timeItemTextSelected]}>
+                        <Text
+                          style={[
+                            styles.timeItemText,
+                            selectedHour === h && styles.timeItemTextSelected,
+                          ]}
+                        >
                           {h.toString().padStart(2, '0')}
                         </Text>
                       </TouchableOpacity>
@@ -357,7 +455,6 @@ export const AppDatePicker: React.FC<AppDatePickerProps> = ({
 
                 <Text style={styles.timeColon}>:</Text>
 
-                {/* Minute */}
                 <View style={styles.timeColumn}>
                   <Text style={styles.timeLabel}>MINUTE</Text>
                   <ScrollView style={{ height: 140 }} showsVerticalScrollIndicator={false}>
@@ -369,8 +466,16 @@ export const AppDatePicker: React.FC<AppDatePickerProps> = ({
                           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                           setSelectedMinute(m);
                         }}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Minute ${m}`}
+                        accessibilityState={{ selected: selectedMinute === m }}
                       >
-                        <Text style={[styles.timeItemText, selectedMinute === m && styles.timeItemTextSelected]}>
+                        <Text
+                          style={[
+                            styles.timeItemText,
+                            selectedMinute === m && styles.timeItemTextSelected,
+                          ]}
+                        >
                           {m.toString().padStart(2, '0')}
                         </Text>
                       </TouchableOpacity>
@@ -378,7 +483,6 @@ export const AppDatePicker: React.FC<AppDatePickerProps> = ({
                   </ScrollView>
                 </View>
 
-                {/* AM / PM Toggle */}
                 <View style={styles.ampmColumn}>
                   <Text style={styles.timeLabel}>PERIOD</Text>
                   <TouchableOpacity
@@ -387,6 +491,9 @@ export const AppDatePicker: React.FC<AppDatePickerProps> = ({
                       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                       setIsAm(true);
                     }}
+                    accessibilityRole="button"
+                    accessibilityLabel="AM"
+                    accessibilityState={{ selected: isAm }}
                   >
                     <Text style={[styles.ampmText, isAm && styles.ampmTextActive]}>AM</Text>
                   </TouchableOpacity>
@@ -396,6 +503,9 @@ export const AppDatePicker: React.FC<AppDatePickerProps> = ({
                       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                       setIsAm(false);
                     }}
+                    accessibilityRole="button"
+                    accessibilityLabel="PM"
+                    accessibilityState={{ selected: !isAm }}
                   >
                     <Text style={[styles.ampmText, !isAm && styles.ampmTextActive]}>PM</Text>
                   </TouchableOpacity>
@@ -404,30 +514,46 @@ export const AppDatePicker: React.FC<AppDatePickerProps> = ({
             </View>
           )}
 
-          {/* Bottom Action Footer */}
           <View style={styles.footerRow}>
-            <TouchableOpacity style={styles.cancelBtn} onPress={onCancel} activeOpacity={0.7}>
+            <TouchableOpacity
+              style={styles.cancelBtn}
+              onPress={onCancel}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Cancel"
+            >
               <Text style={styles.cancelBtnText}>Cancel</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity style={styles.confirmBtn} onPress={handleConfirm} activeOpacity={0.85}>
-              <Text style={styles.confirmBtnText}>Confirm Date</Text>
+            <TouchableOpacity
+              style={styles.confirmBtn}
+              onPress={handleConfirm}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel={mode === 'date' ? 'Confirm Date' : 'Confirm Time'}
+            >
+              <Text style={styles.confirmBtnText}>
+                {mode === 'date' ? 'Confirm Date' : 'Confirm Time'}
+              </Text>
             </TouchableOpacity>
           </View>
-        </Pressable>
-      </Pressable>
+        </Animated.View>
+      </View>
     </Modal>
   );
 };
 
 const getStyles = (colors: any, isDark: boolean) =>
   StyleSheet.create({
-    backdrop: {
+    overlay: {
       flex: 1,
-      backgroundColor: isDark ? 'rgba(0, 0, 0, 0.8)' : 'rgba(0, 0, 0, 0.55)',
       justifyContent: 'center',
       alignItems: 'center',
       paddingHorizontal: 16,
+    },
+    backdrop: {
+      ...StyleSheet.absoluteFillObject,
+      backgroundColor: isDark ? 'rgba(0, 0, 0, 0.8)' : 'rgba(15, 23, 42, 0.5)',
     },
     card: {
       width: '100%',
@@ -443,7 +569,6 @@ const getStyles = (colors: any, isDark: boolean) =>
       shadowRadius: 24,
       elevation: 24,
     },
-
     header: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -451,7 +576,7 @@ const getStyles = (colors: any, isDark: boolean) =>
       marginBottom: 12,
     },
     title: {
-      color: isDark ? '#F8FAFC' : '#0F172A',
+      color: colors.text.primary,
       fontSize: 17,
       fontWeight: '800',
     },
@@ -459,11 +584,10 @@ const getStyles = (colors: any, isDark: boolean) =>
       width: 32,
       height: 32,
       borderRadius: 16,
-      backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)',
+      backgroundColor: isDark ? colors.badge.glass : colors.background.secondary,
       justifyContent: 'center',
       alignItems: 'center',
     },
-
     monthNavRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -474,9 +598,9 @@ const getStyles = (colors: any, isDark: boolean) =>
       width: 36,
       height: 36,
       borderRadius: 10,
-      backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)',
+      backgroundColor: isDark ? colors.badge.glass : colors.background.secondary,
       borderWidth: 1,
-      borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)',
+      borderColor: colors.glass.cardBorder,
       justifyContent: 'center',
       alignItems: 'center',
     },
@@ -484,11 +608,10 @@ const getStyles = (colors: any, isDark: boolean) =>
       alignItems: 'center',
     },
     monthTitle: {
-      color: isDark ? '#F8FAFC' : '#0F172A',
+      color: colors.text.primary,
       fontSize: 16,
       fontWeight: '800',
     },
-
     presetsRow: {
       flexDirection: 'row',
       gap: 6,
@@ -499,17 +622,16 @@ const getStyles = (colors: any, isDark: boolean) =>
       paddingVertical: 7,
       paddingHorizontal: 4,
       borderRadius: 10,
-      backgroundColor: isDark ? '#121218' : '#F1F5F9',
+      backgroundColor: isDark ? colors.glass.input : colors.background.secondary,
       borderWidth: 1,
-      borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)',
+      borderColor: colors.glass.cardBorder,
       alignItems: 'center',
     },
     presetChipText: {
-      color: isDark ? '#F1F5F9' : '#0F172A',
+      color: colors.text.primary,
       fontSize: 11,
       fontWeight: '800',
     },
-
     weekdaysRow: {
       flexDirection: 'row',
       marginBottom: 8,
@@ -520,12 +642,11 @@ const getStyles = (colors: any, isDark: boolean) =>
       paddingVertical: 2,
     },
     weekdayText: {
-      color: isDark ? '#CBD5E1' : '#334155',
+      color: colors.text.secondary,
       fontSize: 12,
       fontWeight: '800',
       textTransform: 'uppercase',
     },
-
     grid: {
       flexDirection: 'row',
       flexWrap: 'wrap',
@@ -538,9 +659,9 @@ const getStyles = (colors: any, isDark: boolean) =>
       alignItems: 'center',
       borderRadius: 12,
       marginVertical: 1.5,
-      backgroundColor: isDark ? '#121218' : '#F1F5F9',
+      backgroundColor: isDark ? colors.glass.input : colors.background.secondary,
       borderWidth: 1,
-      borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)',
+      borderColor: colors.glass.cardBorder,
     },
     dayCellSelected: {
       backgroundColor: colors.accent.blue,
@@ -554,30 +675,29 @@ const getStyles = (colors: any, isDark: boolean) =>
     dayCellToday: {
       borderWidth: 2,
       borderColor: colors.accent.blue,
-      backgroundColor: colors.accent.alpha ? colors.accent.alpha(0.22) : 'rgba(79,195,247,0.22)',
+      backgroundColor: colors.accent.alpha(0.22),
     },
     dayCellDisabled: {
-      backgroundColor: isDark ? '#08080c' : '#E2E8F0',
+      backgroundColor: isDark ? colors.background.secondary : '#E2E8F0',
     },
     dayText: {
-      color: isDark ? '#FFFFFF' : '#0F172A',
+      color: colors.text.primary,
       fontSize: 14,
       fontWeight: '800',
+      fontVariant: ['tabular-nums'],
     },
     dayTextSubtle: {
-      color: isDark ? '#64748B' : '#94A3B8',
+      color: colors.text.muted,
       fontWeight: '500',
     },
     dayTextSelected: {
-      color: '#ffffff',
+      color: '#FFFFFF',
       fontWeight: '900',
     },
     dayTextDisabled: {
-      color: isDark ? '#64748B' : '#94A3B8',
+      color: colors.text.muted,
       fontWeight: '500',
     },
-
-    // Time picker
     timeContainer: {
       paddingVertical: 14,
     },
@@ -591,14 +711,14 @@ const getStyles = (colors: any, isDark: boolean) =>
       width: 70,
     },
     timeLabel: {
-      color: isDark ? '#94A3B8' : '#475569',
+      color: colors.text.tertiary,
       fontSize: 10,
       fontWeight: '800',
       marginBottom: 8,
       letterSpacing: 0.5,
     },
     timeColon: {
-      color: isDark ? '#F8FAFC' : '#0F172A',
+      color: colors.text.primary,
       fontSize: 24,
       fontWeight: '900',
       marginTop: 14,
@@ -609,19 +729,20 @@ const getStyles = (colors: any, isDark: boolean) =>
       alignItems: 'center',
       borderRadius: 10,
       marginVertical: 2,
-      backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',
+      backgroundColor: isDark ? colors.badge.glass : colors.background.secondary,
     },
     timeItemSelected: {
       backgroundColor: colors.accent.blue,
       paddingHorizontal: 12,
     },
     timeItemText: {
-      color: isDark ? '#CBD5E1' : '#334155',
+      color: colors.text.secondary,
       fontSize: 15,
       fontWeight: '700',
+      fontVariant: ['tabular-nums'],
     },
     timeItemTextSelected: {
-      color: '#ffffff',
+      color: '#FFFFFF',
       fontWeight: '900',
     },
     ampmColumn: {
@@ -632,24 +753,22 @@ const getStyles = (colors: any, isDark: boolean) =>
       paddingHorizontal: 16,
       paddingVertical: 10,
       borderRadius: 12,
-      backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
+      backgroundColor: isDark ? colors.badge.glass : colors.background.secondary,
       borderWidth: 1,
-      borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.08)',
+      borderColor: colors.glass.cardBorder,
     },
     ampmTileActive: {
       backgroundColor: colors.accent.blue,
       borderColor: colors.accent.blue,
     },
     ampmText: {
-      color: isDark ? '#CBD5E1' : '#334155',
+      color: colors.text.secondary,
       fontSize: 13,
       fontWeight: '800',
     },
     ampmTextActive: {
-      color: '#ffffff',
+      color: '#FFFFFF',
     },
-
-    // Footer Actions
     footerRow: {
       flexDirection: 'row',
       gap: 10,
@@ -659,14 +778,14 @@ const getStyles = (colors: any, isDark: boolean) =>
       flex: 1,
       paddingVertical: 12,
       borderRadius: 14,
-      backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)',
+      backgroundColor: isDark ? colors.badge.glass : colors.background.secondary,
       borderWidth: 1,
-      borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)',
+      borderColor: colors.glass.cardBorder,
       alignItems: 'center',
       justifyContent: 'center',
     },
     cancelBtnText: {
-      color: isDark ? '#F1F5F9' : '#0F172A',
+      color: colors.text.primary,
       fontSize: 14,
       fontWeight: '700',
     },
@@ -684,7 +803,7 @@ const getStyles = (colors: any, isDark: boolean) =>
       elevation: 4,
     },
     confirmBtnText: {
-      color: '#ffffff',
+      color: '#FFFFFF',
       fontSize: 14,
       fontWeight: '800',
     },

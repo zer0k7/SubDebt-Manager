@@ -1,19 +1,21 @@
 import React, { useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Dimensions } from 'react-native';
+import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withTiming,
-  withSpring,
-  withDelay,
-  interpolate,
   Extrapolation,
+  interpolate,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withSpring,
+  withTiming,
 } from 'react-native-reanimated';
 import { BlurView } from 'expo-blur';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { MOTION_DISTANCES, MOTION_DURATIONS, MOTION_SPRINGS } from '../constants/motion';
+import { useMotionConfig } from '../hooks/useMotionConfig';
 import { useTheme } from '../hooks/useTheme';
 
 interface QuickAddMenuProps {
@@ -39,7 +41,7 @@ const ACTION_ITEMS: ActionItem[] = [
   },
   {
     id: 'subscription',
-    title: 'Subscription',
+    title: 'Sub / Bill / Recharge',
     icon: 'card-outline',
     route: '/modals/add-subscription',
     colorKey: 'blue',
@@ -69,6 +71,7 @@ const ACTION_ITEMS: ActionItem[] = [
 
 export const QuickAddMenu: React.FC<QuickAddMenuProps> = ({ visible, onClose }) => {
   const { colors, isDark } = useTheme();
+  const { reduceMotion, fadeInDuration, fadeOutDuration } = useMotionConfig();
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
@@ -76,49 +79,71 @@ export const QuickAddMenu: React.FC<QuickAddMenuProps> = ({ visible, onClose }) 
 
   useEffect(() => {
     if (visible) {
-      backdropProgress.value = withTiming(1, { duration: 200 });
+      backdropProgress.value = withTiming(1, { duration: fadeInDuration });
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     } else {
-      backdropProgress.value = withTiming(0, { duration: 160 });
+      backdropProgress.value = withTiming(0, { duration: fadeOutDuration });
     }
-  }, [visible, backdropProgress]);
+  }, [backdropProgress, fadeInDuration, fadeOutDuration, visible]);
 
-  const backdropStyle = useAnimatedStyle(() => {
-    return {
-      opacity: backdropProgress.value,
+  useEffect(() => {
+    if (!visible || Platform.OS !== 'web' || typeof window === 'undefined') {
+      return;
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
+      }
     };
-  });
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose, visible]);
+
+  const backdropStyle = useAnimatedStyle(() => ({
+    opacity: backdropProgress.value,
+  }));
 
   const handleItemPress = (route: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     onClose();
     setTimeout(() => {
       router.push(route as any);
-    }, 120);
+    }, reduceMotion ? 0 : MOTION_DURATIONS.reducedFade);
   };
 
   const navbarBottom = insets.bottom > 0 ? insets.bottom + 10 : 24;
   const fabBottom = navbarBottom + 74;
 
   const colorTokens = {
-    amber: colors.accent.amber || '#F59E0B',
-    blue: colors.accent.blue || '#38BDF8',
-    purple: colors.accent.purple || '#8B5CF6',
-    red: colors.accent.red || '#EF4444',
-    green: colors.accent.green || '#10B981',
+    amber: colors.accent.amber,
+    blue: colors.accent.blue,
+    purple: colors.accent.purple,
+    red: colors.accent.red,
+    green: colors.accent.green,
   };
 
   return (
     <Animated.View
       style={[styles.container, backdropStyle]}
       pointerEvents={visible ? 'auto' : 'none'}
+      accessibilityViewIsModal={visible}
+      accessibilityElementsHidden={!visible}
+      importantForAccessibility={visible ? 'yes' : 'no-hide-descendants'}
+      accessibilityRole="menu"
     >
       <BlurView
         intensity={isDark ? 28 : 20}
         tint={isDark ? 'dark' : 'light'}
         style={StyleSheet.absoluteFill}
       >
-        <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={onClose} />
+        <TouchableOpacity
+          style={styles.backdrop}
+          activeOpacity={1}
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel="Close quick add menu"
+        />
       </BlurView>
 
       {ACTION_ITEMS.map((item, index) => {
@@ -131,6 +156,7 @@ export const QuickAddMenu: React.FC<QuickAddMenuProps> = ({ visible, onClose }) 
             item={item}
             index={index}
             visible={visible}
+            reduceMotion={reduceMotion}
             bottom={itemBottom}
             itemColor={itemColor}
             isDark={isDark}
@@ -146,6 +172,7 @@ interface SpeedDialRowProps {
   item: ActionItem;
   index: number;
   visible: boolean;
+  reduceMotion: boolean;
   bottom: number;
   itemColor: string;
   isDark: boolean;
@@ -156,6 +183,7 @@ const SpeedDialRow: React.FC<SpeedDialRowProps> = ({
   item,
   index,
   visible,
+  reduceMotion,
   bottom,
   itemColor,
   isDark,
@@ -165,18 +193,37 @@ const SpeedDialRow: React.FC<SpeedDialRowProps> = ({
 
   useEffect(() => {
     if (visible) {
-      itemProgress.value = withDelay(
-        index * 32,
-        withSpring(1, { damping: 14, stiffness: 210, mass: 0.6 })
-      );
+      if (reduceMotion) {
+        itemProgress.value = withTiming(1, { duration: MOTION_DURATIONS.reducedFade });
+      } else {
+        itemProgress.value = withDelay(
+          index * MOTION_DURATIONS.menuStagger,
+          withSpring(1, MOTION_SPRINGS.menuItem)
+        );
+      }
     } else {
-      itemProgress.value = withTiming(0, { duration: 140 });
+      itemProgress.value = withTiming(0, {
+        duration: reduceMotion ? MOTION_DURATIONS.reducedFade : MOTION_DURATIONS.menuClose,
+      });
     }
-  }, [visible, index, itemProgress]);
+  }, [index, itemProgress, reduceMotion, visible]);
 
   const rowAnimatedStyle = useAnimatedStyle(() => {
-    const translateY = interpolate(itemProgress.value, [0, 1], [24, 0], Extrapolation.CLAMP);
-    const scale = interpolate(itemProgress.value, [0, 1], [0.35, 1], Extrapolation.CLAMP);
+    if (reduceMotion) {
+      return { opacity: itemProgress.value };
+    }
+    const translateY = interpolate(
+      itemProgress.value,
+      [0, 1],
+      [MOTION_DISTANCES.menuTranslateY, 0],
+      Extrapolation.CLAMP
+    );
+    const scale = interpolate(
+      itemProgress.value,
+      [0, 1],
+      [MOTION_DISTANCES.menuItemInitialScale, 1],
+      Extrapolation.CLAMP
+    );
     const opacity = interpolate(itemProgress.value, [0, 0.2, 1], [0, 0.6, 1], Extrapolation.CLAMP);
 
     return {
@@ -200,6 +247,8 @@ const SpeedDialRow: React.FC<SpeedDialRowProps> = ({
         style={styles.touchableRow}
         activeOpacity={0.8}
         onPress={onPress}
+        accessibilityRole="menuitem"
+        accessibilityLabel={`Add ${item.title}`}
       >
         <View
           style={[

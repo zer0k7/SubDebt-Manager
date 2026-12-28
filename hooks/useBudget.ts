@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect } from 'react';
 import { storage } from '../storage/mmkv';
 import { STORAGE_KEYS } from '../storage/keys';
-import { rescheduleDailyReminder } from '../utils/notificationHelpers';
+import { establishBudgetAlertBaseline } from '../utils/notificationHelpers';
 
 export interface Budget {
   amount: number;
@@ -28,18 +28,19 @@ export const useBudget = () => {
     loadBudget();
   }, [loadBudget]);
 
-  const setBudget = useCallback((amount: number) => {
+  const setBudget = useCallback(async (amount: number) => {
     const newBudget = { ...budget, amount };
-    storage.set(STORAGE_KEYS.MONTHLY_BUDGET, JSON.stringify(newBudget));
     setBudgetState(newBudget);
-    rescheduleDailyReminder().catch(() => {});
+    await storage.set(STORAGE_KEYS.MONTHLY_BUDGET, JSON.stringify(newBudget));
+    establishBudgetAlertBaseline().catch(() => {});
   }, [budget]);
 
-  const setCategoryLimit = useCallback((category: string, limit: number) => {
+  const setCategoryLimit = useCallback(async (category: string, limit: number) => {
     const newLimits = { ...budget.categoryLimits, [category]: limit };
     const newBudget = { ...budget, categoryLimits: newLimits };
-    storage.set(STORAGE_KEYS.MONTHLY_BUDGET, JSON.stringify(newBudget));
     setBudgetState(newBudget);
+    await storage.set(STORAGE_KEYS.MONTHLY_BUDGET, JSON.stringify(newBudget));
+    establishBudgetAlertBaseline().catch(() => {});
   }, [budget]);
 
   return {

@@ -17,6 +17,9 @@ import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { useDebts } from '../../hooks/useDebts';
 import { formatShortDate } from '../../utils/dateHelpers';
 import { getCurrencyByCode } from '../../constants/currencies';
+import { ItemReminderControls } from '../../components/notifications/ItemReminderControls';
+import { DEFAULT_REMINDER_OFFSETS_DEBT } from '../../constants/notifications';
+import { getCalendarDateFromMs, getDeviceTimeZone, toDateKey } from '../../utils/notificationDate';
 
 export default function EditDebtModal() {
   const { colors } = useTheme();
@@ -40,6 +43,8 @@ export default function EditDebtModal() {
   const [showTakenPicker, setShowTakenPicker] = useState(false);
   const [showDuePicker, setShowDuePicker] = useState(false);
   const [hasDueDate, setHasDueDate] = useState(false);
+  const [reminderDays, setReminderDays] = useState<number[]>(DEFAULT_REMINDER_OFFSETS_DEBT);
+  const [reminderEnabled, setReminderEnabled] = useState(true);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [popupConfig, setPopupConfig] = useState<any>(null);
   const showPopup = (config: any) => setPopupConfig(config);
@@ -101,6 +106,10 @@ export default function EditDebtModal() {
       setPurpose(debt.purpose || ''); setNotes(debt.notes || '');
       setIsPaid(debt.isPaid); setTakenDate(new Date(debt.takenDate));
       if (debt.dueDate) { setDueDate(new Date(debt.dueDate)); setHasDueDate(true); }
+      setReminderEnabled(debt.reminderEnabled !== false);
+      if (Array.isArray(debt.reminderDaysBefore)) {
+        setReminderDays(debt.reminderDaysBefore);
+      }
     }
   }, [debt]);
 
@@ -130,8 +139,11 @@ export default function EditDebtModal() {
     updateDebt(id, {
       personName: personName.trim(), phoneNumber: phoneNumber.trim() || undefined,
       amount: Number(amount), currency, purpose: purpose.trim() || undefined,
-      takenDate: takenDate.toISOString(), dueDate: dueDate?.toISOString(),
+      takenDate: toDateKey(getCalendarDateFromMs(takenDate.getTime(), getDeviceTimeZone())),
+      dueDate: dueDate ? toDateKey(getCalendarDateFromMs(dueDate.getTime(), getDeviceTimeZone())) : undefined,
       notes: notes.trim() || undefined, isPaid,
+      reminderDaysBefore: reminderDays,
+      reminderEnabled,
     });
     router.back();
   };
@@ -192,11 +204,24 @@ export default function EditDebtModal() {
             </TouchableOpacity>
           </View>
           {hasDueDate && (
-            <TouchableOpacity style={[styles.dateRow, errors.dueDate && {borderColor: colors.accent.red}]} onPress={() => setShowDuePicker(true)}>
-              <Ionicons name="calendar-outline" size={18} color={colors.accent.amber} />
-              <Text style={styles.dateLabel}>Due Date</Text>
-              <Text style={styles.dateValue}>{dueDate ? formatShortDate(dueDate) : 'Select'}</Text>
-            </TouchableOpacity>
+            <>
+              <TouchableOpacity style={[styles.dateRow, errors.dueDate && {borderColor: colors.accent.red}]} onPress={() => setShowDuePicker(true)}>
+                <Ionicons name="calendar-outline" size={18} color={colors.accent.amber} />
+                <Text style={styles.dateLabel}>Due Date</Text>
+                <Text style={styles.dateValue}>{dueDate ? formatShortDate(dueDate) : 'Select'}</Text>
+              </TouchableOpacity>
+              <ItemReminderControls
+                kind="debt"
+                targetDate={dueDate ? toDateKey(getCalendarDateFromMs(dueDate.getTime(), getDeviceTimeZone())) : null}
+                reminderDays={reminderDays}
+                reminderEnabled={reminderEnabled}
+                isCompleted={isPaid}
+                onChange={(nextOffsets, nextEnabled) => {
+                  setReminderDays(nextOffsets);
+                  setReminderEnabled(nextEnabled);
+                }}
+              />
+            </>
           )}
           {errors.dueDate && <Text style={styles.err}>{errors.dueDate}</Text>}
           <GlassInput label="Notes (Optional)" placeholder="Additional details..." value={notes} onChangeText={setNotes} multiline numberOfLines={3} />

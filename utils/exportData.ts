@@ -6,6 +6,8 @@ import { storage } from '../storage/mmkv';
 import { STORAGE_KEYS } from '../storage/keys';
 import { encryptVaultData } from './cryptoVault';
 import { unsealWalletItems } from './walletSecurity';
+import { loadNotificationPreferences, toPortablePreferences } from './notificationPreferences';
+import { PortableNotificationPreferences } from '../types/notifications';
 
 export interface CloudMediaManifest {
   receiptImages?: Record<string, string>;
@@ -68,6 +70,7 @@ export interface ComprehensiveExportData {
     morningReminderTime?: string;
     middayReminderTime?: string;
     dailyReminderTime?: string;
+    notificationPreferences?: PortableNotificationPreferences;
     autoSnapshotEnabled?: boolean;
     autoSnapshotFrequency?: string;
     autoSnapshotTime?: string;
@@ -203,9 +206,11 @@ export const buildComprehensiveExportData = async (
     storage.getString(STORAGE_KEYS.HAS_SEEN_ONBOARDING),
   ]);
 
-  const subscriptions = safeParseArray<any>(subscriptionsRaw);
-  const debts = safeParseArray<any>(debtsRaw);
-  const credits = safeParseArray<any>(creditsRaw);
+  const subscriptions = safeParseArray<any>(subscriptionsRaw).map(({ notificationId: _n, ...rest }) => rest);
+  const debts = safeParseArray<any>(debtsRaw).map(({ notificationId: _n, ...rest }) => rest);
+  const credits = safeParseArray<any>(creditsRaw).map(({ notificationId: _n, ...rest }) => rest);
+  const currentNotifPrefs = await loadNotificationPreferences(storage);
+  const portableNotifPrefs = toPortablePreferences(currentNotifPrefs);
   const dailySpending = safeParseArray<any>(dailySpendingRaw);
   const monthlyBudget = safeParseObject<any>(monthlyBudgetRaw);
   const customCategories = safeParseArray<any>(customCategoriesRaw);
@@ -317,6 +322,7 @@ export const buildComprehensiveExportData = async (
       morningReminderTime: morningTime || undefined,
       middayReminderTime: middayTime || undefined,
       dailyReminderTime: dailyTime || undefined,
+      notificationPreferences: portableNotifPrefs,
       autoSnapshotEnabled: parseOptionalBool(autoSnapshotRaw),
       autoSnapshotFrequency: autoSnapshotFrequency || undefined,
       autoSnapshotTime: autoSnapshotTime || undefined,

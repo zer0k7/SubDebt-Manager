@@ -2,7 +2,7 @@ import { useState, useCallback, useEffect, useMemo } from 'react';
 import { storage } from '../storage/mmkv';
 import { STORAGE_KEYS } from '../storage/keys';
 import * as Crypto from 'expo-crypto';
-import { scheduleDebtReminder, cancelNotification, rescheduleDailyReminder } from '../utils/notificationHelpers';
+import { syncNotifications } from '../utils/notificationHelpers';
 import { subscribeVaultRestored } from '../utils/vaultEvents';
 
 export type ConvertFn = (amount: number, fromCurrency: string) => number;
@@ -27,6 +27,8 @@ export interface Debt {
   paidDate?: string;
   notes?: string;
   payments?: DebtPayment[];
+  reminderDaysBefore?: number[];
+  reminderEnabled?: boolean;
   notificationId?: string;
   createdAt: string;
 }
@@ -41,6 +43,8 @@ export interface DebtInput {
   dueDate?: string;
   notes?: string;
   isPaid?: boolean;
+  reminderDaysBefore?: number[];
+  reminderEnabled?: boolean;
 }
 
 export const useDebts = () => {
@@ -73,22 +77,16 @@ export const useDebts = () => {
   const saveDebts = useCallback(async (debtsList: Debt[]) => {
     setDebts(debtsList);
     await storage.set(STORAGE_KEYS.DEBTS, JSON.stringify(debtsList));
-    rescheduleDailyReminder().catch(() => {});
+    syncNotifications('debts_changed').catch(() => {});
   }, []);
 
   const addDebt = useCallback(async (input: DebtInput) => {
     const id = Crypto.randomUUID();
-    let notificationId: string | undefined;
-
-    if (!input.isPaid && input.dueDate) {
-      notificationId = await scheduleDebtReminder(id, input.personName, input.dueDate) || undefined;
-    }
-
     const newDebt: Debt = {
       ...input,
       id,
       isPaid: input.isPaid ?? false,
-      notificationId,
+      notificationId: undefined,
       createdAt: new Date().toISOString(),
     };
 
@@ -101,72 +99,36 @@ export const useDebts = () => {
     const debtToUpdate = debts.find(d => d.id === id);
     if (!debtToUpdate) return;
 
-    let newNotificationId = debtToUpdate.notificationId;
-
-    if (
-      (updates.personName && updates.personName !== debtToUpdate.personName) ||
-      (updates.dueDate && updates.dueDate !== debtToUpdate.dueDate) ||
-      (updates.isPaid !== undefined && updates.isPaid !== debtToUpdate.isPaid)
-    ) {
-      if (debtToUpdate.notificationId) {
-        await cancelNotification(debtToUpdate.notificationId);
-      }
-
-      const updatedName = updates.personName || debtToUpdate.personName;
-      const updatedDueDate = updates.dueDate || debtToUpdate.dueDate;
-      const updatedIsPaid = updates.isPaid !== undefined ? updates.isPaid : debtToUpdate.isPaid;
-
-      if (!updatedIsPaid && updatedDueDate) {
-        newNotificationId = await scheduleDebtReminder(id, updatedName, updatedDueDate) || undefined;
-      } else {
-        newNotificationId = undefined;
-      }
-    }
-
     const updated = debts.map((debt) =>
-      debt.id === id ? { ...debt, ...updates, notificationId: newNotificationId } : debt
+      debt.id === id ? { ...debt, ...updates, notificationId: undefined } : debt
     );
     await saveDebts(updated);
   }, [debts, saveDebts]);
 
   const deleteDebt = useCallback(async (id: string) => {
-    const debtToDelete = debts.find(d => d.id === id);
-    if (debtToDelete?.notificationId) {
-      await cancelNotification(debtToDelete.notificationId);
-    }
     const updated = debts.filter((debt) => debt.id !== id);
-    saveDebts(updated);
+    await saveDebts(updated);
   }, [debts, saveDebts]);
 
   const markDebtAsPaid = useCallback(async (id: string) => {
-    const debtToUpdate = debts.find(d => d.id === id);
-    if (debtToUpdate?.notificationId) {
-      await cancelNotification(debtToUpdate.notificationId);
-    }
-
     const updated = debts.map((debt) =>
       debt.id === id
         ? { ...debt, isPaid: true, paidDate: new Date().toISOString(), notificationId: undefined }
         : debt
     );
-    saveDebts(updated);
+    await saveDebts(updated);
   }, [debts, saveDebts]);
 
   const markDebtAsUnpaid = useCallback(async (id: string) => {
     const debtToUpdate = debts.find(d => d.id === id);
     if (!debtToUpdate) return;
 
-    let newNotificationId: string | undefined;
-    if (debtToUpdate.dueDate) {
-      newNotificationId = await scheduleDebtReminder(id, debtToUpdate.personName, debtToUpdate.dueDate) || undefined;
-    }
-
     const updated = debts.map((debt) =>
       debt.id === id
-        ? { ...debt, isPaid: false, paidDate: undefined, notificationId: newNotificationId }
+        ? { ...debt, isPaid: false, paidDate: undefined, notificationId: undefined }
         : debt
     );
-    saveDebts(updated);
+    await saveDebts(updated);
   }, [debts, saveDebts]);
 
   const getRemainingAmount = useCallback((debt: Debt) => {
@@ -192,6 +154,7 @@ export const useDebts = () => {
           payments,
           isPaid,
           paidDate: isPaid ? new Date().toISOString() : debt.paidDate,
+          notificationId: undefined,
         };
       }
       return debt;
@@ -244,10 +207,6 @@ export const useDebts = () => {
       const remainingAfter = debt.amount - payments.reduce((s, p) => s + p.amount, 0);
       const isPaid = remainingAfter <= 0.01;
 
-      if (isPaid && debt.notificationId) {
-        await cancelNotification(debt.notificationId);
-      }
-
       if (isPaid) {
         settledIds.push(debt.id);
       }
@@ -257,7 +216,7 @@ export const useDebts = () => {
         payments,
         isPaid,
         paidDate: isPaid ? nowIso : debt.paidDate,
-        notificationId: isPaid ? undefined : debt.notificationId,
+        notificationId: undefined,
       });
 
       remainingInBase = Math.max(0, remainingInBase - allocateBase);

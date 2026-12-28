@@ -1,6 +1,6 @@
 {
   "name": "subdebt-manager",
-  "version": "2.24.0",
+  "version": "2.25.0",
   "main": "expo-router/entry",
   "scripts": {
     "start": "expo start",
@@ -23,6 +23,7 @@
     "expo-blur": "~15.0.0",
     "expo-clipboard": "~8.0.8",
     "expo-constants": "~18.0.0",
+    "expo-contacts": "~15.0.11",
     "expo-crypto": "~15.0.9",
     "expo-device": "~8.0.10",
     "expo-document-picker": "~14.0.0",

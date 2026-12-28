@@ -1,19 +1,29 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-  View,
-  Text,
+  ScrollView,
   StyleSheet,
-  Modal,
-  TouchableOpacity,
-  TextInput,
   Switch,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from 'react-native';
+import Animated, {
+  interpolateColor,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useTheme } from '../../hooks/useTheme';
+import { MOTION_DURATIONS, MOTION_SPRINGS } from '../../constants/motion';
 import { useSettings } from '../../context/SettingsContext';
+import { useMotionConfig } from '../../hooks/useMotionConfig';
+import { useTheme } from '../../hooks/useTheme';
 import { LedgerDirection } from '../../utils/personLedger';
+import { GlassButton } from '../GlassButton';
+import { MotionSheet } from '../MotionSheet';
 
 export interface QuickEntrySubmitPayload {
   direction: LedgerDirection;
@@ -34,6 +44,8 @@ interface QuickLedgerEntrySheetProps {
   onSubmit: (payload: QuickEntrySubmitPayload) => Promise<void>;
 }
 
+const PRESET_AMOUNTS = [100, 500, 1000, 2000] as const;
+
 export const QuickLedgerEntrySheet: React.FC<QuickLedgerEntrySheetProps> = ({
   visible,
   direction,
@@ -46,8 +58,11 @@ export const QuickLedgerEntrySheet: React.FC<QuickLedgerEntrySheetProps> = ({
 }) => {
   const { colors, isDark } = useTheme();
   const { formatCurrency } = useSettings();
-  const insets = useSafeAreaInsets();
+  const { reduceMotion } = useMotionConfig();
   const styles = getStyles(colors, isDark);
+
+  const amountRef = useRef<TextInput>(null);
+  const notesRef = useRef<TextInput>(null);
 
   const canSettleCounterBalance =
     direction === 'gave' ? openDebtPending > 0 : openCreditPending > 0;
@@ -61,6 +76,11 @@ export const QuickLedgerEntrySheet: React.FC<QuickLedgerEntrySheetProps> = ({
   const [logToSpending, setLogToSpending] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [amountFocused, setAmountFocused] = useState(false);
+  const [intentTrackWidth, setIntentTrackWidth] = useState(0);
+
+  const amountFocusProgress = useSharedValue(0);
+  const intentOffset = useSharedValue(0);
 
   useEffect(() => {
     if (visible) {
@@ -69,16 +89,49 @@ export const QuickLedgerEntrySheet: React.FC<QuickLedgerEntrySheetProps> = ({
       setIntent(canSettleCounterBalance ? 'settle_first' : 'new_record');
       setLogToSpending(false);
       setError('');
+      setAmountFocused(false);
     }
   }, [visible, direction, canSettleCounterBalance]);
 
+  useEffect(() => {
+    const target = amountFocused ? 1 : 0;
+    if (reduceMotion) {
+      amountFocusProgress.value = target;
+      return;
+    }
+    amountFocusProgress.value = withTiming(target, { duration: MOTION_DURATIONS.focus });
+  }, [amountFocusProgress, amountFocused, reduceMotion]);
+
+  const halfTrack = Math.max(0, (intentTrackWidth - 8) / 2);
+
+  useEffect(() => {
+    const target = intent === 'new_record' ? halfTrack : 0;
+    if (reduceMotion || intentTrackWidth === 0) {
+      intentOffset.value = target;
+      return;
+    }
+    intentOffset.value = withSpring(target, MOTION_SPRINGS.pill);
+  }, [halfTrack, intent, intentOffset, intentTrackWidth, reduceMotion]);
+
   const accent = direction === 'gave' ? colors.accent.red : colors.accent.green;
+
+  const amountWrapStyle = useAnimatedStyle(() => ({
+    borderColor: error
+      ? colors.accent.red
+      : interpolateColor(amountFocusProgress.value, [0, 1], [`${accent}55`, accent]),
+  }));
+
+  const intentCapsuleStyle = useAnimatedStyle(() => ({
+    width: halfTrack,
+    transform: [{ translateX: intentOffset.value }],
+  }));
 
   const handleConfirm = async () => {
     const parsed = Number(amountStr.trim());
     if (!amountStr.trim() || isNaN(parsed) || parsed <= 0) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       setError('Enter a valid amount greater than 0.');
+      amountRef.current?.focus();
       return;
     }
 
@@ -100,183 +153,217 @@ export const QuickLedgerEntrySheet: React.FC<QuickLedgerEntrySheetProps> = ({
     }
   };
 
-  return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={onClose} />
-        <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}>
-          <View style={styles.handle} />
+  const titleText =
+    direction === 'gave' ? `You Gave to ${personName}` : `You Got from ${personName}`;
 
-          <View style={styles.header}>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.title, { color: accent }]}>
-                {direction === 'gave' ? `You Gave to ${personName}` : `You Got from ${personName}`}
+  return (
+    <MotionSheet
+      visible={visible}
+      onClose={onClose}
+      accessibilityLabel={titleText}
+      sheetStyle={styles.sheetPadding}
+    >
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        bounces={false}
+        contentContainerStyle={styles.scrollContent}
+      >
+        <View style={styles.header}>
+          <View style={styles.headerTextWrap}>
+            <Text style={[styles.title, { color: accent }]}>{titleText}</Text>
+            <Text style={styles.subtitle}>
+              {direction === 'gave'
+                ? 'Records an outflow: settles open debts or lends money'
+                : 'Records an inflow: collects lent money or borrows'}
+            </Text>
+          </View>
+          <TouchableOpacity
+            style={styles.closeBtn}
+            onPress={onClose}
+            accessibilityRole="button"
+            accessibilityLabel="Close entry sheet"
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Ionicons name="close" size={18} color={colors.text.tertiary} />
+          </TouchableOpacity>
+        </View>
+
+        {canSettleCounterBalance ? (
+          <View
+            style={styles.intentRow}
+            accessibilityRole="tablist"
+            onLayout={(event) => setIntentTrackWidth(event.nativeEvent.layout.width)}
+          >
+            {halfTrack > 0 ? (
+              <Animated.View
+                pointerEvents="none"
+                style={[styles.intentCapsule, { backgroundColor: accent }, intentCapsuleStyle]}
+              />
+            ) : null}
+            <TouchableOpacity
+              style={styles.intentPill}
+              onPress={() => {
+                Haptics.selectionAsync();
+                setIntent('settle_first');
+              }}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: intent === 'settle_first' }}
+            >
+              <Text style={[styles.intentText, intent === 'settle_first' && styles.intentTextActive]}>
+                {direction === 'gave' ? 'Settle My Debt' : 'Receive Payment'}
               </Text>
-              <Text style={styles.subtitle}>
-                {direction === 'gave'
-                  ? 'Records an outflow: settles open debts or lends money'
-                  : 'Records an inflow: collects lent money or borrows'}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.intentPill}
+              onPress={() => {
+                Haptics.selectionAsync();
+                setIntent('new_record');
+              }}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: intent === 'new_record' }}
+            >
+              <Text style={[styles.intentText, intent === 'new_record' && styles.intentTextActive]}>
+                {direction === 'gave' ? 'Separate New Loan' : 'Separate New Borrow'}
               </Text>
-            </View>
-            <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
-              <Ionicons name="close" size={18} color={colors.text.tertiary} />
             </TouchableOpacity>
           </View>
+        ) : null}
 
-          {canSettleCounterBalance ? (
-            <View style={styles.intentRow}>
-              <TouchableOpacity
-                style={[styles.intentPill, intent === 'settle_first' && { backgroundColor: accent }]}
-                onPress={() => {
-                  Haptics.selectionAsync();
-                  setIntent('settle_first');
-                }}
-              >
-                <Text style={[styles.intentText, intent === 'settle_first' && { color: '#FFFFFF' }]}>
-                  {direction === 'gave' ? 'Settle My Debt' : 'Receive Payment'}
-                </Text>
-              </TouchableOpacity>
+        <Animated.View style={[styles.amountInputWrap, amountWrapStyle]}>
+          <Text style={[styles.currencyTag, { color: accent }]}>{currencyCode}</Text>
+          <TextInput
+            ref={amountRef}
+            style={styles.amountInput}
+            placeholder="0.00"
+            placeholderTextColor={colors.text.muted}
+            keyboardType="decimal-pad"
+            returnKeyType="next"
+            autoFocus
+            value={amountStr}
+            accessibilityLabel={`Amount in ${currencyCode}`}
+            onFocus={() => setAmountFocused(true)}
+            onBlur={() => setAmountFocused(false)}
+            onSubmitEditing={() => notesRef.current?.focus()}
+            onChangeText={(val) => {
+              setAmountStr(val.replace(/[^0-9.]/g, ''));
+              if (error) setError('');
+            }}
+          />
+        </Animated.View>
+        {error ? (
+          <Text style={styles.errorText} accessibilityLiveRegion="polite" accessibilityRole="alert">
+            {error}
+          </Text>
+        ) : null}
 
-              <TouchableOpacity
-                style={[styles.intentPill, intent === 'new_record' && { backgroundColor: accent }]}
-                onPress={() => {
-                  Haptics.selectionAsync();
-                  setIntent('new_record');
-                }}
-              >
-                <Text style={[styles.intentText, intent === 'new_record' && { color: '#FFFFFF' }]}>
-                  {direction === 'gave' ? 'Separate New Loan' : 'Separate New Borrow'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          ) : null}
-
-          <View style={[styles.amountInputWrap, { borderColor: error ? colors.accent.red : `${accent}55` }]}>
-            <Text style={[styles.currencyTag, { color: accent }]}>{currencyCode}</Text>
-            <TextInput
-              style={styles.amountInput}
-              placeholder="0.00"
-              placeholderTextColor={colors.text.muted}
-              keyboardType="decimal-pad"
-              autoFocus
-              value={amountStr}
-              onChangeText={(val) => {
-                setAmountStr(val.replace(/[^0-9.]/g, ''));
+        <View style={styles.chipsRow}>
+          {canSettleCounterBalance && counterBalance > 0 ? (
+            <TouchableOpacity
+              style={[styles.quickChip, { borderColor: `${accent}55`, backgroundColor: `${accent}16` }]}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                setAmountStr(String(Math.round(counterBalance * 100) / 100));
                 if (error) setError('');
               }}
+              accessibilityRole="button"
+              accessibilityLabel={`Fill exact balance ${formatCurrency(counterBalance, currencyCode)}`}
+            >
+              <Text style={[styles.quickChipText, { color: accent }]}>
+                Settle {formatCurrency(counterBalance, currencyCode)}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+          {PRESET_AMOUNTS.map((preset) => (
+            <TouchableOpacity
+              key={preset}
+              style={styles.quickChip}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                const cur = Number(amountStr) || 0;
+                setAmountStr(String(cur + preset));
+                if (error) setError('');
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={`Add ${preset}`}
+            >
+              <Text style={styles.quickChipText}>+{preset}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        <TextInput
+          ref={notesRef}
+          style={styles.notesInput}
+          placeholder="Reason or note (optional, e.g. Dinner, Rent, UPI)"
+          placeholderTextColor={colors.text.muted}
+          returnKeyType="done"
+          value={notes}
+          onChangeText={setNotes}
+          onSubmitEditing={handleConfirm}
+          accessibilityLabel="Reason or note"
+        />
+
+        {direction === 'gave' && canSettleCounterBalance && intent === 'settle_first' ? (
+          <View style={styles.spendingToggleRow}>
+            <View style={styles.spendingToggleTextWrap}>
+              <Text style={styles.spendingToggleTitle}>Log repayment in Daily Spending</Text>
+              <Text style={styles.spendingToggleSub}>Tracks debt repayment under Debt & EMI</Text>
+            </View>
+            <Switch
+              value={logToSpending}
+              onValueChange={setLogToSpending}
+              accessibilityLabel="Log repayment in Daily Spending"
+              trackColor={{
+                false: isDark ? 'rgba(255,255,255,0.12)' : '#CBD5E1',
+                true: colors.accent.green,
+              }}
+              thumbColor="#FFFFFF"
             />
           </View>
-          {error ? <Text style={styles.errorText}>{error}</Text> : null}
+        ) : null}
 
-          <View style={styles.chipsRow}>
-            {canSettleCounterBalance && counterBalance > 0 ? (
-              <TouchableOpacity
-                style={[styles.quickChip, { borderColor: `${accent}55`, backgroundColor: `${accent}16` }]}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  setAmountStr(String(Math.round(counterBalance * 100) / 100));
-                }}
-              >
-                <Text style={[styles.quickChipText, { color: accent }]}>
-                  Settle {formatCurrency(counterBalance, currencyCode)}
-                </Text>
-              </TouchableOpacity>
-            ) : null}
-            {[100, 500, 1000, 2000].map((preset) => (
-              <TouchableOpacity
-                key={preset}
-                style={styles.quickChip}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  const cur = Number(amountStr) || 0;
-                  setAmountStr(String(cur + preset));
-                }}
-              >
-                <Text style={styles.quickChipText}>+{preset}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-
-          <TextInput
-            style={styles.notesInput}
-            placeholder="Reason or note (optional, e.g. Dinner, Rent, UPI)"
-            placeholderTextColor={colors.text.muted}
-            value={notes}
-            onChangeText={setNotes}
-          />
-
-          {direction === 'gave' && canSettleCounterBalance && intent === 'settle_first' ? (
-            <View style={styles.spendingToggleRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.spendingToggleTitle}>Log repayment in Daily Spending</Text>
-                <Text style={styles.spendingToggleSub}>Tracks debt repayment under Debt & EMI</Text>
-              </View>
-              <Switch
-                value={logToSpending}
-                onValueChange={setLogToSpending}
-                trackColor={{
-                  false: isDark ? 'rgba(255,255,255,0.12)' : '#CBD5E1',
-                  true: colors.accent.green,
-                }}
-                thumbColor="#FFFFFF"
-              />
-            </View>
-          ) : null}
-
-          <TouchableOpacity
-            style={[styles.submitBtn, { backgroundColor: accent }, saving && { opacity: 0.65 }]}
-            onPress={handleConfirm}
-            disabled={saving}
-            activeOpacity={0.85}
-          >
+        <GlassButton
+          title={saving ? 'Saving...' : direction === 'gave' ? 'Save You Gave' : 'Save You Got'}
+          variant={direction === 'gave' ? 'danger' : 'primary'}
+          size="large"
+          loading={saving}
+          onPress={handleConfirm}
+          leftIcon={
             <Ionicons
               name={direction === 'gave' ? 'arrow-up-circle-outline' : 'arrow-down-circle-outline'}
               size={19}
-              color="#FFFFFF"
+              color={direction === 'gave' ? colors.accent.red : '#FFFFFF'}
             />
-            <Text style={styles.submitBtnText}>
-              {saving ? 'Saving...' : direction === 'gave' ? 'Save You Gave' : 'Save You Got'}
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-    </Modal>
+          }
+          style={undefined}
+          gradientColors={
+            direction === 'got' ? [colors.accent.green, colors.accent.green] : undefined
+          }
+        />
+      </ScrollView>
+    </MotionSheet>
   );
 };
 
 const getStyles = (colors: any, isDark: boolean) =>
   StyleSheet.create({
-    overlay: {
-      flex: 1,
-      justifyContent: 'flex-end',
-      backgroundColor: 'rgba(0, 0, 0, 0.7)',
-    },
-    backdrop: {
-      ...StyleSheet.absoluteFillObject,
-    },
-    sheet: {
-      backgroundColor: colors.background.primary,
-      borderTopLeftRadius: 28,
-      borderTopRightRadius: 28,
+    sheetPadding: {
       paddingHorizontal: 18,
-      paddingTop: 12,
-      borderTopWidth: 1,
-      borderColor: colors.glass.cardBorder,
-      gap: 12,
     },
-    handle: {
-      width: 40,
-      height: 4,
-      borderRadius: 2,
-      backgroundColor: isDark ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.18)',
-      alignSelf: 'center',
-      marginBottom: 4,
+    scrollContent: {
+      gap: 12,
+      paddingBottom: 4,
     },
     header: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: 10,
+    },
+    headerTextWrap: {
+      flex: 1,
     },
     title: {
       fontSize: 17,
@@ -292,28 +379,41 @@ const getStyles = (colors: any, isDark: boolean) =>
       height: 34,
       borderRadius: 17,
       backgroundColor: colors.glass.card,
+      borderWidth: 1,
+      borderColor: colors.glass.cardBorder,
       alignItems: 'center',
       justifyContent: 'center',
     },
     intentRow: {
       flexDirection: 'row',
-      gap: 8,
+      position: 'relative',
       padding: 4,
       borderRadius: 12,
       backgroundColor: colors.glass.card,
       borderWidth: 1,
       borderColor: colors.glass.cardBorder,
     },
+    intentCapsule: {
+      position: 'absolute',
+      left: 4,
+      top: 4,
+      bottom: 4,
+      borderRadius: 9,
+    },
     intentPill: {
       flex: 1,
-      paddingVertical: 8,
+      paddingVertical: 9,
       borderRadius: 9,
       alignItems: 'center',
+      zIndex: 1,
     },
     intentText: {
       color: colors.text.secondary,
       fontSize: 12,
       fontWeight: '700',
+    },
+    intentTextActive: {
+      color: '#FFFFFF',
     },
     amountInputWrap: {
       flexDirection: 'row',
@@ -349,7 +449,7 @@ const getStyles = (colors: any, isDark: boolean) =>
     },
     quickChip: {
       paddingHorizontal: 11,
-      paddingVertical: 6,
+      paddingVertical: 7,
       borderRadius: 10,
       backgroundColor: colors.glass.card,
       borderWidth: 1,
@@ -359,6 +459,7 @@ const getStyles = (colors: any, isDark: boolean) =>
       color: colors.text.secondary,
       fontSize: 12,
       fontWeight: '700',
+      fontVariant: ['tabular-nums'],
     },
     notesInput: {
       backgroundColor: colors.glass.card,
@@ -381,6 +482,9 @@ const getStyles = (colors: any, isDark: boolean) =>
       paddingHorizontal: 12,
       paddingVertical: 10,
     },
+    spendingToggleTextWrap: {
+      flex: 1,
+    },
     spendingToggleTitle: {
       color: colors.text.primary,
       fontSize: 12.5,
@@ -390,19 +494,5 @@ const getStyles = (colors: any, isDark: boolean) =>
       color: colors.text.muted,
       fontSize: 11,
       marginTop: 1,
-    },
-    submitBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 8,
-      paddingVertical: 14,
-      borderRadius: 16,
-      marginTop: 2,
-    },
-    submitBtnText: {
-      color: '#FFFFFF',
-      fontSize: 15,
-      fontWeight: '800',
     },
   });

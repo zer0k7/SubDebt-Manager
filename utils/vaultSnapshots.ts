@@ -1,6 +1,5 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
-import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import { storage } from '../storage/mmkv';
 import { STORAGE_KEYS } from '../storage/keys';
@@ -507,30 +506,6 @@ export const checkAndRunScheduledSnapshot = async (): Promise<boolean> => {
       }
 
       const cloudRes = await runDailyCloudBackupIfDue();
-
-      if (cloudRes.uploaded) {
-        try {
-          await Notifications.scheduleNotificationAsync({
-            content: {
-              title: 'Cloud Backup Complete',
-              body: `Daily backup synced to ${cloudRes.providerName || 'your cloud account'}.`,
-              sound: false,
-            },
-            trigger: null,
-          });
-        } catch {}
-      } else if (localDidRun && publicSaved) {
-        try {
-          await Notifications.scheduleNotificationAsync({
-            content: {
-              title: 'Device Folder Backup Saved',
-              body: `Daily snapshot saved to ${publicFolderName || 'linked device folder'}.`,
-              sound: false,
-            },
-            trigger: null,
-          });
-        } catch {}
-      }
 
       return localDidRun || cloudRes.uploaded;
     } catch (error) {

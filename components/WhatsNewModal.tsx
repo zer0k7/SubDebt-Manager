@@ -28,34 +28,34 @@ export const WhatsNewModal: React.FC<WhatsNewModalProps> = ({ visible, onDismiss
 
   const features = [
     {
-      icon: 'people-outline',
+      icon: 'notifications-off-outline',
       color: '#10B981',
-      title: 'People Ledger Passbooks',
-      desc: 'Group all Borrowed and Lent entries under each contact with net payable or receivable balances and running entry history.',
+      title: 'Quiet Offline Reminders',
+      desc: 'Replaced repeating daily alerts and duplicates with one-shot local scheduling that fires only for real due dates and budget crossings.',
     },
     {
-      icon: 'analytics-outline',
+      icon: 'flash-outline',
       color: '#38BDF8',
-      title: 'Interactive Balance Timeline Graph',
-      desc: 'Track how balances changed across every payment and loan, tap points to inspect dates, and compare total gave versus got.',
+      title: 'Bills, Recharges & Per-Item Controls',
+      desc: 'Add bills or 28-day prepaid recharges with cutoff times and explicit Off, Same day, 1 day before, Both, or Custom reminder options.',
     },
     {
-      icon: 'swap-vertical-outline',
-      color: '#F59E0B',
-      title: 'Quick Settle & Reminder Dates',
-      desc: 'Use one tap You Gave and You Got actions with automatic FIFO debt settlement, recent contact autofill, and direct due date reminders.',
-    },
-    {
-      icon: 'albums-outline',
-      color: '#0D9488',
-      title: 'Fixed Floating Tab Capsule',
-      desc: 'Fixed bottom tab highlight alignment across all five tabs and added smooth spring and icon transitions.',
-    },
-    {
-      icon: 'cloud-done-outline',
+      icon: 'shield-checkmark-outline',
       color: '#8B5CF6',
-      title: 'Reliable Ledger Backup Sync',
-      desc: 'All person ledger entries and settlements await disk persistence and sync automatically across local snapshots and cloud backups.',
+      title: 'Private Previews & Diagnostics',
+      desc: 'Notification text hides names and amounts by default, adds tap navigation through app lock, and includes upcoming, test, and repair tools in Settings.',
+    },
+    {
+      icon: 'pie-chart-outline',
+      color: '#F59E0B',
+      title: 'Once-Per-Month Budget Alerts',
+      desc: 'Monthly spending alerts fire only at 80% and 100% crossings, with optional category budget alerts off by default.',
+    },
+    {
+      icon: 'people-outline',
+      color: '#0D9488',
+      title: 'Contact Picker & Smooth Sheets',
+      desc: 'Select phonebook contacts directly in People Ledger, Debts, and Credits with refined motion sheets and updated transitions.',
     },
   ];
 
@@ -72,11 +72,11 @@ export const WhatsNewModal: React.FC<WhatsNewModalProps> = ({ visible, onDismiss
               />
             </View>
             <View style={styles.versionBadge}>
-              <Text style={styles.versionBadgeText}>WHAT IS NEW IN v2.24.0</Text>
+              <Text style={styles.versionBadgeText}>WHAT IS NEW IN v2.25.0</Text>
             </View>
-            <Text style={styles.heroTitle}>People Ledger & Smooth Nav</Text>
+            <Text style={styles.heroTitle}>Rebuilt Offline Reminders</Text>
             <Text style={styles.heroSubtitle}>
-              Unified contact passbooks with interactive balance graphs, quick settlements, and a properly aligned floating navigation bar.
+              Event-based local reminders for bills, recharges, renewals, debts, credits, and budgets, plus smoother People Ledger contact workflows.
             </Text>
           </View>
 

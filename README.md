@@ -97,7 +97,7 @@ Track liquid bank reserves, recurring subscriptions, bilateral credit/debt ledge
 
 1. **Flexible Billing Intervals:** Configure recurring commitments across weekly, monthly, quarterly, semi-annual, and yearly schedules.
 2. **Renewal Projections & Burn Rate:** Real-time countdowns indicating days remaining until subsequent charges, alongside normalized monthly burn rate aggregations.
-3. **On-Device Push Notifications:** Local scheduling alerts you prior to renewals without connecting to external messaging servers or cloud relay services.
+3. **On-Device Local Reminders:** Quiet, one-shot local scheduling alerts you for real bills, recharges, renewals, due dates, and monthly budget thresholds without external messaging servers or daily filler spam.
 4. **Subscription Catalog:** Fast presets for popular streaming platforms, productivity suites, developer tooling, and cloud subscriptions.
 
 ### Debt & Credit Ledger

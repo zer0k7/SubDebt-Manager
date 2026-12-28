@@ -16,6 +16,10 @@ import { useCurrency } from '../../hooks/useCurrency';
 import { formatShortDate } from '../../utils/dateHelpers';
 import { getCurrencyByCode } from '../../constants/currencies';
 import { ContactSuggestionsStrip } from '../../components/owed/ContactSuggestionsStrip';
+import { pickDeviceContact } from '../../utils/contactPicker';
+import { ItemReminderControls } from '../../components/notifications/ItemReminderControls';
+import { DEFAULT_REMINDER_OFFSETS_CREDIT } from '../../constants/notifications';
+import { getCalendarDateFromMs, getDeviceTimeZone, toDateKey } from '../../utils/notificationDate';
 
 export default function AddCreditModal() {
   const { colors } = useTheme();
@@ -35,7 +39,21 @@ export default function AddCreditModal() {
   const [showLentPicker, setShowLentPicker] = useState(false);
   const [showReturnPicker, setShowReturnPicker] = useState(false);
   const [hasReturnDate, setHasReturnDate] = useState(false);
+  const [reminderDays, setReminderDays] = useState<number[]>(DEFAULT_REMINDER_OFFSETS_CREDIT);
+  const [reminderEnabled, setReminderEnabled] = useState(true);
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  const handlePickContact = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const result = await pickDeviceContact();
+    if (result.status === 'selected') {
+      setPersonName(result.contact.name);
+      if (result.contact.phoneNumber) setPhoneNumber(result.contact.phoneNumber);
+      setErrors((prev) => ({ ...prev, personName: '' }));
+    } else if (result.status !== 'cancelled') {
+      setErrors((prev) => ({ ...prev, personName: result.message }));
+    }
+  };
 
   const validate = () => {
     const e: Record<string, string> = {};
@@ -58,10 +76,14 @@ export default function AddCreditModal() {
       amount: Number(amount),
       currency,
       purpose: purpose.trim() || undefined,
-      lentDate: lentDate.toISOString(),
-      expectedReturnDate: expectedReturnDate?.toISOString(),
+      lentDate: toDateKey(getCalendarDateFromMs(lentDate.getTime(), getDeviceTimeZone())),
+      expectedReturnDate: expectedReturnDate
+        ? toDateKey(getCalendarDateFromMs(expectedReturnDate.getTime(), getDeviceTimeZone()))
+        : undefined,
       notes: notes.trim() || undefined,
       isReturned: false,
+      reminderDaysBefore: reminderDays,
+      reminderEnabled,
     });
     router.back();
   };
@@ -78,6 +100,15 @@ export default function AddCreditModal() {
       </View>
       <FormScrollView contentContainerStyle={styles.content}>
           <GlassInput label="Person Name" placeholder="Who did you give money to?" value={personName} onChangeText={setPersonName} error={errors.personName} />
+          <TouchableOpacity
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1, borderColor: colors.accent.alpha(0.35), backgroundColor: colors.accent.alpha(0.1), marginTop: -6, marginBottom: 10 }}
+            onPress={handlePickContact}
+            accessibilityRole="button"
+            accessibilityLabel="Pick contact from phonebook"
+          >
+            <Ionicons name="book-outline" size={14} color={colors.accent.blue} />
+            <Text style={{ color: colors.accent.blue, fontSize: 12, fontWeight: '700' }}>Pick from Phonebook</Text>
+          </TouchableOpacity>
           <ContactSuggestionsStrip
             query={personName}
             onSelectContact={(name, phone) => {
@@ -86,7 +117,7 @@ export default function AddCreditModal() {
             }}
           />
           <GlassInput label="Phone (Optional)" placeholder="Contact number" value={phoneNumber} onChangeText={setPhoneNumber} keyboardType="phone-pad" />
-          <GlassInput label="Amount (₹)" placeholder="0.00" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" error={errors.amount} />
+          <GlassInput label={`Amount (${getCurrencyByCode(currency).symbol})`} placeholder="0.00" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" error={errors.amount} />
           <GlassInput label="Purpose (Optional)" placeholder="Why did you give this money?" value={purpose} onChangeText={setPurpose} />
           <Text style={styles.sectionLabel}>Dates</Text>
           <TouchableOpacity style={styles.dateRow} onPress={() => setShowLentPicker(true)}>
@@ -101,11 +132,23 @@ export default function AddCreditModal() {
             </TouchableOpacity>
           </View>
           {hasReturnDate && (
-            <TouchableOpacity style={[styles.dateRow, errors.expectedReturnDate && {borderColor: colors.accent.red}]} onPress={() => setShowReturnPicker(true)}>
-              <Ionicons name="calendar-outline" size={18} color={colors.accent.green} />
-              <Text style={styles.dateLabel}>Expected Return</Text>
-              <Text style={styles.dateValue}>{expectedReturnDate ? formatShortDate(expectedReturnDate) : 'Select'}</Text>
-            </TouchableOpacity>
+            <>
+              <TouchableOpacity style={[styles.dateRow, errors.expectedReturnDate && {borderColor: colors.accent.red}]} onPress={() => setShowReturnPicker(true)}>
+                <Ionicons name="calendar-outline" size={18} color={colors.accent.green} />
+                <Text style={styles.dateLabel}>Expected Return</Text>
+                <Text style={styles.dateValue}>{expectedReturnDate ? formatShortDate(expectedReturnDate) : 'Select'}</Text>
+              </TouchableOpacity>
+              <ItemReminderControls
+                kind="credit"
+                targetDate={expectedReturnDate ? toDateKey(getCalendarDateFromMs(expectedReturnDate.getTime(), getDeviceTimeZone())) : null}
+                reminderDays={reminderDays}
+                reminderEnabled={reminderEnabled}
+                onChange={(nextOffsets, nextEnabled) => {
+                  setReminderDays(nextOffsets);
+                  setReminderEnabled(nextEnabled);
+                }}
+              />
+            </>
           )}
           {errors.expectedReturnDate && <Text style={styles.err}>{errors.expectedReturnDate}</Text>}
           <GlassInput label="Notes (Optional)" placeholder="Additional details..." value={notes} onChangeText={setNotes} multiline numberOfLines={3} />

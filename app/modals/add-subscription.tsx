@@ -21,6 +21,20 @@ import { useCurrency } from '../../hooks/useCurrency';
 import { formatShortDate } from '../../utils/dateHelpers';
 import { SUBSCRIPTION_PRESETS, SubscriptionPreset } from '../../constants/subscriptionPresets';
 import { IconKey } from '../../utils/subscriptionIcons';
+import { ItemReminderControls } from '../../components/notifications/ItemReminderControls';
+import { SubscriptionKind } from '../../types/notifications';
+import {
+  DEFAULT_REMINDER_OFFSETS_BILL,
+  DEFAULT_REMINDER_OFFSETS_RECHARGE,
+  DEFAULT_REMINDER_OFFSETS_SUBSCRIPTION,
+} from '../../constants/notifications';
+import { addCalendarDays, getCalendarDateFromMs, getDeviceTimeZone, toDateKey } from '../../utils/notificationDate';
+
+const kindOptions: { key: SubscriptionKind; label: string; icon: string }[] = [
+  { key: 'subscription', label: 'Subscription', icon: 'card-outline' },
+  { key: 'bill', label: 'Bill', icon: 'document-text-outline' },
+  { key: 'recharge', label: 'Recharge', icon: 'flash-outline' },
+];
 
 const billingCycles: { key: BillingCycle; label: string }[] = [
   { key: 'monthly', label: 'Monthly' },
@@ -35,13 +49,6 @@ const categories = [
 ];
 
 const paymentMethods = ['UPI', 'Card', 'Net Banking', 'Auto-Debit', 'PayPal', 'Cash'];
-
-const reminderOptions = [
-  { label: 'Same Day', days: 0 },
-  { label: '1 Day Before', days: 1 },
-  { label: '3 Days Before', days: 3 },
-  { label: '7 Days Before', days: 7 },
-];
 
 export default function AddSubscriptionModal() {
   const { colors, isDark } = useTheme();
@@ -77,20 +84,54 @@ export default function AddSubscriptionModal() {
   const [sharedWithCount, setSharedWithCount] = useState('2');
   const [myShareAmount, setMyShareAmount] = useState('');
 
-  // Payment method & Reminders
+  const [itemKind, setItemKind] = useState<SubscriptionKind>('subscription');
+  const [customCycleDays, setCustomCycleDays] = useState('28');
+  const [isOneOff, setIsOneOff] = useState(false);
+  const [trialAutoCharge, setTrialAutoCharge] = useState(false);
+  const [cutoffTime, setCutoffTime] = useState('');
+  const [reminderEnabled, setReminderEnabled] = useState(true);
   const [paymentMethod, setPaymentMethod] = useState('Card');
-  const [reminderDays, setReminderDays] = useState<number[]>([1, 3]);
+  const [reminderDays, setReminderDays] = useState<number[]>(DEFAULT_REMINDER_OFFSETS_SUBSCRIPTION);
 
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  // Auto-adjust expiry date on billing cycle change
+  const handleKindChange = (nextKind: SubscriptionKind) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setItemKind(nextKind);
+    if (nextKind === 'recharge') {
+      setCategory('Recharges');
+      setBillingCycle('custom');
+      setCustomCycleDays('28');
+      setIsOneOff(false);
+      setReminderDays(DEFAULT_REMINDER_OFFSETS_RECHARGE);
+      setReminderEnabled(true);
+      const startCal = getCalendarDateFromMs(startDate.getTime(), getDeviceTimeZone());
+      const expCal = addCalendarDays(startCal, 28);
+      setExpiryDate(new Date(`${toDateKey(expCal)}T12:00:00`));
+    } else if (nextKind === 'bill') {
+      setCategory('Utilities');
+      setReminderDays(DEFAULT_REMINDER_OFFSETS_BILL);
+      setReminderEnabled(true);
+    } else {
+      setIsOneOff(false);
+      setReminderDays(DEFAULT_REMINDER_OFFSETS_SUBSCRIPTION);
+      setReminderEnabled(true);
+    }
+  };
+
   const handleCycleChange = (cycle: BillingCycle) => {
     setBillingCycle(cycle);
     const next = new Date(startDate.getTime());
     if (cycle === 'weekly') next.setDate(next.getDate() + 7);
     else if (cycle === 'monthly') next.setMonth(next.getMonth() + 1);
     else if (cycle === 'yearly') next.setFullYear(next.getFullYear() + 1);
-    else next.setDate(next.getDate() + 30);
+    else {
+      const days = Math.max(1, parseInt(customCycleDays, 10) || 28);
+      const startCal = getCalendarDateFromMs(startDate.getTime(), getDeviceTimeZone());
+      const expCal = addCalendarDays(startCal, days);
+      setExpiryDate(new Date(`${toDateKey(expCal)}T12:00:00`));
+      return;
+    }
     setExpiryDate(next);
   };
 
@@ -124,15 +165,6 @@ export default function AddSubscriptionModal() {
     }
   };
 
-  const toggleReminderDay = (day: number) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    if (reminderDays.includes(day)) {
-      setReminderDays(reminderDays.filter(d => d !== day));
-    } else {
-      setReminderDays([...reminderDays, day].sort((a, b) => a - b));
-    }
-  };
-
   const validate = () => {
     const e: Record<string, string> = {};
     if (!name.trim()) e.name = 'Name is required';
@@ -153,26 +185,35 @@ export default function AddSubscriptionModal() {
     const totalAmt = Number(amount);
     const myShare = isShared && myShareAmount ? Number(myShareAmount) : totalAmt;
 
+    const parsedCustomDays = billingCycle === 'custom' ? Math.max(1, parseInt(customCycleDays, 10) || 28) : undefined;
     await addSubscription({
       name: name.trim(),
+      kind: itemKind,
       description: description.trim() || undefined,
       amount: totalAmt,
       currency,
       billingCycle,
-      startDate: startDate.toISOString(),
-      expiryDate: expiryDate.toISOString(),
+      customCycleDays: parsedCustomDays,
+      isOneOff: itemKind === 'bill' ? isOneOff : false,
+      startDate: toDateKey(getCalendarDateFromMs(startDate.getTime(), getDeviceTimeZone())),
+      expiryDate: toDateKey(getCalendarDateFromMs(expiryDate.getTime(), getDeviceTimeZone())),
       category: category || undefined,
       color: customColor,
       iconKey,
       isActive: true,
       isTrial,
-      trialEndDate: isTrial ? trialEndDate.toISOString() : undefined,
+      trialEndDate: isTrial
+        ? toDateKey(getCalendarDateFromMs(trialEndDate.getTime(), getDeviceTimeZone()))
+        : undefined,
+      trialAutoCharge: isTrial ? trialAutoCharge : undefined,
+      cutoffTime: cutoffTime.trim() || undefined,
       isShared,
       totalPlanAmount: isShared ? totalAmt : undefined,
       myShareAmount: isShared ? myShare : undefined,
       sharedWithCount: isShared ? parseInt(sharedWithCount, 10) || 2 : undefined,
       paymentMethod,
-      reminderDaysBefore: reminderDays.length > 0 ? reminderDays : [1],
+      reminderDaysBefore: reminderDays,
+      reminderEnabled,
     });
 
     router.back();
@@ -192,8 +233,22 @@ export default function AddSubscriptionModal() {
 
       <FormScrollView contentContainerStyle={styles.content}>
           
-          {/* Quick 1-Tap Popular Presets */}
-          <Text style={styles.sectionLabel}>⚡ Popular Presets</Text>
+          <Text style={styles.sectionLabel}>Type</Text>
+          <View style={styles.chipRow}>
+            {kindOptions.map((opt) => (
+              <TouchableOpacity
+                key={opt.key}
+                style={[styles.chip, itemKind === opt.key && styles.chipActive]}
+                onPress={() => handleKindChange(opt.key)}
+              >
+                <Text style={[styles.chipText, itemKind === opt.key && styles.chipTextActive]}>
+                  {opt.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          <Text style={styles.sectionLabel}>Popular Presets</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.presetRow}>
             {SUBSCRIPTION_PRESETS.slice(0, 10).map((preset) => (
               <TouchableOpacity
@@ -279,7 +334,42 @@ export default function AddSubscriptionModal() {
             ))}
           </View>
 
-          {/* Category */}
+          {billingCycle === 'custom' && (
+            <GlassInput
+              label="Validity Days (e.g. 28 for prepaid)"
+              placeholder="28"
+              value={customCycleDays}
+              onChangeText={(txt) => {
+                const digits = txt.replace(/[^0-9]/g, '');
+                setCustomCycleDays(digits);
+                const num = parseInt(digits, 10);
+                if (Number.isFinite(num) && num >= 1) {
+                  const startCal = getCalendarDateFromMs(startDate.getTime(), getDeviceTimeZone());
+                  const expCal = addCalendarDays(startCal, num);
+                  setExpiryDate(new Date(`${toDateKey(expCal)}T12:00:00`));
+                }
+              }}
+              keyboardType="number-pad"
+            />
+          )}
+
+          {itemKind === 'bill' && (
+            <View style={styles.switchCard}>
+              <View style={styles.switchLeft}>
+                <Ionicons name="checkmark-done-outline" size={20} color={colors.accent.blue} />
+                <View>
+                  <Text style={styles.switchTitle}>One-off bill</Text>
+                  <Text style={styles.switchSubtitle}>Complete without creating another cycle</Text>
+                </View>
+              </View>
+              <Switch
+                value={isOneOff}
+                onValueChange={setIsOneOff}
+                trackColor={{ false: colors.glass.cardBorder, true: colors.accent.blue }}
+              />
+            </View>
+          )}
+
           <Text style={styles.sectionLabel}>Category</Text>
           <View style={styles.chipRow}>
             {categories.map((cat) => (
@@ -318,11 +408,27 @@ export default function AddSubscriptionModal() {
           </View>
 
           {isTrial && (
-            <TouchableOpacity style={styles.dateRow} onPress={() => setShowTrialEndPicker(true)}>
-              <Ionicons name="hourglass-outline" size={18} color="#FFA726" />
-              <Text style={styles.dateLabel}>Trial End Date</Text>
-              <Text style={[styles.dateValue, { color: '#FFA726' }]}>{formatShortDate(trialEndDate)}</Text>
-            </TouchableOpacity>
+            <>
+              <TouchableOpacity style={styles.dateRow} onPress={() => setShowTrialEndPicker(true)}>
+                <Ionicons name="hourglass-outline" size={18} color="#FFA726" />
+                <Text style={styles.dateLabel}>Trial End Date</Text>
+                <Text style={[styles.dateValue, { color: '#FFA726' }]}>{formatShortDate(trialEndDate)}</Text>
+              </TouchableOpacity>
+              <View style={styles.switchCard}>
+                <View style={styles.switchLeft}>
+                  <Ionicons name="card-outline" size={18} color="#FFA726" />
+                  <View>
+                    <Text style={styles.switchTitle}>Auto-charges after trial</Text>
+                    <Text style={styles.switchSubtitle}>Show renewal amount in detailed reminder</Text>
+                  </View>
+                </View>
+                <Switch
+                  value={trialAutoCharge}
+                  onValueChange={setTrialAutoCharge}
+                  trackColor={{ false: colors.glass.cardBorder, true: '#FFA726' }}
+                />
+              </View>
+            </>
           )}
 
           {/* Shared / Family Plan Split Toggle */}
@@ -392,24 +498,23 @@ export default function AddSubscriptionModal() {
             ))}
           </View>
 
-          {/* Multi-Stage Reminders */}
-          <Text style={styles.sectionLabel}>Renewal Reminders 🔔</Text>
-          <View style={styles.chipRow}>
-            {reminderOptions.map((opt) => {
-              const isSelected = reminderDays.includes(opt.days);
-              return (
-                <TouchableOpacity
-                  key={opt.days}
-                  style={[styles.chip, styles.chipSmall, isSelected && styles.chipActive]}
-                  onPress={() => toggleReminderDay(opt.days)}
-                >
-                  <Text style={[styles.chipText, styles.chipTextSmall, isSelected && styles.chipTextActive]}>
-                    {opt.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
+          <ItemReminderControls
+            kind={itemKind}
+            targetDate={toDateKey(
+              getCalendarDateFromMs((isTrial ? trialEndDate : expiryDate).getTime(), getDeviceTimeZone())
+            )}
+            reminderDays={reminderDays}
+            reminderEnabled={reminderEnabled}
+            onChange={(nextOffsets, nextEnabled) => {
+              setReminderDays(nextOffsets);
+              setReminderEnabled(nextEnabled);
+            }}
+            isTrial={isTrial}
+            cutoffTime={cutoffTime}
+            onCutoffTimeChange={setCutoffTime}
+            showCutoffInput={isTrial || itemKind === 'bill' || itemKind === 'recharge'}
+            label={itemKind === 'bill' ? 'Bill Reminders' : itemKind === 'recharge' ? 'Expiry Reminders' : 'Renewal Reminders'}
+          />
 
           {/* Dates */}
           <Text style={styles.sectionLabel}>Billing Dates</Text>

@@ -1,8 +1,13 @@
-import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Platform, Animated, LayoutChangeEvent } from 'react-native';
-import Reanimated, {
+import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  LayoutChangeEvent,
+  Platform,
+  StyleSheet,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import Animated, {
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withSpring,
   withTiming,
@@ -11,8 +16,10 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useTheme } from '../hooks/useTheme';
+import { MOTION_DISTANCES, MOTION_DURATIONS, MOTION_SPRINGS } from '../constants/motion';
 import { FLOATING_NAV_METRICS } from '../constants/navigation';
+import { useMotionConfig } from '../hooks/useMotionConfig';
+import { useTheme } from '../hooks/useTheme';
 import { NavSlotRect, SlidingNavCapsule } from './SlidingNavCapsule';
 
 interface TabConfig {
@@ -53,7 +60,7 @@ const NavTabButton = memo(function NavTabButton({
   onPress,
   onSlotLayout,
 }: NavTabButtonProps) {
-  const reduceMotion = useReducedMotion();
+  const { reduceMotion } = useMotionConfig();
   const focusProgress = useSharedValue(isFocused ? 1 : 0);
   const pressScale = useSharedValue(1);
 
@@ -84,7 +91,7 @@ const NavTabButton = memo(function NavTabButton({
       onPress={onPress}
       onPressIn={() => {
         if (!reduceMotion) {
-          pressScale.value = withTiming(0.92, { duration: 75 });
+          pressScale.value = withTiming(0.92, { duration: MOTION_DURATIONS.pressIn });
         }
       }}
       onPressOut={() => {
@@ -94,17 +101,18 @@ const NavTabButton = memo(function NavTabButton({
       }}
       activeOpacity={0.9}
       accessibilityRole="tab"
+      accessibilityLabel={tabConfig.label}
       accessibilityState={{ selected: isFocused }}
     >
       <View style={tabStyles.tabContent}>
-        <Reanimated.View style={iconAnimatedStyle}>
+        <Animated.View style={iconAnimatedStyle}>
           <Ionicons
             name={(isFocused ? tabConfig.activeIcon : tabConfig.icon) as any}
             size={21}
             color={isFocused ? activeColor : inactiveColor}
           />
-        </Reanimated.View>
-        <Reanimated.Text
+        </Animated.View>
+        <Animated.Text
           style={[
             tabStyles.label,
             { color: isFocused ? activeColor : inactiveColor },
@@ -114,7 +122,7 @@ const NavTabButton = memo(function NavTabButton({
           numberOfLines={1}
         >
           {tabConfig.label}
-        </Reanimated.Text>
+        </Animated.Text>
       </View>
     </TouchableOpacity>
   );
@@ -122,7 +130,7 @@ const NavTabButton = memo(function NavTabButton({
 
 export const FloatingNavBar: React.FC<CustomTabBarProps> = ({ state, navigation }) => {
   const { colors, isDark } = useTheme();
-  const styles = getStyles(colors, isDark);
+  const styles = getStyles(isDark);
   const insets = useSafeAreaInsets();
   const [trackWidth, setTrackWidth] = useState(0);
   const [slotRects, setSlotRects] = useState<Record<string, NavSlotRect>>({});
@@ -160,7 +168,10 @@ export const FloatingNavBar: React.FC<CustomTabBarProps> = ({ state, navigation 
   }, []);
 
   return (
-    <View style={[styles.container, { bottom: insets.bottom > 0 ? insets.bottom + 10 : 24 }]}>
+    <View
+      style={[styles.container, { bottom: insets.bottom > 0 ? insets.bottom + 10 : 24 }]}
+      accessibilityRole="tablist"
+    >
       <View style={styles.inner}>
         <View style={styles.track} onLayout={handleTrackLayout}>
           <SlidingNavCapsule
@@ -207,29 +218,34 @@ export const FloatingNavBar: React.FC<CustomTabBarProps> = ({ state, navigation 
   );
 };
 
-export const CenteredFAB: React.FC<{ onPress: () => void; isMenuOpen: boolean }> = ({ onPress, isMenuOpen }) => {
+export const CenteredFAB: React.FC<{ onPress: () => void; isMenuOpen: boolean }> = ({
+  onPress,
+  isMenuOpen,
+}) => {
   const { colors, isDark } = useTheme();
+  const { reduceMotion } = useMotionConfig();
   const insets = useSafeAreaInsets();
-  const rotation = useRef(new Animated.Value(0)).current;
-  const scale = useRef(new Animated.Value(1)).current;
+  const rotation = useSharedValue(isMenuOpen ? 1 : 0);
+  const scale = useSharedValue(1);
 
   useEffect(() => {
-    Animated.spring(rotation, {
-      toValue: isMenuOpen ? 1 : 0,
-      useNativeDriver: true,
-      friction: 7,
-      tension: 60,
-    }).start();
-  }, [isMenuOpen]);
+    const target = isMenuOpen ? 1 : 0;
+    if (reduceMotion) {
+      rotation.value = target;
+      return;
+    }
+    rotation.value = withSpring(target, MOTION_SPRINGS.fab);
+  }, [isMenuOpen, reduceMotion, rotation]);
 
-  const spin = rotation.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '135deg'] });
+  const fabAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [
+      { rotate: `${rotation.value * 135}deg` },
+      { scale: scale.value },
+    ],
+  }));
 
   const handlePress = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    Animated.sequence([
-      Animated.timing(scale, { toValue: 0.84, duration: 80, useNativeDriver: true }),
-      Animated.spring(scale, { toValue: 1, friction: 5, tension: 70, useNativeDriver: true }),
-    ]).start();
     onPress();
   };
 
@@ -242,16 +258,33 @@ export const CenteredFAB: React.FC<{ onPress: () => void; isMenuOpen: boolean }>
       style={[styles.fabWrapper, { bottom: fabBottom }]}
       activeOpacity={0.9}
       onPress={handlePress}
+      onPressIn={() => {
+        if (!reduceMotion) {
+          scale.value = withTiming(MOTION_DISTANCES.fabPressScale, {
+            duration: MOTION_DURATIONS.pressIn,
+          });
+        }
+      }}
+      onPressOut={() => {
+        if (!reduceMotion) {
+          scale.value = withSpring(1, MOTION_SPRINGS.press);
+        } else {
+          scale.value = 1;
+        }
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={isMenuOpen ? 'Close quick add menu' : 'Open quick add menu'}
+      accessibilityState={{ expanded: isMenuOpen }}
     >
       <Animated.View
         style={[
           styles.fab,
           {
             backgroundColor: isDark ? '#08080c' : '#FFFFFF',
-            transform: [{ rotate: spin }, { scale }],
             shadowColor: activeColor,
             borderColor: activeColor,
           },
+          fabAnimatedStyle,
         ]}
       >
         <Ionicons name="add" size={28} color={activeColor} />
@@ -284,37 +317,38 @@ const tabStyles = StyleSheet.create({
   },
 });
 
-const getStyles = (colors: any, isDark: boolean) => StyleSheet.create({
-  container: {
-    position: 'absolute',
-    left: 12,
-    right: 12,
-    height: FLOATING_NAV_METRICS.height,
-    borderRadius: FLOATING_NAV_METRICS.borderRadius,
-    backgroundColor: isDark ? 'rgba(10, 10, 14, 0.96)' : 'rgba(255, 255, 255, 0.98)',
-    borderWidth: 1,
-    borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.08)',
-    elevation: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: isDark ? 0.5 : 0.12,
-    shadowRadius: 16,
-    ...Platform.select({ android: { elevation: 24 } }),
-  },
-  inner: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: FLOATING_NAV_METRICS.horizontalPadding,
-  },
-  track: {
-    flex: 1,
-    height: '100%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    position: 'relative',
-  },
-});
+const getStyles = (isDark: boolean) =>
+  StyleSheet.create({
+    container: {
+      position: 'absolute',
+      left: 12,
+      right: 12,
+      height: FLOATING_NAV_METRICS.height,
+      borderRadius: FLOATING_NAV_METRICS.borderRadius,
+      backgroundColor: isDark ? 'rgba(10, 10, 14, 0.96)' : 'rgba(255, 255, 255, 0.98)',
+      borderWidth: 1,
+      borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.08)',
+      elevation: 20,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: isDark ? 0.5 : 0.12,
+      shadowRadius: 16,
+      ...Platform.select({ android: { elevation: 24 } }),
+    },
+    inner: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: FLOATING_NAV_METRICS.horizontalPadding,
+    },
+    track: {
+      flex: 1,
+      height: '100%',
+      flexDirection: 'row',
+      alignItems: 'center',
+      position: 'relative',
+    },
+  });
 
 const styles = StyleSheet.create({
   fabWrapper: {

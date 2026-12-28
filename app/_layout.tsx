@@ -12,7 +12,9 @@ SplashScreen.preventAutoHideAsync();
 import { StatusBar } from 'expo-status-bar';
 import { ThemeProvider, useTheme } from '../hooks/useTheme';
 import { AuthLockProvider } from '../context/AuthLockContext';
-import { registerForPushNotificationsAsync, rescheduleDailyReminder } from '../utils/notificationHelpers';
+import * as Notifications from 'expo-notifications';
+import { initNotificationSystem, syncNotifications } from '../utils/notificationHelpers';
+import { resolveNotificationTap } from '../utils/notificationRouting';
 import { authenticate } from '../utils/authHelpers';
 import { checkForUpdate, UpdateInfo } from '../utils/updateChecker';
 import { checkAndRunScheduledSnapshot } from '../utils/vaultSnapshots';
@@ -42,24 +44,72 @@ function AppLayout() {
     }
   };
 
+  const appStateRef = useRef<string>('active');
+  const authReadyRef = useRef<boolean>(false);
+  const showLockRef = useRef<boolean>(false);
+  const pendingTapRef = useRef<{ responseKey: string; data: Record<string, unknown> | null } | null>(null);
+
+  useEffect(() => {
+    authReadyRef.current = initialAuthDone && isAuthenticated && !showLockOverlay;
+    showLockRef.current = showLockOverlay;
+  }, [initialAuthDone, isAuthenticated, showLockOverlay]);
+
   useEffect(() => {
     initTelemetry();
     logEvent('app_started');
-    registerForPushNotificationsAsync();
-    rescheduleDailyReminder();
+    initNotificationSystem();
     handleAuth(false);
     registerDailyBackupBackgroundTask();
     checkAndRunScheduledSnapshot();
 
-    const subscription = AppState.addEventListener('change', nextAppState => {
-      if (nextAppState === 'active') {
+    Notifications.getLastNotificationResponseAsync()
+      .then((response) => {
+        if (response?.notification?.request) {
+          const req = response.notification.request;
+          pendingTapRef.current = {
+            responseKey: `${req.identifier}:${response.notification.date || 0}`,
+            data: (req.content?.data as Record<string, unknown> | undefined) ?? null,
+          };
+          Notifications.clearLastNotificationResponseAsync().catch(() => {});
+        }
+      })
+      .catch(() => {});
+
+    const responseSub = Notifications.addNotificationResponseReceivedListener((response) => {
+      if (response?.notification?.request) {
+        const req = response.notification.request;
+        pendingTapRef.current = {
+          responseKey: `${req.identifier}:${response.notification.date || 0}`,
+          data: (req.content?.data as Record<string, unknown> | undefined) ?? null,
+        };
+        if (authReadyRef.current) {
+          const pending = pendingTapRef.current;
+          pendingTapRef.current = null;
+          if (pending) {
+            resolveNotificationTap(pending, storage)
+              .then((dest) => {
+                if (dest) {
+                  router.push({ pathname: dest.pathname as any, params: dest.params });
+                }
+              })
+              .catch(() => {});
+          }
+        }
+      }
+    });
+
+    const subscription = AppState.addEventListener('change', (nextAppState) => {
+      const prev = appStateRef.current;
+      appStateRef.current = nextAppState;
+      if (prev === 'background' && nextAppState === 'active') {
         handleAuth(true);
         checkAndRunScheduledSnapshot();
-        rescheduleDailyReminder();
+        syncNotifications('app_resume');
       }
     });
 
     return () => {
+      responseSub.remove();
       subscription.remove();
     };
   }, []);
@@ -67,16 +117,43 @@ function AppLayout() {
   const router = useRouter();
 
   useEffect(() => {
+    if (!initialAuthDone || !isAuthenticated || showLockOverlay) return;
+    if (!pendingTapRef.current) return;
+    const pending = pendingTapRef.current;
+    pendingTapRef.current = null;
+    resolveNotificationTap(pending, storage)
+      .then((dest) => {
+        if (dest) {
+          setTimeout(() => {
+            router.push({ pathname: dest.pathname as any, params: dest.params });
+          }, 120);
+        }
+      })
+      .catch(() => {});
+  }, [initialAuthDone, isAuthenticated, showLockOverlay]);
+
+  useEffect(() => {
     if (!initialAuthDone || !isAuthenticated) return;
 
     const navigate = async () => {
       const hasSeen = await storage.getString(STORAGE_KEYS.HAS_SEEN_ONBOARDING);
       if (hasSeen === 'true') {
-        const defaultTab = await storage.getString('default_launch_tab');
-        const tab = defaultTab && ['home', 'subscriptions', 'owed', 'spending'].includes(defaultTab) 
-          ? defaultTab 
+        const defaultTab = await storage.getString(STORAGE_KEYS.DEFAULT_LAUNCH_TAB);
+        const tab = defaultTab && ['home', 'subscriptions', 'owed', 'spending'].includes(defaultTab)
+          ? defaultTab
           : 'home';
         router.replace(`/(tabs)/${tab}` as any);
+      }
+
+      if (pendingTapRef.current && !showLockRef.current) {
+        const pending = pendingTapRef.current;
+        pendingTapRef.current = null;
+        const dest = await resolveNotificationTap(pending, storage).catch(() => null);
+        if (dest) {
+          setTimeout(() => {
+            router.push({ pathname: dest.pathname as any, params: dest.params });
+          }, 120);
+        }
       }
 
       const info = await checkForUpdate();

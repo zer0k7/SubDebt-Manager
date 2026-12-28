@@ -1,32 +1,52 @@
-import { useTheme } from '../../hooks/useTheme';
-import React, { useState, useMemo, useCallback } from 'react';
-import { 
-  View, Text, StyleSheet, FlatList, TouchableOpacity, RefreshControl, ScrollView, Animated
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  FlatList,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter, useFocusEffect } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { TabScreenContainer } from '../../components/TabScreenContainer';
-
-import { DebtCard } from '../../components/DebtCard';
-import { CreditCard } from '../../components/CreditCard';
-import { EmptyState } from '../../components/EmptyState';
-import { SwipeableRow } from '../../components/SwipeableRow';
 import { AmbientBackground } from '../../components/AmbientBackground';
 import { AppPopup } from '../../components/AppPopup';
-import { SearchBar } from '../../components/SearchBar';
-import { SkeletonLoader } from '../../components/SkeletonLoader';
 import { Confetti } from '../../components/Confetti';
-import { SortFilterSheet, SortOption } from '../../components/SortFilterSheet';
-import { SettlementCardModal } from '../../components/SettlementCardModal';
-import { PersonLedgerCard } from '../../components/owed/PersonLedgerCard';
-import { useDebts, Debt } from '../../hooks/useDebts';
-import { useCredits, Credit } from '../../hooks/useCredits';
-import { useDailySpending } from '../../hooks/useDailySpending';
-import { useCurrency } from '../../hooks/useCurrency';
-import { formatCurrency } from '../../utils/dateHelpers';
-import { buildPersonLedgers, PersonLedgerSummary } from '../../utils/personLedger';
+import { CreditCard } from '../../components/CreditCard';
+import { DebtCard } from '../../components/DebtCard';
+import { EmptyState } from '../../components/EmptyState';
 import { FloatingTopHeader } from '../../components/FloatingTopHeader';
+import { GlassPillFilter } from '../../components/GlassPillFilter';
+import { SearchBar } from '../../components/SearchBar';
+import { SettlementCardModal } from '../../components/SettlementCardModal';
+import { SkeletonLoader } from '../../components/SkeletonLoader';
+import { SortFilterSheet, SortOption } from '../../components/SortFilterSheet';
+import { SwipeableRow } from '../../components/SwipeableRow';
+import { TabScreenContainer } from '../../components/TabScreenContainer';
+import {
+  AddContactPayload,
+  AddContactSheet,
+} from '../../components/owed/AddContactSheet';
+import { PersonLedgerCard } from '../../components/owed/PersonLedgerCard';
+import { useCurrency } from '../../hooks/useCurrency';
+import { useCredits } from '../../hooks/useCredits';
+import { useDailySpending } from '../../hooks/useDailySpending';
+import { Debt, useDebts } from '../../hooks/useDebts';
+import { useTheme } from '../../hooks/useTheme';
+import { formatCurrency } from '../../utils/dateHelpers';
+import {
+  buildPersonLedgers,
+  normalizePersonKey,
+  PersonLedgerSummary,
+} from '../../utils/personLedger';
+
+const viewModeOptions = [
+  { key: 'people', label: 'People' },
+  { key: 'borrowed', label: 'Borrowed' },
+  { key: 'lent', label: 'Lent' },
+];
 
 const entryFilterOptions = [
   { key: 'all', label: 'All' },
@@ -35,7 +55,7 @@ const entryFilterOptions = [
 ];
 
 const peopleFilterOptions = [
-  { key: 'all', label: 'All People' },
+  { key: 'all', label: 'All' },
   { key: 'get', label: 'You Get' },
   { key: 'give', label: 'You Give' },
   { key: 'settled', label: 'Settled' },
@@ -53,15 +73,13 @@ export default function OwedScreen() {
   const { colors, isDark } = useTheme();
   const styles = getStyles(colors, isDark);
   const router = useRouter();
-  
+  const params = useLocalSearchParams<{
+    mode?: string;
+    filter?: string;
+    addContact?: string;
+  }>();
+
   const [viewMode, setViewMode] = useState<'people' | 'borrowed' | 'lent'>('people');
-
-  const { debts, isLoaded: debtsLoaded, deleteDebt, markDebtAsPaid, getTotalPendingAmount: getDebtPending, getRemainingAmount: getDebtRemaining, refresh: refreshDebts } = useDebts();
-  const { credits, isLoaded: creditsLoaded, deleteCredit, markCreditAsReturned, getTotalPendingAmount: getCreditPending, refresh: refreshCredits } = useCredits();
-  const { addEntry: addSpendingEntry } = useDailySpending();
-  const { currencyCode, convertAmount, refresh: refreshCurrency } = useCurrency();
-
-  const isLoaded = debtsLoaded && creditsLoaded;
   const [filter, setFilter] = useState('all');
   const [peopleFilter, setPeopleFilter] = useState('all');
   const [refreshing, setRefreshing] = useState(false);
@@ -69,25 +87,64 @@ export default function OwedScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [showConfetti, setShowConfetti] = useState(false);
   const [showSortSheet, setShowSortSheet] = useState(false);
+  const [showAddContact, setShowAddContact] = useState(false);
   const [sortBy, setSortBy] = useState('date_desc');
   const [shareItem, setShareItem] = useState<{ item: any; type: 'borrowed' | 'lent' } | null>(null);
   const [pendingSpendingDebt, setPendingSpendingDebt] = useState<Debt | null>(null);
 
+  const {
+    debts,
+    rawDebts,
+    isLoaded: debtsLoaded,
+    addDebt,
+    deleteDebt,
+    markDebtAsPaid,
+    getTotalPendingAmount: getDebtPending,
+    getRemainingAmount: getDebtRemaining,
+    refresh: refreshDebts,
+  } = useDebts();
+  const {
+    credits,
+    rawCredits,
+    isLoaded: creditsLoaded,
+    addCredit,
+    deleteCredit,
+    markCreditAsReturned,
+    getTotalPendingAmount: getCreditPending,
+    refresh: refreshCredits,
+  } = useCredits();
+  const { addEntry: addSpendingEntry } = useDailySpending();
+  const { currencyCode, convertAmount, refresh: refreshCurrency } = useCurrency();
+
+  useEffect(() => {
+    if (params.mode === 'people' || params.mode === 'borrowed' || params.mode === 'lent') {
+      setViewMode(params.mode);
+    }
+    if (
+      params.filter === 'all' ||
+      params.filter === 'get' ||
+      params.filter === 'give' ||
+      params.filter === 'settled'
+    ) {
+      setPeopleFilter(params.filter);
+    }
+    if (params.addContact === '1') {
+      setShowAddContact(true);
+    }
+  }, [params.addContact, params.filter, params.mode]);
+
+  const isLoaded = debtsLoaded && creditsLoaded;
   const data = viewMode === 'borrowed' ? debts : credits;
   const accentColor =
     viewMode === 'borrowed'
-      ? isDark
-        ? '#FB7185'
-        : '#E11D48'
+      ? colors.accent.red
       : viewMode === 'lent'
-      ? isDark
-        ? colors.accent.blue
-        : '#0284C7'
+      ? colors.accent.blue
       : colors.accent.green;
 
   const personLedgers = useMemo(
-    () => buildPersonLedgers(debts, credits, (amt, cur) => convertAmount(amt, cur)),
-    [debts, credits, convertAmount]
+    () => buildPersonLedgers(rawDebts, rawCredits, (amt, cur) => convertAmount(amt, cur)),
+    [rawDebts, rawCredits, convertAmount]
   );
 
   const filteredPersonLedgers = useMemo(() => {
@@ -131,13 +188,22 @@ export default function OwedScreen() {
   const peopleTotals = useMemo(() => {
     let totalGet = 0;
     let totalGive = 0;
+    let getCount = 0;
+    let giveCount = 0;
     for (const p of personLedgers) {
-      if (p.netBalance > 0) totalGet += p.netBalance;
-      else if (p.netBalance < 0) totalGive += Math.abs(p.netBalance);
+      if (p.netBalance > 0) {
+        totalGet += p.netBalance;
+        getCount += 1;
+      } else if (p.netBalance < 0) {
+        totalGive += Math.abs(p.netBalance);
+        giveCount += 1;
+      }
     }
     return {
       totalGet,
       totalGive,
+      getCount,
+      giveCount,
       net: totalGet - totalGive,
     };
   }, [personLedgers]);
@@ -145,40 +211,41 @@ export default function OwedScreen() {
   const filteredData = useMemo(() => {
     let result = [...data];
 
-    // Apply filter
     if (filter === 'pending') {
-      result = result.filter((d: any) => viewMode === 'borrowed' ? !d.isPaid : !d.isReturned);
+      result = result.filter((d: any) => (viewMode === 'borrowed' ? !d.isPaid : !d.isReturned));
     } else if (filter === 'paid') {
-      result = result.filter((d: any) => viewMode === 'borrowed' ? d.isPaid : d.isReturned);
+      result = result.filter((d: any) => (viewMode === 'borrowed' ? d.isPaid : d.isReturned));
     }
 
-    // Apply search
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
-      result = result.filter((d: any) =>
-        d.personName.toLowerCase().includes(q) ||
-        (d.purpose && d.purpose.toLowerCase().includes(q)) ||
-        (d.notes && d.notes.toLowerCase().includes(q)) ||
-        (d.phoneNumber && d.phoneNumber.includes(q))
+      result = result.filter(
+        (d: any) =>
+          d.personName.toLowerCase().includes(q) ||
+          (d.purpose && d.purpose.toLowerCase().includes(q)) ||
+          (d.notes && d.notes.toLowerCase().includes(q)) ||
+          (d.phoneNumber && d.phoneNumber.includes(q))
       );
     }
 
-    // Apply Sort
     result.sort((a: any, b: any) => {
       switch (sortBy) {
-        case 'amount_desc': return b.amount - a.amount;
-        case 'amount_asc': return a.amount - b.amount;
-        case 'name_asc': return a.personName.localeCompare(b.personName);
+        case 'amount_desc':
+          return b.amount - a.amount;
+        case 'amount_asc':
+          return a.amount - b.amount;
+        case 'name_asc':
+          return a.personName.localeCompare(b.personName);
         case 'date_asc': {
-            const dateA = new Date(a.takenDate || a.lentDate).getTime();
-            const dateB = new Date(b.takenDate || b.lentDate).getTime();
-            return dateA - dateB;
+          const dateA = new Date(a.takenDate || a.lentDate).getTime();
+          const dateB = new Date(b.takenDate || b.lentDate).getTime();
+          return dateA - dateB;
         }
         case 'date_desc':
         default: {
-            const dateA = new Date(a.takenDate || a.lentDate).getTime();
-            const dateB = new Date(b.takenDate || b.lentDate).getTime();
-            return dateB - dateA;
+          const dateA = new Date(a.takenDate || a.lentDate).getTime();
+          const dateB = new Date(b.takenDate || b.lentDate).getTime();
+          return dateB - dateA;
         }
       }
     });
@@ -186,9 +253,10 @@ export default function OwedScreen() {
     return result;
   }, [data, filter, searchQuery, sortBy, viewMode]);
 
-  const totalPending = viewMode === 'borrowed' 
-    ? getDebtPending(convertAmount) 
-    : getCreditPending(convertAmount);
+  const totalPending =
+    viewMode === 'borrowed'
+      ? getDebtPending(convertAmount)
+      : getCreditPending(convertAmount);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -204,28 +272,81 @@ export default function OwedScreen() {
     }, [refreshDebts, refreshCredits, refreshCurrency])
   );
 
+  const openPersonLedger = useCallback(
+    (personKey: string, fallbackName: string, fallbackPhone?: string) => {
+      router.push({
+        pathname: '/modals/person-ledger',
+        params: {
+          personKey,
+          fallbackName,
+          ...(fallbackPhone ? { fallbackPhone } : {}),
+        },
+      });
+    },
+    [router]
+  );
+
+  const handleCreateContact = useCallback(
+    async (payload: AddContactPayload) => {
+      const nowIso = new Date().toISOString();
+      const key = normalizePersonKey(payload.personName);
+
+      if (payload.openingDirection && payload.openingAmount && payload.openingAmount > 0) {
+        if (payload.openingDirection === 'gave') {
+          await addCredit({
+            personName: payload.personName,
+            phoneNumber: payload.phoneNumber,
+            amount: payload.openingAmount,
+            currency: currencyCode,
+            purpose: payload.openingNote || 'Opening Balance Lent',
+            lentDate: nowIso,
+            notes: payload.openingNote,
+            isReturned: false,
+          });
+        } else {
+          await addDebt({
+            personName: payload.personName,
+            phoneNumber: payload.phoneNumber,
+            amount: payload.openingAmount,
+            currency: currencyCode,
+            purpose: payload.openingNote || 'Opening Balance Borrowed',
+            takenDate: nowIso,
+            notes: payload.openingNote,
+            isPaid: false,
+          });
+        }
+      }
+
+      openPersonLedger(key, payload.personName, payload.phoneNumber);
+    },
+    [addCredit, addDebt, currencyCode, openPersonLedger]
+  );
+
   const handleAddPress = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    if (viewMode === 'people') {
+      setShowAddContact(true);
+      return;
+    }
     router.push(viewMode === 'borrowed' ? '/modals/add-debt' : '/modals/add-credit');
   };
 
   const handleTogglePaid = (id: string) => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     if (viewMode === 'borrowed') {
-      const itemToShare = debts.find(d => d.id === id);
+      const itemToShare = debts.find((d) => d.id === id);
       markDebtAsPaid(id);
       setShowConfetti(true);
       if (itemToShare) {
-        const settledDebt: Debt = {
+        setPendingSpendingDebt({
           ...itemToShare,
           isPaid: true,
           paidDate: new Date().toISOString(),
-        };
-        setPendingSpendingDebt(settledDebt);
+        });
       }
     } else {
       markCreditAsReturned(id);
-      const itemToShare = credits.find(c => c.id === id);
+      const itemToShare = credits.find((c) => c.id === id);
       setShowConfetti(true);
       if (itemToShare) {
         setShareItem({
@@ -255,10 +376,7 @@ export default function OwedScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       const itemToShare = pendingSpendingDebt;
       setPendingSpendingDebt(null);
-      setShareItem({
-        item: itemToShare,
-        type: 'borrowed',
-      });
+      setShareItem({ item: itemToShare, type: 'borrowed' });
     }
   };
 
@@ -266,10 +384,7 @@ export default function OwedScreen() {
     if (pendingSpendingDebt) {
       const itemToShare = pendingSpendingDebt;
       setPendingSpendingDebt(null);
-      setShareItem({
-        item: itemToShare,
-        type: 'borrowed',
-      });
+      setShareItem({ item: itemToShare, type: 'borrowed' });
     }
   };
 
@@ -294,21 +409,18 @@ export default function OwedScreen() {
   };
 
   const renderItem = ({ item }: { item: any }) => (
-    <SwipeableRow
-      onEdit={() => handleEdit(item)}
-      onDelete={() => handleDelete(item.id)}
-    >
+    <SwipeableRow onEdit={() => handleEdit(item)} onDelete={() => handleDelete(item.id)}>
       {viewMode === 'borrowed' ? (
-        <DebtCard 
-          debt={item} 
+        <DebtCard
+          debt={item}
           onTogglePaid={handleTogglePaid}
           onPress={() => handleEdit(item)}
           onDelete={() => handleDelete(item.id)}
           onSharePress={(d) => setShareItem({ item: d, type: 'borrowed' })}
         />
       ) : (
-        <CreditCard 
-          credit={item} 
+        <CreditCard
+          credit={item}
           onMarkReturned={handleTogglePaid}
           onPress={() => handleEdit(item)}
           onDelete={() => handleDelete(item.id)}
@@ -323,49 +435,37 @@ export default function OwedScreen() {
     const activeFilterVal = viewMode === 'people' ? peopleFilter : filter;
 
     return (
-      <>
-        <View style={styles.segmentedWrapper}>
-          <TouchableOpacity
-            style={[styles.segment, viewMode === 'people' && styles.segmentActivePeople]}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setViewMode('people');
+      <View style={styles.headerBlock}>
+        <View style={styles.modeSwitchWrap}>
+          <GlassPillFilter
+            options={viewModeOptions}
+            selected={viewMode}
+            onSelect={(next) => {
+              if (next === 'people' || next === 'borrowed' || next === 'lent') {
+                setViewMode(next);
+              }
             }}
-          >
-            <Ionicons name="people" size={16} color={viewMode === 'people' ? '#fff' : colors.text.tertiary} />
-            <Text style={[styles.segmentText, viewMode === 'people' && styles.segmentTextActive]}>People</Text>
-          </TouchableOpacity>
-          <TouchableOpacity 
-            style={[styles.segment, viewMode === 'borrowed' && styles.segmentActiveBorrowed]} 
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setViewMode('borrowed');
-            }}
-          >
-            <Ionicons name="arrow-down-circle" size={16} color={viewMode === 'borrowed' ? '#fff' : colors.text.tertiary} />
-            <Text style={[styles.segmentText, viewMode === 'borrowed' && styles.segmentTextActive]}>Borrowed</Text>
-          </TouchableOpacity>
-          <TouchableOpacity 
-            style={[styles.segment, viewMode === 'lent' && styles.segmentActiveLent]} 
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setViewMode('lent');
-            }}
-          >
-            <Ionicons name="arrow-up-circle" size={16} color={viewMode === 'lent' ? '#fff' : colors.text.tertiary} />
-            <Text style={[styles.segmentText, viewMode === 'lent' && styles.segmentTextActive]}>Lent</Text>
-          </TouchableOpacity>
+          />
         </View>
 
         {viewMode === 'people' ? (
           <View style={[styles.summaryCard, { borderColor: `${colors.accent.green}35` }]}>
             <View style={styles.summaryTop}>
-              <Text style={styles.summaryLabel}>Net Party Position</Text>
-              <View style={[styles.pendingBadge, { backgroundColor: `${colors.accent.green}18` }]}>
-                <Text style={[styles.pendingBadgeText, { color: colors.accent.green }]}>
-                  {personLedgers.length} contacts
+              <Text style={styles.summaryLabel}>Net Party Balance</Text>
+              <TouchableOpacity
+                style={[styles.addPartyBtn, { borderColor: `${colors.accent.green}44`, backgroundColor: `${colors.accent.green}16` }]}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setShowAddContact(true);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Add new contact ledger"
+              >
+                <Ionicons name="person-add-outline" size={13} color={colors.accent.green} />
+                <Text style={[styles.addPartyBtnText, { color: colors.accent.green }]}>
+                  Add Contact
                 </Text>
-              </View>
+              </TouchableOpacity>
             </View>
             <Text
               style={[
@@ -380,42 +480,66 @@ export default function OwedScreen() {
               {formatCurrency(Math.abs(peopleTotals.net), currencyCode)}
             </Text>
             <View style={styles.peopleSplitRow}>
-              <View style={styles.peopleSplitCol}>
-                <Text style={styles.peopleSplitLabel}>You'll Get</Text>
+              <TouchableOpacity
+                style={[
+                  styles.peopleSplitCol,
+                  peopleFilter === 'get' && { backgroundColor: `${colors.accent.green}14` },
+                ]}
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  setPeopleFilter((prev) => (prev === 'get' ? 'all' : 'get'));
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`Filter contacts you will get, ${formatCurrency(peopleTotals.totalGet, currencyCode)}`}
+              >
+                <Text style={styles.peopleSplitLabel}>
+                  You'll Get ({peopleTotals.getCount})
+                </Text>
                 <Text style={[styles.peopleSplitVal, { color: colors.accent.green }]} numberOfLines={1}>
                   {formatCurrency(peopleTotals.totalGet, currencyCode)}
                 </Text>
-              </View>
+              </TouchableOpacity>
+
               <View style={styles.peopleSplitDivider} />
-              <View style={styles.peopleSplitCol}>
-                <Text style={styles.peopleSplitLabel}>You'll Give</Text>
+
+              <TouchableOpacity
+                style={[
+                  styles.peopleSplitCol,
+                  peopleFilter === 'give' && { backgroundColor: `${colors.accent.red}14` },
+                ]}
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  setPeopleFilter((prev) => (prev === 'give' ? 'all' : 'give'));
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`Filter contacts you will give, ${formatCurrency(peopleTotals.totalGive, currencyCode)}`}
+              >
+                <Text style={styles.peopleSplitLabel}>
+                  You'll Give ({peopleTotals.giveCount})
+                </Text>
                 <Text style={[styles.peopleSplitVal, { color: colors.accent.red }]} numberOfLines={1}>
                   {formatCurrency(peopleTotals.totalGive, currencyCode)}
                 </Text>
-              </View>
+              </TouchableOpacity>
             </View>
           </View>
         ) : (
-          <View style={[
-            styles.summaryCard, 
-            { 
-              borderColor: viewMode === 'borrowed' 
-                ? (isDark ? 'rgba(251,113,133,0.35)' : 'rgba(225,29,72,0.25)') 
-                : (isDark ? 'rgba(79,195,247,0.35)' : 'rgba(2,132,199,0.25)') 
-            }
-          ]}>
+          <View
+            style={[
+              styles.summaryCard,
+              {
+                borderColor: `${accentColor}40`,
+              },
+            ]}
+          >
             <View style={styles.summaryTop}>
-              <Text style={styles.summaryLabel}>{viewMode === 'borrowed' ? 'Total to Pay' : 'Total to Collect'}</Text>
-              <View style={[
-                styles.pendingBadge, 
-                { 
-                  backgroundColor: viewMode === 'borrowed' 
-                    ? (isDark ? 'rgba(251,113,133,0.15)' : '#FFE4E6') 
-                    : (isDark ? 'rgba(79,195,247,0.15)' : '#E0F2FE') 
-                }
-              ]}>
+              <Text style={styles.summaryLabel}>
+                {viewMode === 'borrowed' ? 'Total to Pay' : 'Total to Collect'}
+              </Text>
+              <View style={[styles.pendingBadge, { backgroundColor: `${accentColor}1A` }]}>
                 <Text style={[styles.pendingBadgeText, { color: accentColor }]}>
-                  {data.filter((d: any) => viewMode === 'borrowed' ? !d.isPaid : !d.isReturned).length} pending
+                  {data.filter((d: any) => (viewMode === 'borrowed' ? !d.isPaid : !d.isReturned)).length}{' '}
+                  pending
                 </Text>
               </View>
             </View>
@@ -428,39 +552,64 @@ export default function OwedScreen() {
         <SearchBar
           value={searchQuery}
           onChangeText={setSearchQuery}
-          placeholder={viewMode === 'people' ? 'Search contact or phone...' : `Search ${viewMode}...`}
+          placeholder={
+            viewMode === 'people' ? 'Search contact or phone...' : `Search ${viewMode}...`
+          }
           accentColor={accentColor}
         />
 
         <View style={styles.filterRow}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterScroll}>
-            {activeFilterOpts.map((opt) => (
-              <TouchableOpacity
-                key={opt.key}
-                style={[styles.filterPill, activeFilterVal === opt.key && { backgroundColor: `${accentColor}15`, borderColor: `${accentColor}40` }]}
-                onPress={() => {
-                  if (viewMode === 'people') setPeopleFilter(opt.key);
-                  else setFilter(opt.key);
-                }}
-              >
-                <Text style={[styles.filterText, activeFilterVal === opt.key && { color: accentColor, fontWeight: '700' }]}>
-                  {opt.label}
-                </Text>
-              </TouchableOpacity>
-            ))}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filterScroll}
+          >
+            {activeFilterOpts.map((opt) => {
+              const active = activeFilterVal === opt.key;
+              return (
+                <TouchableOpacity
+                  key={opt.key}
+                  style={[
+                    styles.filterPill,
+                    active && {
+                      backgroundColor: `${accentColor}1A`,
+                      borderColor: `${accentColor}55`,
+                    },
+                  ]}
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    if (viewMode === 'people') setPeopleFilter(opt.key);
+                    else setFilter(opt.key);
+                  }}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                >
+                  <Text
+                    style={[
+                      styles.filterText,
+                      active && { color: accentColor, fontWeight: '700' },
+                    ]}
+                  >
+                    {opt.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </ScrollView>
-          <TouchableOpacity 
-            style={styles.sortBtn} 
+          <TouchableOpacity
+            style={styles.sortBtn}
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
               setShowSortSheet(true);
             }}
+            accessibilityRole="button"
+            accessibilityLabel="Sort contacts"
           >
-            <Ionicons name="swap-vertical" size={18} color={colors.text.secondary} />
+            <Ionicons name="swap-vertical" size={16} color={colors.text.secondary} />
             <Text style={styles.sortBtnText}>Sort</Text>
           </TouchableOpacity>
         </View>
-      </>
+      </View>
     );
   };
 
@@ -470,10 +619,7 @@ export default function OwedScreen() {
       currencyCode={currencyCode}
       onPress={() => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        router.push({
-          pathname: '/modals/person-ledger',
-          params: { personKey: item.personKey, fallbackName: item.displayName },
-        });
+        openPersonLedger(item.personKey, item.displayName, item.phoneNumber);
       }}
     />
   );
@@ -488,43 +634,73 @@ export default function OwedScreen() {
     <TabScreenContainer style={styles.container}>
       <AmbientBackground />
       <Confetti visible={showConfetti} onComplete={() => setShowConfetti(false)} />
-      
+
       <FloatingTopHeader
         title="Ledger"
         subtitle={
           viewMode === 'people'
-            ? 'People & Running Passbook'
+            ? 'Contacts & Running Passbook'
             : viewMode === 'borrowed'
-            ? 'Debts & Borrowed'
-            : 'Credits & Owed'
+            ? 'Raw Borrowed Entries'
+            : 'Raw Lent Entries'
         }
         rightActions={
-          <TouchableOpacity style={styles.iconButton} onPress={() => router.push('/modals/settings')}>
-            <Ionicons name="settings-outline" size={19} color={colors.text.tertiary} />
-          </TouchableOpacity>
+          <View style={styles.headerActionRow}>
+            <TouchableOpacity
+              style={styles.iconButton}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                setShowAddContact(true);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Add contact"
+            >
+              <Ionicons name="person-add-outline" size={18} color={colors.accent.green} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.iconButton}
+              onPress={() => router.push('/modals/settings')}
+              accessibilityRole="button"
+              accessibilityLabel="Open settings"
+            >
+              <Ionicons name="settings-outline" size={19} color={colors.text.tertiary} />
+            </TouchableOpacity>
+          </View>
         }
       />
 
       {!isLoaded ? (
         <SkeletonLoader variant="debts" />
       ) : isDefaultEmpty ? (
-        <>
+        <ScrollView contentContainerStyle={styles.listContent}>
           {renderHeader()}
           <EmptyState
-            icon={viewMode === 'borrowed' ? 'wallet-outline' : viewMode === 'lent' ? 'cash-outline' : 'people-outline'}
+            icon={
+              viewMode === 'borrowed'
+                ? 'wallet-outline'
+                : viewMode === 'lent'
+                ? 'cash-outline'
+                : 'people-outline'
+            }
             title={viewMode === 'people' ? 'No contact ledgers yet' : `No ${viewMode} recorded`}
             subtitle={
               viewMode === 'people'
-                ? 'Add a Borrowed or Lent entry to build automatic person passbooks and balance graphs'
+                ? 'Add a contact to track You Gave, You Got, balance graph, and exact math'
                 : viewMode === 'borrowed'
                 ? 'Track money you owe to people'
                 : 'Track money people owe you'
             }
-            actionLabel={viewMode === 'lent' ? 'Add Credit' : 'Add Debt'}
+            actionLabel={
+              viewMode === 'people'
+                ? 'Add Contact'
+                : viewMode === 'lent'
+                ? 'Add Credit'
+                : 'Add Debt'
+            }
             onAction={handleAddPress}
             variant={viewMode === 'lent' ? 'credits' : 'debts'}
           />
-        </>
+        </ScrollView>
       ) : (
         <FlatList
           data={activeListData}
@@ -540,31 +716,59 @@ export default function OwedScreen() {
             />
           }
           ListEmptyComponent={
-            searchQuery ? (
-              <View style={styles.noResultsWrap}>
-                <Ionicons name="search-outline" size={36} color={colors.text.muted} />
-                <Text style={styles.noResultsText}>No results for "{searchQuery}"</Text>
-              </View>
-            ) : null
+            <View style={styles.noResultsWrap}>
+              <Ionicons name="search-outline" size={34} color={colors.text.muted} />
+              <Text style={styles.noResultsText}>
+                {searchQuery
+                  ? `No results for "${searchQuery}"`
+                  : peopleFilter === 'give'
+                  ? 'Nobody you owe right now'
+                  : peopleFilter === 'get'
+                  ? 'Nobody owes you right now'
+                  : 'No settled contacts yet'}
+              </Text>
+              {viewMode === 'people' && peopleFilter !== 'all' ? (
+                <TouchableOpacity
+                  style={styles.resetFilterChip}
+                  onPress={() => setPeopleFilter('all')}
+                  accessibilityRole="button"
+                >
+                  <Text style={[styles.resetFilterText, { color: colors.accent.blue }]}>
+                    Show all contacts
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
           }
         />
       )}
 
-      <AppPopup 
-        visible={!!deleteId}
+      <AddContactSheet
+        visible={showAddContact}
+        existingLedgers={personLedgers}
+        currencyCode={currencyCode}
+        onClose={() => setShowAddContact(false)}
+        onSelectExisting={(ledger) =>
+          openPersonLedger(ledger.personKey, ledger.displayName, ledger.phoneNumber)
+        }
+        onCreate={handleCreateContact}
+      />
+
+      <AppPopup
+        visible={Boolean(deleteId)}
         title={`Delete ${viewMode === 'borrowed' ? 'Debt' : 'Credit'}`}
         message="Are you sure you want to permanently delete this? Action cannot be undone."
         icon="trash-outline"
         iconColor={colors.accent.red}
         cancelText="Cancel"
         confirmText="Delete"
-        isDestructive={true}
+        isDestructive
         onCancel={() => setDeleteId(null)}
         onConfirm={confirmDelete}
       />
 
       <AppPopup
-        visible={!!pendingSpendingDebt}
+        visible={Boolean(pendingSpendingDebt)}
         title="Log in Daily Spending?"
         message={
           pendingSpendingDebt
@@ -594,7 +798,7 @@ export default function OwedScreen() {
       />
 
       <SettlementCardModal
-        visible={!!shareItem}
+        visible={Boolean(shareItem)}
         onClose={() => setShareItem(null)}
         item={shareItem?.item}
         type={shareItem?.type}
@@ -603,179 +807,181 @@ export default function OwedScreen() {
   );
 }
 
-const getStyles = (colors: any, isDark: boolean) => StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background.primary,
-  },
-  iconButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.05)',
-    borderWidth: 1,
-    borderColor: isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.08)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  segmentedWrapper: {
-    flexDirection: 'row',
-    backgroundColor: isDark ? colors.glass.card : '#FFFFFF',
-    padding: 4,
-    borderRadius: 16,
-    marginHorizontal: 16,
-    marginTop: 8,
-    marginBottom: 8,
-    borderWidth: 1,
-    borderColor: isDark ? colors.glass.cardBorder : 'rgba(0, 0, 0, 0.08)',
-  },
-  segment: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 10,
-    borderRadius: 12,
-  },
-  segmentActivePeople: {
-    backgroundColor: isDark ? '#059669' : '#10B981',
-  },
-  segmentActiveBorrowed: {
-    backgroundColor: isDark ? '#F43F5E' : '#E11D48',
-  },
-  segmentActiveLent: {
-    backgroundColor: isDark ? colors.accent.blue : '#0284C7',
-  },
-  peopleSplitRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 12,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)',
-  },
-  peopleSplitCol: {
-    flex: 1,
-    minWidth: 0,
-    gap: 2,
-  },
-  peopleSplitLabel: {
-    color: colors.text.muted,
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  peopleSplitVal: {
-    fontSize: 15,
-    fontWeight: '800',
-    fontVariant: ['tabular-nums'],
-  },
-  peopleSplitDivider: {
-    width: 1,
-    height: 26,
-    backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)',
-    marginHorizontal: 14,
-  },
-  segmentText: {
-    color: isDark ? colors.text.muted : '#64748B',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  segmentTextActive: {
-    color: '#fff',
-    fontWeight: '700',
-  },
-  summaryCard: {
-    marginHorizontal: 16,
-    marginBottom: 12,
-    padding: 20,
-    borderRadius: 20,
-    backgroundColor: isDark ? colors.glass.card : '#FFFFFF',
-    borderWidth: 1,
-    borderColor: isDark ? colors.glass.cardBorder : 'rgba(0, 0, 0, 0.08)',
-    elevation: isDark ? 2 : 3,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: isDark ? 0.3 : 0.06,
-    shadowRadius: 8,
-  },
-  summaryTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  summaryLabel: {
-    color: colors.text.tertiary,
-    fontSize: 13,
-    fontWeight: '500',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  pendingBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 12,
-  },
-  pendingBadgeText: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  summaryAmount: {
-    fontSize: 34,
-    fontWeight: '700',
-    letterSpacing: -1,
-  },
-  filterRow: {
-    flexDirection: 'row',
-    paddingHorizontal: 20,
-    gap: 8,
-    marginBottom: 12,
-  },
-  filterPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 20,
-    backgroundColor: colors.glass.card,
-    borderWidth: 0.5,
-    borderColor: colors.glass.buttonSecondary,
-  },
-  filterText: {
-    color: colors.text.muted,
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  filterScroll: {
-    gap: 8,
-  },
-  sortBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 20,
-    backgroundColor: colors.glass.card,
-    borderWidth: 0.5,
-    borderColor: colors.glass.buttonSecondary,
-    marginLeft: 12,
-  },
-  sortBtnText: {
-    color: colors.text.secondary,
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  listContent: {
-    paddingTop: 4,
-    paddingBottom: 120,
-  },
-  noResultsWrap: {
-    alignItems: 'center',
-    paddingTop: 40,
-    gap: 12,
-  },
-  noResultsText: {
-    color: colors.text.muted,
-    fontSize: 15,
-  },
-});
+const getStyles = (colors: any, isDark: boolean) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background.primary,
+    },
+    headerBlock: {
+      gap: 10,
+      marginBottom: 4,
+    },
+    headerActionRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    iconButton: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: isDark ? colors.badge.glass : colors.background.secondary,
+      borderWidth: 1,
+      borderColor: colors.glass.cardBorder,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    modeSwitchWrap: {
+      marginTop: 6,
+      alignItems: 'center',
+    },
+    summaryCard: {
+      marginHorizontal: 16,
+      paddingHorizontal: 16,
+      paddingVertical: 14,
+      borderRadius: 18,
+      backgroundColor: isDark ? colors.glass.card : '#FFFFFF',
+      borderWidth: 1,
+      borderColor: colors.glass.cardBorder,
+      gap: 6,
+    },
+    summaryTop: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      gap: 8,
+    },
+    summaryLabel: {
+      color: colors.text.tertiary,
+      fontSize: 11,
+      fontWeight: '700',
+      textTransform: 'uppercase',
+      letterSpacing: 0.6,
+    },
+    addPartyBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      paddingHorizontal: 9,
+      paddingVertical: 4,
+      borderRadius: 10,
+      borderWidth: 1,
+    },
+    addPartyBtnText: {
+      fontSize: 11,
+      fontWeight: '700',
+    },
+    pendingBadge: {
+      paddingHorizontal: 9,
+      paddingVertical: 3,
+      borderRadius: 10,
+    },
+    pendingBadgeText: {
+      fontSize: 11,
+      fontWeight: '700',
+    },
+    summaryAmount: {
+      fontSize: 28,
+      fontWeight: '800',
+      letterSpacing: -0.7,
+      fontVariant: ['tabular-nums'],
+    },
+    peopleSplitRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginTop: 4,
+      paddingTop: 8,
+      borderTopWidth: 1,
+      borderColor: colors.glass.cardBorder,
+    },
+    peopleSplitCol: {
+      flex: 1,
+      minWidth: 0,
+      gap: 2,
+      paddingVertical: 4,
+      paddingHorizontal: 8,
+      borderRadius: 10,
+    },
+    peopleSplitLabel: {
+      color: colors.text.muted,
+      fontSize: 10.5,
+      fontWeight: '600',
+    },
+    peopleSplitVal: {
+      fontSize: 14,
+      fontWeight: '800',
+      fontVariant: ['tabular-nums'],
+    },
+    peopleSplitDivider: {
+      width: 1,
+      height: 26,
+      backgroundColor: colors.glass.cardBorder,
+      marginHorizontal: 6,
+    },
+    filterRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 16,
+      gap: 8,
+      marginBottom: 8,
+    },
+    filterPill: {
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 16,
+      backgroundColor: colors.glass.card,
+      borderWidth: 1,
+      borderColor: colors.glass.cardBorder,
+    },
+    filterText: {
+      color: colors.text.muted,
+      fontSize: 12,
+      fontWeight: '600',
+    },
+    filterScroll: {
+      gap: 6,
+    },
+    sortBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 16,
+      backgroundColor: colors.glass.card,
+      borderWidth: 1,
+      borderColor: colors.glass.cardBorder,
+    },
+    sortBtnText: {
+      color: colors.text.secondary,
+      fontSize: 12,
+      fontWeight: '600',
+    },
+    listContent: {
+      paddingTop: 2,
+      paddingBottom: 120,
+    },
+    noResultsWrap: {
+      alignItems: 'center',
+      paddingTop: 36,
+      gap: 10,
+    },
+    noResultsText: {
+      color: colors.text.muted,
+      fontSize: 14,
+      fontWeight: '600',
+    },
+    resetFilterChip: {
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 10,
+      backgroundColor: colors.glass.card,
+      borderWidth: 1,
+      borderColor: colors.glass.cardBorder,
+    },
+    resetFilterText: {
+      fontSize: 12,
+      fontWeight: '700',
+    },
+  });

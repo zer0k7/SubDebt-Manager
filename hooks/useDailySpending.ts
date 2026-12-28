@@ -2,7 +2,8 @@ import { useState, useCallback, useEffect } from 'react';
 import { storage } from '../storage/mmkv';
 import { STORAGE_KEYS } from '../storage/keys';
 import * as Crypto from 'expo-crypto';
-import { rescheduleDailyReminder, checkAndTriggerBudgetAlerts } from '../utils/notificationHelpers';
+import { evaluateBudgetAlerts } from '../utils/notificationHelpers';
+import { convertCurrency } from '../constants/currencies';
 
 export type ConvertFn = (amount: number, fromCurrency: string) => number;
 
@@ -137,16 +138,41 @@ export const useDailySpending = () => {
     loadEntries();
   }, [loadEntries]);
 
-  const saveEntries = useCallback((entryList: SpendingEntry[]) => {
-    // Always keep sorted by spentAt descending
-    const sorted = [...entryList].sort(
-      (a, b) => new Date(b.spentAt).getTime() - new Date(a.spentAt).getTime()
-    );
-    storage.set(STORAGE_KEYS.DAILY_SPENDING, JSON.stringify(sorted));
-    setEntries(sorted);
-    rescheduleDailyReminder().catch(() => {});
-    checkAndTriggerBudgetAlerts().catch(() => {});
-  }, []);
+  const saveEntries = useCallback(
+    async (
+      entryList: SpendingEntry[],
+      budgetEvalReason?: 'add' | 'edit' | 'import',
+      previousList?: SpendingEntry[]
+    ) => {
+      const sorted = [...entryList].sort(
+        (a, b) => new Date(b.spentAt).getTime() - new Date(a.spentAt).getTime()
+      );
+      setEntries(sorted);
+      await storage.set(STORAGE_KEYS.DAILY_SPENDING, JSON.stringify(sorted));
+
+      if (budgetEvalReason && previousList) {
+        try {
+          const [rawBudget, savedCurrency] = await Promise.all([
+            storage.getString(STORAGE_KEYS.MONTHLY_BUDGET),
+            storage.getString(STORAGE_KEYS.CURRENCY),
+          ]);
+          const budget = rawBudget ? JSON.parse(rawBudget) : null;
+          const currencyCode = savedCurrency || 'INR';
+          if (budget) {
+            await evaluateBudgetAlerts({
+              entriesBefore: previousList,
+              entriesAfter: sorted,
+              budget,
+              currencyCode,
+              convertAmount: (amt, from) => convertCurrency(amt, from || currencyCode, currencyCode),
+              reason: budgetEvalReason,
+            });
+          }
+        } catch {}
+      }
+    },
+    []
+  );
 
   const addEntry = useCallback((input: SpendingInput) => {
     const newEntry: SpendingEntry = {
@@ -155,7 +181,7 @@ export const useDailySpending = () => {
       createdAt: new Date().toISOString(),
     };
     const updated = [newEntry, ...entries];
-    saveEntries(updated);
+    saveEntries(updated, 'add', entries).catch(() => {});
     return newEntry;
   }, [entries, saveEntries]);
 
@@ -163,12 +189,12 @@ export const useDailySpending = () => {
     const updated = entries.map((entry) =>
       entry.id === id ? { ...entry, ...updates } : entry
     );
-    saveEntries(updated);
+    saveEntries(updated, 'edit', entries).catch(() => {});
   }, [entries, saveEntries]);
 
   const deleteEntry = useCallback((id: string) => {
     const updated = entries.filter((entry) => entry.id !== id);
-    saveEntries(updated);
+    saveEntries(updated).catch(() => {});
   }, [entries, saveEntries]);
 
   const getEntryById = useCallback((id: string) => {
