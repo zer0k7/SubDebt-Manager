@@ -234,7 +234,7 @@ impl LedgerStore {
                 operation_id: &op_id,
                 entity_type: "account",
                 entity_id: &acc.id,
-                action: action,
+                action,
                 previous_json: None,
                 new_json: None,
                 created_at_epoch_ms: cmd.created_at_epoch_ms,

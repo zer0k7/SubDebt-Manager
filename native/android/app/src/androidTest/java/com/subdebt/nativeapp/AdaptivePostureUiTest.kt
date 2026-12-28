@@ -26,7 +26,7 @@ class AdaptivePostureUiTest {
         if (skip.isNotEmpty()) {
             composeRule.onNodeWithText("Skip").performClick()
         }
-        composeRule.waitUntilAtLeastOneExists(hasText("Overview"), 10_000L)
+        composeRule.waitUntilAtLeastOneExists(hasText("Home"), 10_000L)
         composeRule.onNodeWithContentDescription("Plans").performClick()
         composeRule.waitUntilAtLeastOneExists(hasText("Plans"), 5_000L)
 
@@ -46,10 +46,9 @@ class AdaptivePostureUiTest {
             Intent(composeRule.activity, MainActivity::class.java).apply {
                 action = ReminderConstants.ACTION_NOTIFICATION_TAP
                 putExtra(ReminderConstants.EXTRA_ROUTE_KIND, "plans")
+                addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
             }
-        composeRule.activity.runOnUiThread {
-            composeRule.activity.onNewIntent(intent)
-        }
+        composeRule.activity.startActivity(intent)
         composeRule.waitUntilAtLeastOneExists(hasText("Plans"), 10_000L)
     }
 }

@@ -155,13 +155,13 @@ impl LedgerStore {
                 }) {
                     if let Some(new_id) = res.created_entity_id {
                         self.record_legacy(&LegacyRecord {
-                            source_kind: source_kind,
+                            source_kind,
                             source_id: &format!("acc:{src_id}"),
                             target_table: "accounts",
                             target_id: Some(&new_id),
                             disposition: "imported",
                             note: None,
-                            ts: ts,
+                            ts,
                         })?;
                         account_map.insert(src_id, new_id);
                         imported += 1;
@@ -241,13 +241,13 @@ impl LedgerStore {
                     created_at_epoch_ms: ts,
                 }) {
                     self.record_legacy(&LegacyRecord {
-                        source_kind: source_kind,
+                        source_kind,
                         source_id: &format!("sub:{src_id}"),
                         target_table: "plans",
                         target_id: res.created_entity_id.as_deref(),
                         disposition: "imported",
                         note: None,
-                        ts: ts,
+                        ts,
                     })?;
                     imported += 1;
                 }
@@ -360,23 +360,23 @@ impl LedgerStore {
                     if marked_done && paid_sum + 0.01 < amt {
                         flagged += 1;
                         self.record_legacy(&LegacyRecord {
-                            source_kind: source_kind,
+                            source_kind,
                             source_id: &format!("{key}:{src_id}"),
                             target_table: "obligations",
                             target_id: Some(&pid),
                             disposition: "review_flag_mismatch",
                             note: Some("Settled flag disagrees with payment sum; no synthetic payment invented."),
-                            ts: ts,
+                            ts,
                         })?;
                     } else {
                         self.record_legacy(&LegacyRecord {
-                            source_kind: source_kind,
+                            source_kind,
                             source_id: &format!("{key}:{src_id}"),
                             target_table: "obligations",
                             target_id: Some(&pid),
                             disposition: "imported",
                             note: None,
-                            ts: ts,
+                            ts,
                         })?;
                     }
                     imported += 1;

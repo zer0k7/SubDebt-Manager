@@ -67,13 +67,13 @@ pub(crate) fn import_events_and_wallet(
                     created_at_epoch_ms: ts,
                 });
                 store.record_legacy(&LegacyRecord {
-                    source_kind: source_kind,
+                    source_kind,
                     source_id: &format!("exp:{src_id}"),
                     target_table: "financial_events",
                     target_id: None,
                     disposition: "imported_unlinked",
                     note: Some("Preserved without inferring passbook withdrawal link."),
-                    ts: ts,
+                    ts,
                 })?;
                 *imported += 1;
             }
@@ -120,13 +120,13 @@ pub(crate) fn import_events_and_wallet(
                     created_at_epoch_ms: ts,
                 });
                 store.record_legacy(&LegacyRecord {
-                    source_kind: source_kind,
+                    source_kind,
                     source_id: &format!("inc:{src_id}"),
                     target_table: "financial_events",
                     target_id: None,
                     disposition: "imported",
                     note: None,
-                    ts: ts,
+                    ts,
                 })?;
                 *imported += 1;
             }
@@ -147,20 +147,20 @@ pub(crate) fn import_events_and_wallet(
             if num.starts_with("enc_v") {
                 *unreadable_wallet += 1;
                 store.record_legacy(&LegacyRecord {
-                    source_kind: source_kind,
+                    source_kind,
                     source_id: &format!("wal:{src_id}"),
                     target_table: "wallet_items",
                     target_id: None,
                     disposition: "unreadable_legacy_cipher",
                     note: Some("Requires legacy SecureStore key or owner re-entry."),
-                    ts: ts,
+                    ts,
                 })?;
             } else if store
                 .lookup_legacy(source_kind, &format!("wal:{src_id}"))?
                 .is_none()
             {
                 store.record_legacy(&LegacyRecord {
-                    source_kind: source_kind,
+                    source_kind,
                     source_id: &format!("wal:{src_id}"),
                     target_table: "wallet_items",
                     target_id: None,
@@ -168,7 +168,7 @@ pub(crate) fn import_events_and_wallet(
                     note: Some(
                         "Wallet item requires authenticated Keystore encryption before storage.",
                     ),
-                    ts: ts,
+                    ts,
                 })?;
                 *flagged += 1;
             }

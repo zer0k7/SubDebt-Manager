@@ -8,7 +8,7 @@ pub(crate) mod journal_helpers;
 pub(crate) mod journal_repo;
 pub(crate) mod money_queries;
 mod money_query_loaders;
-pub(crate) mod people_queries;
+pub mod people_queries;
 mod people_repo;
 pub(crate) mod people_tx;
 mod portability_repo;

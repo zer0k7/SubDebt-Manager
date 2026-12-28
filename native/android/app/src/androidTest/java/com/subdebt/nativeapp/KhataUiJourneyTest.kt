@@ -28,7 +28,7 @@ class KhataUiJourneyTest {
             composeRule.onNodeWithText("Skip").performClick()
         }
 
-        composeRule.waitUntilAtLeastOneExists(hasText("Overview"), 10_000L)
+        composeRule.waitUntilAtLeastOneExists(hasText("Home"), 10_000L)
         composeRule.onNodeWithContentDescription("People").performClick()
         composeRule.waitUntilAtLeastOneExists(hasText("Add person"), 10_000L)
         composeRule.onAllNodesWithText("Add person").onFirst().performClick()

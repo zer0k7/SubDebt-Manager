@@ -15,7 +15,7 @@ use crate::money::{normalize_currency, parse_positive_minor, validate_iso_date};
 
 use super::{read_revision, LedgerStore};
 
-pub(crate) struct PreviewEntryRequest<'a> {
+pub struct PreviewEntryRequest<'a> {
     pub person_id: &'a str,
     pub direction: EntryDirection,
     pub currency: &'a str,
