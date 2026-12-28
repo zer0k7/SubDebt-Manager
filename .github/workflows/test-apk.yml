@@ -1,0 +1,186 @@
+name: Test APK
+run-name: Test APK · ${{ inputs.distribution }} · ${{ github.ref_name }}
+on:
+  workflow_dispatch:
+    inputs:
+      distribution:
+        description: 'Artifact for development, or public prerelease for testers'
+        type: choice
+        required: true
+        default: artifact
+        options:
+          - artifact
+          - prerelease
+
+permissions:
+  contents: read
+
+concurrency:
+  group: subdebt-test-apk
+  cancel-in-progress: false
+
+jobs:
+  check-ref:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Require main
+        run: test "$GITHUB_REF" = refs/heads/main
+
+  verify:
+    needs: check-ref
+    uses: ./.github/workflows/ci.yml
+    with:
+      build_preview: ${{ inputs.distribution == 'prerelease' }}
+
+  sign:
+    name: Check and sign preview
+    if: ${{ inputs.distribution == 'prerelease' && github.ref == 'refs/heads/main' }}
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    environment: preview-signing
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: unsigned-preview-${{ github.run_id }}
+          path: incoming
+      - name: Verify a single non-debug preview
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=incoming/app-preview-unsigned.apk
+          test -s "$apk"
+          bt=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d -name '[0-9]*' | grep -E '/[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          test -x "$bt/apksigner"
+          echo "$bt" >> "$GITHUB_PATH"
+          "$bt/aapt" dump badging "$apk" > badging.txt
+          grep -q "^package: name='com.subdebt.app.preview' versionCode='$((1000000 + GITHUB_RUN_NUMBER))'" badging.txt
+          if grep -qE '^application-debuggable|^testOnly' badging.txt; then exit 1; fi
+          "$bt/aapt" dump xmltree "$apk" AndroidManifest.xml > manifest.txt
+          if grep -Ei 'android:(debuggable|testOnly).*0xffffffff|android.permission.REQUEST_INSTALL_PACKAGES' manifest.txt; then exit 1; fi
+          "$bt/zipalign" -c -P 16 -v 4 "$apk"
+          unzip -Z1 "$apk" > entries.txt
+          for abi in armeabi-v7a arm64-v8a x86_64; do
+            grep -Fxq "lib/$abi/libsubdebt_core.so" entries.txt
+            grep -Fxq "lib/$abi/libjnidispatch.so" entries.txt
+          done
+          python3 - "$apk" <<'PY'
+          import re, subprocess, sys, tempfile, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              for entry in z.namelist():
+                  if not re.fullmatch(r"lib/(arm64-v8a|x86_64)/[^/]+\.so",entry):
+                      continue
+                  with tempfile.NamedTemporaryFile() as f:
+                      f.write(z.read(entry))
+                      f.flush()
+                      lines = subprocess.check_output(["readelf","-lW",f.name],text=True)
+                  alignments = [int(s.split()[-1],0) for s in lines.splitlines() if s.strip().startswith("LOAD ")]
+                  if not alignments or min(alignments) < 16384:
+                      raise SystemExit("ELF alignment failed for "+entry)
+          PY
+      - name: Sign only with the dedicated preview key
+        shell: bash
+        env:
+          PREVIEW_KEYSTORE_B64: ${{ secrets.PREVIEW_KEYSTORE_B64 }}
+          PREVIEW_STORE_PASSWORD: ${{ secrets.PREVIEW_STORE_PASSWORD }}
+          PREVIEW_KEY_PASSWORD: ${{ secrets.PREVIEW_KEY_PASSWORD }}
+          PREVIEW_CERT_SHA256: ${{ vars.PREVIEW_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${PREVIEW_KEYSTORE_B64:?Set the preview key in preview-signing}"
+          : "${PREVIEW_STORE_PASSWORD:?Missing store password}"
+          : "${PREVIEW_KEY_PASSWORD:?Missing key password}"
+          : "${PREVIEW_CERT_SHA256:?Pin the preview certificate}"
+          key="$RUNNER_TEMP/preview.jks"
+          trap 'rm -f "$key"' EXIT
+          printf %s "$PREVIEW_KEYSTORE_B64" | base64 --decode > "$key"
+          mkdir -p dist
+          apk="dist/SubDebt-preview-${GITHUB_RUN_NUMBER}.apk"
+          apksigner sign --ks "$key" --ks-key-alias preview --ks-pass env:PREVIEW_STORE_PASSWORD --key-pass env:PREVIEW_KEY_PASSWORD --out "$apk" incoming/app-preview-unsigned.apk
+          apksigner verify --verbose --print-certs "$apk" > identity.txt
+          actual=$(awk '/Signer #1 certificate SHA-256 digest:/ {print $NF}' identity.txt)
+          expected=$(printf %s "$PREVIEW_CERT_SHA256" | tr -d ':[:space:]' | tr A-F a-f)
+          [[ "$expected" =~ ^[a-f0-9]{64}$ && "${actual,,}" == "$expected" ]]
+          zipalign -c -P 16 4 "$apk"
+          cd dist
+          sha256sum ./*.apk > SHA256SUMS.txt
+          printf 'Commit %s\nPackage com.subdebt.app.preview\nCertificate SHA-256 %s\n' "$GITHUB_SHA" "$actual" > BUILD.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: signed-preview-${{ github.run_id }}
+          path: |
+            dist/*.apk
+            dist/SHA256SUMS.txt
+            dist/BUILD.txt
+          if-no-files-found: error
+          retention-days: 7
+
+  smoke:
+    name: Launch signed preview
+    needs: sign
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: signed-preview-${{ github.run_id }}
+          path: dist
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          script: bash .github/ci/smoke.sh
+
+  publish:
+    name: Publish GitHub prerelease
+    needs: smoke
+    if: ${{ inputs.distribution == 'prerelease' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: signed-preview-${{ github.run_id }}
+          path: dist
+      - name: Create a fresh test tag for this run
+        shell: bash
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha256sum -c SHA256SUMS.txt
+          tag="test-${GITHUB_RUN_NUMBER}-${GITHUB_SHA:0:8}"
+          apk="SubDebt-preview-${GITHUB_RUN_NUMBER}.apk"
+          test -s "$apk"
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]] || { echo 'main changed. Start a new preview.'; exit 1; }
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Existing release left intact."
+            exit 1
+          fi
+          refs=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" --jq 'length')
+          [[ "$refs" == 0 ]] || { echo "Tag exists. Start a new preview."; exit 1; }
+          {
+            echo "Android preview for testing with sample data only. This installs beside the stable app."
+            echo
+            echo "Native CI ran for commit $GITHUB_SHA. Production migration and store eligibility remain unverified."
+            echo
+            echo "Use the APK below. Check SHA256SUMS.txt before installing."
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "$tag" "$apk" SHA256SUMS.txt BUILD.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "SubDebt Preview #$GITHUB_RUN_NUMBER" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url,isPrerelease,isDraft --jq 'select(.isPrerelease and (.isDraft | not)) | .url' > "$RUNNER_TEMP/url"
+          test -s "$RUNNER_TEMP/url"
+          cat "$RUNNER_TEMP/url" >> "$GITHUB_STEP_SUMMARY"
