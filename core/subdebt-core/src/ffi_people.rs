@@ -36,15 +36,15 @@ pub(crate) fn preview_entry(
     target_obligation_id: Option<String>,
     today_date: String,
 ) -> Result<SettlementPreview, LedgerError> {
-    lock_mut(store)?.preview_entry(
-        &person_id,
+    lock_mut(store)?.preview_entry(&crate::store::people_queries::PreviewEntryRequest {
+        person_id: &person_id,
         direction,
-        &currency,
-        &amount_input,
+        currency: &currency,
+        amount_input: &amount_input,
         settlement_mode,
-        target_obligation_id.as_deref(),
-        &today_date,
-    )
+        target_obligation_id: target_obligation_id.as_deref(),
+        today_date: &today_date,
+    })
 }
 
 pub(crate) fn record_entry(

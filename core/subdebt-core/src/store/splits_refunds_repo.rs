@@ -20,7 +20,8 @@ use super::people_tx::{apply_person_entry_tx, normalize_due_date};
 use super::refund_helpers::{insert_shared_bill_tx, resolve_refund_categories};
 use super::{
     append_revision, check_idempotency, finish_command, hash_payload, normalize_optional,
-    normalize_required_label, queue_reminder_refresh, validate_operation_id, LedgerStore,
+    normalize_required_label, queue_reminder_refresh, validate_operation_id, FinishCommandInput,
+    LedgerStore, RevisionEntry,
 };
 
 impl LedgerStore {
@@ -96,14 +97,16 @@ impl LedgerStore {
         queue_reminder_refresh(&tx, "shared_bill_recorded", cmd.created_at_epoch_ms)?;
         let res = finish_command(
             &tx,
-            &op_id,
-            "record_shared_bill",
-            &hash,
-            Some(event_id),
-            None,
-            others_sum,
-            0,
-            cmd.created_at_epoch_ms,
+            FinishCommandInput {
+                op_id: &op_id,
+                kind: "record_shared_bill",
+                payload_hash: &hash,
+                created_entity_id: Some(event_id),
+                created_opposite_obligation_id: None,
+                allocated_total_minor: others_sum,
+                excess_minor: 0,
+                ts: cmd.created_at_epoch_ms,
+            },
         )?;
         tx.commit()
             .map_err(|_| LedgerError::storage("tx_commit_failed"))?;
@@ -218,25 +221,29 @@ impl LedgerStore {
         }
         append_revision(
             &tx,
-            &op_id,
-            "financial_event",
-            &event_id,
-            "create_refund",
-            None,
-            None,
-            cmd.created_at_epoch_ms,
+            &RevisionEntry {
+                operation_id: &op_id,
+                entity_type: "financial_event",
+                entity_id: &event_id,
+                action: "create_refund",
+                previous_json: None,
+                new_json: None,
+                created_at_epoch_ms: cmd.created_at_epoch_ms,
+            },
         )?;
         queue_reminder_refresh(&tx, "refund_recorded", cmd.created_at_epoch_ms)?;
         let res = finish_command(
             &tx,
-            &op_id,
-            "record_refund",
-            &hash,
-            Some(event_id),
-            None,
-            refund_minor,
-            0,
-            cmd.created_at_epoch_ms,
+            FinishCommandInput {
+                op_id: &op_id,
+                kind: "record_refund",
+                payload_hash: &hash,
+                created_entity_id: Some(event_id),
+                created_opposite_obligation_id: None,
+                allocated_total_minor: refund_minor,
+                excess_minor: 0,
+                ts: cmd.created_at_epoch_ms,
+            },
         )?;
         tx.commit()
             .map_err(|_| LedgerError::storage("tx_commit_failed"))?;
@@ -386,14 +393,16 @@ impl LedgerStore {
         queue_reminder_refresh(&tx, "linked_person_entry", cmd.created_at_epoch_ms)?;
         let res = finish_command(
             &tx,
-            &op_id,
-            "record_linked_person_entry",
-            &hash,
-            primary_id,
-            opp_id,
-            allocated,
-            excess,
-            cmd.created_at_epoch_ms,
+            FinishCommandInput {
+                op_id: &op_id,
+                kind: "record_linked_person_entry",
+                payload_hash: &hash,
+                created_entity_id: primary_id,
+                created_opposite_obligation_id: opp_id,
+                allocated_total_minor: allocated,
+                excess_minor: excess,
+                ts: cmd.created_at_epoch_ms,
+            },
         )?;
         tx.commit()
             .map_err(|_| LedgerError::storage("tx_commit_failed"))?;

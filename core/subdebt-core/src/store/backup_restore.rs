@@ -115,7 +115,7 @@ fn parse_and_validate_bundle(raw_json: &str) -> Result<(JsonValue, String), Ledg
         .get("schema_version")
         .and_then(|v| v.as_i64())
         .unwrap_or(0);
-    if schema_version < 1 || schema_version > CURRENT_SCHEMA_VERSION {
+    if !(1..=CURRENT_SCHEMA_VERSION).contains(&schema_version) {
         return Err(LedgerError::validation("backup_unsupported_schema"));
     }
     if let Some(tables) = root.get("raw_tables").and_then(|v| v.as_object()) {

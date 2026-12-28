@@ -17,7 +17,8 @@ use crate::plans_payments_repo::{
 use crate::store::accounts_repo::load_account_row;
 use crate::store::{
     check_idempotency, finish_command, hash_payload, next_sort_order, normalize_optional,
-    normalize_required_label, queue_reminder_refresh, validate_operation_id, LedgerStore,
+    normalize_required_label, queue_reminder_refresh, validate_operation_id, FinishCommandInput,
+    LedgerStore,
 };
 
 impl LedgerStore {
@@ -119,14 +120,16 @@ impl LedgerStore {
         queue_reminder_refresh(&tx, "plan_created", cmd.created_at_epoch_ms)?;
         let res = finish_command(
             &tx,
-            &op_id,
-            "create_plan",
-            &hash,
-            Some(plan_id),
-            None,
-            0,
-            0,
-            cmd.created_at_epoch_ms,
+            FinishCommandInput {
+                op_id: &op_id,
+                kind: "create_plan",
+                payload_hash: &hash,
+                created_entity_id: Some(plan_id),
+                created_opposite_obligation_id: None,
+                allocated_total_minor: 0,
+                excess_minor: 0,
+                ts: cmd.created_at_epoch_ms,
+            },
         )?;
         tx.commit()
             .map_err(|_| LedgerError::storage("tx_commit_failed"))?;
@@ -198,14 +201,16 @@ impl LedgerStore {
         queue_reminder_refresh(&tx, "plan_updated", cmd.created_at_epoch_ms)?;
         let res = finish_command(
             &tx,
-            &op_id,
-            "update_plan",
-            &hash,
-            Some(cmd.plan_id.clone()),
-            None,
-            0,
-            0,
-            cmd.created_at_epoch_ms,
+            FinishCommandInput {
+                op_id: &op_id,
+                kind: "update_plan",
+                payload_hash: &hash,
+                created_entity_id: Some(cmd.plan_id.clone()),
+                created_opposite_obligation_id: None,
+                allocated_total_minor: 0,
+                excess_minor: 0,
+                ts: cmd.created_at_epoch_ms,
+            },
         )?;
         tx.commit()
             .map_err(|_| LedgerError::storage("tx_commit_failed"))?;
@@ -254,14 +259,16 @@ impl LedgerStore {
         queue_reminder_refresh(&tx, "plan_status_changed", cmd.created_at_epoch_ms)?;
         let res = finish_command(
             &tx,
-            &op_id,
-            "set_plan_status",
-            &hash,
-            Some(cmd.plan_id.clone()),
-            None,
-            0,
-            0,
-            cmd.created_at_epoch_ms,
+            FinishCommandInput {
+                op_id: &op_id,
+                kind: "set_plan_status",
+                payload_hash: &hash,
+                created_entity_id: Some(cmd.plan_id.clone()),
+                created_opposite_obligation_id: None,
+                allocated_total_minor: 0,
+                excess_minor: 0,
+                ts: cmd.created_at_epoch_ms,
+            },
         )?;
         tx.commit()
             .map_err(|_| LedgerError::storage("tx_commit_failed"))?;
@@ -312,14 +319,16 @@ impl LedgerStore {
         queue_reminder_refresh(&tx, "occurrence_skipped", cmd.created_at_epoch_ms)?;
         let res = finish_command(
             &tx,
-            &op_id,
-            "skip_plan_occurrence",
-            &hash,
-            Some(cmd.occurrence_id.clone()),
-            None,
-            0,
-            0,
-            cmd.created_at_epoch_ms,
+            FinishCommandInput {
+                op_id: &op_id,
+                kind: "skip_plan_occurrence",
+                payload_hash: &hash,
+                created_entity_id: Some(cmd.occurrence_id.clone()),
+                created_opposite_obligation_id: None,
+                allocated_total_minor: 0,
+                excess_minor: 0,
+                ts: cmd.created_at_epoch_ms,
+            },
         )?;
         tx.commit()
             .map_err(|_| LedgerError::storage("tx_commit_failed"))?;

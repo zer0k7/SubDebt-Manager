@@ -49,15 +49,14 @@ pub fn build_timeline(
     Ok(raw)
 }
 
+type AllocationIndex<'a> = HashMap<&'a str, Vec<AllocationView>>;
+
 fn group_allocations<'a>(
     allocations: &'a [StoredAllocation],
     ob_by_id: &HashMap<&str, &ObligationView>,
-) -> (
-    HashMap<&'a str, Vec<AllocationView>>,
-    HashMap<&'a str, Vec<AllocationView>>,
-) {
-    let mut by_pay: HashMap<&'a str, Vec<AllocationView>> = HashMap::new();
-    let mut by_ob: HashMap<&'a str, Vec<AllocationView>> = HashMap::new();
+) -> (AllocationIndex<'a>, AllocationIndex<'a>) {
+    let mut by_pay: AllocationIndex<'a> = HashMap::new();
+    let mut by_ob: AllocationIndex<'a> = HashMap::new();
     for alloc in allocations {
         let Some(ob) = ob_by_id.get(alloc.obligation_id.as_str()) else {
             continue;

@@ -13,7 +13,7 @@ use crate::money_model::{
 
 use super::{
     append_revision, check_idempotency, finish_command, hash_payload, validate_operation_id,
-    LedgerStore,
+    FinishCommandInput, LedgerStore, RevisionEntry,
 };
 
 impl LedgerStore {
@@ -69,24 +69,28 @@ impl LedgerStore {
 
         append_revision(
             &tx,
-            &op_id,
-            "budget",
-            &category_key,
-            "set",
-            None,
-            None,
-            cmd.created_at_epoch_ms,
+            &RevisionEntry {
+                operation_id: &op_id,
+                entity_type: "budget",
+                entity_id: &category_key,
+                action: "set",
+                previous_json: None,
+                new_json: None,
+                created_at_epoch_ms: cmd.created_at_epoch_ms,
+            },
         )?;
         let res = finish_command(
             &tx,
-            &op_id,
-            "set_budget",
-            &hash,
-            Some(id),
-            None,
-            0,
-            0,
-            cmd.created_at_epoch_ms,
+            FinishCommandInput {
+                op_id: &op_id,
+                kind: "set_budget",
+                payload_hash: &hash,
+                created_entity_id: Some(id),
+                created_opposite_obligation_id: None,
+                allocated_total_minor: 0,
+                excess_minor: 0,
+                ts: cmd.created_at_epoch_ms,
+            },
         )?;
         tx.commit()
             .map_err(|_| LedgerError::storage("tx_commit_failed"))?;
@@ -122,14 +126,16 @@ impl LedgerStore {
             .map_err(|_| LedgerError::storage("delete_budget_alert_state_failed"))?;
         let res = finish_command(
             &tx,
-            &op_id,
-            "clear_budget",
-            &hash,
-            None,
-            None,
-            0,
-            0,
-            cmd.created_at_epoch_ms,
+            FinishCommandInput {
+                op_id: &op_id,
+                kind: "clear_budget",
+                payload_hash: &hash,
+                created_entity_id: None,
+                created_opposite_obligation_id: None,
+                allocated_total_minor: 0,
+                excess_minor: 0,
+                ts: cmd.created_at_epoch_ms,
+            },
         )?;
         tx.commit()
             .map_err(|_| LedgerError::storage("tx_commit_failed"))?;

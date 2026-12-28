@@ -15,37 +15,41 @@ use crate::money::{normalize_currency, parse_positive_minor, validate_iso_date};
 
 use super::{read_revision, LedgerStore};
 
+pub(crate) struct PreviewEntryRequest<'a> {
+    pub person_id: &'a str,
+    pub direction: EntryDirection,
+    pub currency: &'a str,
+    pub amount_input: &'a str,
+    pub settlement_mode: SettlementMode,
+    pub target_obligation_id: Option<&'a str>,
+    pub today_date: &'a str,
+}
+
 impl LedgerStore {
     pub fn preview_entry(
         &self,
-        person_id: &str,
-        direction: EntryDirection,
-        currency: &str,
-        amount_input: &str,
-        settlement_mode: SettlementMode,
-        target_obligation_id: Option<&str>,
-        today_date: &str,
+        req: &PreviewEntryRequest<'_>,
     ) -> Result<SettlementPreview, LedgerError> {
-        let code = normalize_currency(currency)?;
-        let amount_minor = parse_positive_minor(amount_input, &code)?;
-        let today = validate_iso_date(today_date)?;
-        ensure_person_exists(&self.conn, person_id)?;
+        let code = normalize_currency(req.currency)?;
+        let amount_minor = parse_positive_minor(req.amount_input, &code)?;
+        let today = validate_iso_date(req.today_date)?;
+        ensure_person_exists(&self.conn, req.person_id)?;
 
-        let obligations = load_obligations_for_person(&self.conn, person_id)?;
-        let payments = load_payments_for_person(&self.conn, person_id)?;
-        let allocations = load_allocations_for_person(&self.conn, person_id)?;
+        let obligations = load_obligations_for_person(&self.conn, req.person_id)?;
+        let payments = load_payments_for_person(&self.conn, req.person_id)?;
+        let allocations = load_allocations_for_person(&self.conn, req.person_id)?;
         let views = build_obligation_views(&obligations, &allocations, &payments, &today)?;
-        let balances = build_person_balances(person_id, &views, &today)?;
+        let balances = build_person_balances(req.person_id, &views, &today)?;
         let current_net = balances
             .iter()
             .find(|b| b.currency == code)
             .map(|b| b.net_minor)
             .unwrap_or(0);
 
-        if settlement_mode == SettlementMode::NewObligation {
+        if req.settlement_mode == SettlementMode::NewObligation {
             return build_settlement_preview(
-                person_id,
-                direction,
+                req.person_id,
+                req.direction,
                 &code,
                 amount_minor,
                 current_net,
@@ -53,14 +57,14 @@ impl LedgerStore {
                 None,
             );
         }
-        let target = if settlement_mode == SettlementMode::TargetObligation {
-            target_obligation_id
+        let target = if req.settlement_mode == SettlementMode::TargetObligation {
+            req.target_obligation_id
         } else {
             None
         };
         build_settlement_preview(
-            person_id,
-            direction,
+            req.person_id,
+            req.direction,
             &code,
             amount_minor,
             current_net,

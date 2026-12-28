@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use serde_json::Value;
 
 use crate::error::LedgerError;
+use crate::legacy_adapter::LegacyRecord;
 use crate::money_model::{RecordExpenseCommand, RecordIncomeCommand};
 use crate::store::LedgerStore;
 
@@ -65,15 +66,15 @@ pub(crate) fn import_events_and_wallet(
                     splits: vec![],
                     created_at_epoch_ms: ts,
                 });
-                store.record_legacy(
-                    source_kind,
-                    &format!("exp:{src_id}"),
-                    "financial_events",
-                    None,
-                    "imported_unlinked",
-                    Some("Preserved without inferring passbook withdrawal link."),
-                    ts,
-                )?;
+                store.record_legacy(&LegacyRecord {
+                    source_kind: source_kind,
+                    source_id: &format!("exp:{src_id}"),
+                    target_table: "financial_events",
+                    target_id: None,
+                    disposition: "imported_unlinked",
+                    note: Some("Preserved without inferring passbook withdrawal link."),
+                    ts: ts,
+                })?;
                 *imported += 1;
             }
         }
@@ -118,15 +119,15 @@ pub(crate) fn import_events_and_wallet(
                     note: None,
                     created_at_epoch_ms: ts,
                 });
-                store.record_legacy(
-                    source_kind,
-                    &format!("inc:{src_id}"),
-                    "financial_events",
-                    None,
-                    "imported",
-                    None,
-                    ts,
-                )?;
+                store.record_legacy(&LegacyRecord {
+                    source_kind: source_kind,
+                    source_id: &format!("inc:{src_id}"),
+                    target_table: "financial_events",
+                    target_id: None,
+                    disposition: "imported",
+                    note: None,
+                    ts: ts,
+                })?;
                 *imported += 1;
             }
         }
@@ -145,28 +146,28 @@ pub(crate) fn import_events_and_wallet(
             let num = w.get("cardNumber").and_then(|x| x.as_str()).unwrap_or("");
             if num.starts_with("enc_v") {
                 *unreadable_wallet += 1;
-                store.record_legacy(
-                    source_kind,
-                    &format!("wal:{src_id}"),
-                    "wallet_items",
-                    None,
-                    "unreadable_legacy_cipher",
-                    Some("Requires legacy SecureStore key or owner re-entry."),
-                    ts,
-                )?;
+                store.record_legacy(&LegacyRecord {
+                    source_kind: source_kind,
+                    source_id: &format!("wal:{src_id}"),
+                    target_table: "wallet_items",
+                    target_id: None,
+                    disposition: "unreadable_legacy_cipher",
+                    note: Some("Requires legacy SecureStore key or owner re-entry."),
+                    ts: ts,
+                })?;
             } else if store
                 .lookup_legacy(source_kind, &format!("wal:{src_id}"))?
                 .is_none()
             {
-                store.record_legacy(
-                    source_kind,
-                    &format!("wal:{src_id}"),
-                    "wallet_items",
-                    None,
-                    "staged_for_reencryption",
-                    Some("Wallet item requires authenticated Keystore encryption before storage."),
-                    ts,
-                )?;
+                store.record_legacy(&LegacyRecord {
+                    source_kind: source_kind,
+                    source_id: &format!("wal:{src_id}"),
+                    target_table: "wallet_items",
+                    target_id: None,
+                    disposition: "staged_for_reencryption",
+                    note: Some("Wallet item requires authenticated Keystore encryption before storage."),
+                    ts: ts,
+                })?;
                 *flagged += 1;
             }
         }

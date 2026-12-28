@@ -11,6 +11,16 @@ use crate::plans_model::{CreatePlanCommand, ItemReminderMode, PlanKind, PlanSche
 use crate::security_model::{LegacyImportPreview, LegacyImportResult};
 use crate::store::LedgerStore;
 
+pub(crate) struct LegacyRecord<'a> {
+    pub source_kind: &'a str,
+    pub source_id: &'a str,
+    pub target_table: &'a str,
+    pub target_id: Option<&'a str>,
+    pub disposition: &'a str,
+    pub note: Option<&'a str>,
+    pub ts: i64,
+}
+
 fn arr_len(v: &Value, key: &str) -> usize {
     v.get(key)
         .and_then(|x| x.as_array())
@@ -144,15 +154,15 @@ impl LedgerStore {
                     created_at_epoch_ms: ts,
                 }) {
                     if let Some(new_id) = res.created_entity_id {
-                        self.record_legacy(
-                            source_kind,
-                            &format!("acc:{src_id}"),
-                            "accounts",
-                            Some(&new_id),
-                            "imported",
-                            None,
-                            ts,
-                        )?;
+                        self.record_legacy(&LegacyRecord {
+                            source_kind: source_kind,
+                            source_id: &format!("acc:{src_id}"),
+                            target_table: "accounts",
+                            target_id: Some(&new_id),
+                            disposition: "imported",
+                            note: None,
+                            ts: ts,
+                        })?;
                         account_map.insert(src_id, new_id);
                         imported += 1;
                     }
@@ -230,15 +240,15 @@ impl LedgerStore {
                     reminder_lead_days: vec![],
                     created_at_epoch_ms: ts,
                 }) {
-                    self.record_legacy(
-                        source_kind,
-                        &format!("sub:{src_id}"),
-                        "plans",
-                        res.created_entity_id.as_deref(),
-                        "imported",
-                        None,
-                        ts,
-                    )?;
+                    self.record_legacy(&LegacyRecord {
+                        source_kind: source_kind,
+                        source_id: &format!("sub:{src_id}"),
+                        target_table: "plans",
+                        target_id: res.created_entity_id.as_deref(),
+                        disposition: "imported",
+                        note: None,
+                        ts: ts,
+                    })?;
                     imported += 1;
                 }
             }
@@ -349,17 +359,25 @@ impl LedgerStore {
                         .unwrap_or(false);
                     if marked_done && paid_sum + 0.01 < amt {
                         flagged += 1;
-                        self.record_legacy(source_kind, &format!("{key}:{src_id}"), "obligations", Some(&pid), "review_flag_mismatch", Some("Settled flag disagrees with payment sum; no synthetic payment invented."), ts)?;
+                        self.record_legacy(&LegacyRecord {
+                            source_kind: source_kind,
+                            source_id: &format!("{key}:{src_id}"),
+                            target_table: "obligations",
+                            target_id: Some(&pid),
+                            disposition: "review_flag_mismatch",
+                            note: Some("Settled flag disagrees with payment sum; no synthetic payment invented."),
+                            ts: ts,
+                        })?;
                     } else {
-                        self.record_legacy(
-                            source_kind,
-                            &format!("{key}:{src_id}"),
-                            "obligations",
-                            Some(&pid),
-                            "imported",
-                            None,
-                            ts,
-                        )?;
+                        self.record_legacy(&LegacyRecord {
+                            source_kind: source_kind,
+                            source_id: &format!("{key}:{src_id}"),
+                            target_table: "obligations",
+                            target_id: Some(&pid),
+                            disposition: "imported",
+                            note: None,
+                            ts: ts,
+                        })?;
                     }
                     imported += 1;
                 }
@@ -400,19 +418,10 @@ impl LedgerStore {
         Ok(row.flatten())
     }
 
-    pub(crate) fn record_legacy(
-        &self,
-        source_kind: &str,
-        source_id: &str,
-        target_table: &str,
-        target_id: Option<&str>,
-        disposition: &str,
-        note: Option<&str>,
-        ts: i64,
-    ) -> Result<(), LedgerError> {
+    pub(crate) fn record_legacy(&self, rec: &LegacyRecord<'_>) -> Result<(), LedgerError> {
         self.conn.execute(
             "INSERT OR REPLACE INTO legacy_import_ledger (source_kind, source_id, target_table, target_id, disposition, note, imported_at_epoch_ms) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-            params![source_kind, source_id, target_table, target_id, disposition, note, ts],
+            params![rec.source_kind, rec.source_id, rec.target_table, rec.target_id, rec.disposition, rec.note, rec.ts],
         ).map_err(|_| LedgerError::storage("record_legacy_failed"))?;
         Ok(())
     }

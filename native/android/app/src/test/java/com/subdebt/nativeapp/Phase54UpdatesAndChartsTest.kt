@@ -11,6 +11,7 @@ import com.subdebt.nativeapp.updates.UpdateSource
 import com.subdebt.nativeapp.updates.UpdateStatus
 import com.subdebt.nativeapp.updates.UpdateVersionPolicy
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -90,6 +91,7 @@ class Phase54UpdatesAndChartsTest {
                                 }
                             }
                         },
+                    ioDispatcher = StandardTestDispatcher(testScheduler),
                 )
             val coord =
                 AppUpdateCoordinator(

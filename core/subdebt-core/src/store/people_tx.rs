@@ -9,7 +9,7 @@ use crate::money::validate_iso_date;
 use super::people_queries::{
     load_allocations_for_person, load_obligations_for_person, load_payments_for_person,
 };
-use super::{append_revision, next_sort_order};
+use super::{append_revision, next_sort_order, RevisionEntry};
 
 pub(crate) fn normalize_due_date(raw: &Option<String>) -> Result<Option<String>, LedgerError> {
     match raw {
@@ -180,13 +180,15 @@ pub(crate) fn insert_obligation(
     let json = serde_json::json!({ "id": id, "direction": direction.as_str(), "amount_minor": amount_minor }).to_string();
     append_revision(
         tx,
-        op_id,
-        "obligation",
-        &id,
-        "create",
-        None,
-        Some(&json),
-        ts,
+        &RevisionEntry {
+            operation_id: op_id,
+            entity_type: "obligation",
+            entity_id: &id,
+            action: "create",
+            previous_json: None,
+            new_json: Some(&json),
+            created_at_epoch_ms: ts,
+        },
     )?;
     Ok(id)
 }
@@ -212,6 +214,17 @@ pub(crate) fn insert_payment(
     )
     .map_err(|_| LedgerError::storage("insert_payment_failed"))?;
     let json = serde_json::json!({ "id": id, "direction": direction.as_str(), "amount_minor": amount_minor }).to_string();
-    append_revision(tx, op_id, "payment", &id, "create", None, Some(&json), ts)?;
+    append_revision(
+        tx,
+        &RevisionEntry {
+            operation_id: op_id,
+            entity_type: "payment",
+            entity_id: &id,
+            action: "create",
+            previous_json: None,
+            new_json: Some(&json),
+            created_at_epoch_ms: ts,
+        },
+    )?;
     Ok(id)
 }

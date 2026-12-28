@@ -8,7 +8,7 @@ use crate::money_model::FinancialEventKind;
 
 use super::accounts_repo::{ensure_can_debit, load_account_row};
 use super::people_repo::active_allocated_for_obligation;
-use super::{append_revision, next_sort_order, normalize_required_label};
+use super::{append_revision, next_sort_order, normalize_required_label, RevisionEntry};
 
 pub(crate) fn parse_and_validate_splits(
     splits: &[crate::money_model::CategorySplitInput],
@@ -88,13 +88,15 @@ pub(crate) fn insert_expense_tx(
     }
     append_revision(
         tx,
-        op_id,
-        "financial_event",
-        &event_id,
-        "create_expense",
-        None,
-        None,
-        ts,
+        &RevisionEntry {
+            operation_id: op_id,
+            entity_type: "financial_event",
+            entity_id: &event_id,
+            action: "create_expense",
+            previous_json: None,
+            new_json: None,
+            created_at_epoch_ms: ts,
+        },
     )?;
     Ok(event_id)
 }
@@ -185,13 +187,15 @@ pub(crate) fn reverse_event_tx(
     let json = serde_json::json!({ "is_reversed": true, "reason": reason }).to_string();
     append_revision(
         tx,
-        op_id,
-        "financial_event",
-        event_id,
-        "reverse",
-        None,
-        Some(&json),
-        ts,
+        &RevisionEntry {
+            operation_id: op_id,
+            entity_type: "financial_event",
+            entity_id: event_id,
+            action: "reverse",
+            previous_json: None,
+            new_json: Some(&json),
+            created_at_epoch_ms: ts,
+        },
     )?;
     Ok(())
 }

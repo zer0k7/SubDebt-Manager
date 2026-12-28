@@ -297,8 +297,7 @@ impl LedgerStore {
         let full_timeline = build_timeline(person_id, &views, &pays, &allocs, &to)?;
         let opening_net = full_timeline
             .iter()
-            .filter(|t| t.currency == code && t.effective_date < from)
-            .last()
+            .rfind(|t| t.currency == code && t.effective_date < from)
             .map(|t| t.running_balance_after_minor)
             .unwrap_or(0);
         let range_items: Vec<_> = full_timeline

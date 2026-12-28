@@ -19,7 +19,8 @@ pub(crate) use super::journal_helpers::{
 };
 use super::{
     append_revision, check_idempotency, finish_command, hash_payload, normalize_optional,
-    normalize_required_label, queue_reminder_refresh, validate_operation_id, LedgerStore,
+    normalize_required_label, queue_reminder_refresh, validate_operation_id, FinishCommandInput,
+    LedgerStore, RevisionEntry,
 };
 
 impl LedgerStore {
@@ -96,24 +97,28 @@ impl LedgerStore {
         )?;
         append_revision(
             &tx,
-            &op_id,
-            "financial_event",
-            &event_id,
-            "create_income",
-            None,
-            None,
-            cmd.created_at_epoch_ms,
+            &RevisionEntry {
+                operation_id: &op_id,
+                entity_type: "financial_event",
+                entity_id: &event_id,
+                action: "create_income",
+                previous_json: None,
+                new_json: None,
+                created_at_epoch_ms: cmd.created_at_epoch_ms,
+            },
         )?;
         let res = finish_command(
             &tx,
-            &op_id,
-            "record_income",
-            &hash,
-            Some(event_id),
-            None,
-            0,
-            0,
-            cmd.created_at_epoch_ms,
+            FinishCommandInput {
+                op_id: &op_id,
+                kind: "record_income",
+                payload_hash: &hash,
+                created_entity_id: Some(event_id),
+                created_opposite_obligation_id: None,
+                allocated_total_minor: 0,
+                excess_minor: 0,
+                ts: cmd.created_at_epoch_ms,
+            },
         )?;
         tx.commit()
             .map_err(|_| LedgerError::storage("tx_commit_failed"))?;
@@ -169,14 +174,16 @@ impl LedgerStore {
         queue_reminder_refresh(&tx, "expense_recorded", cmd.created_at_epoch_ms)?;
         let res = finish_command(
             &tx,
-            &op_id,
-            "record_expense",
-            &hash,
-            Some(event_id),
-            None,
-            0,
-            0,
-            cmd.created_at_epoch_ms,
+            FinishCommandInput {
+                op_id: &op_id,
+                kind: "record_expense",
+                payload_hash: &hash,
+                created_entity_id: Some(event_id),
+                created_opposite_obligation_id: None,
+                allocated_total_minor: 0,
+                excess_minor: 0,
+                ts: cmd.created_at_epoch_ms,
+            },
         )?;
         tx.commit()
             .map_err(|_| LedgerError::storage("tx_commit_failed"))?;
@@ -275,24 +282,28 @@ impl LedgerStore {
         )?;
         append_revision(
             &tx,
-            &op_id,
-            "financial_event",
-            &event_id,
-            "create_transfer",
-            None,
-            None,
-            cmd.created_at_epoch_ms,
+            &RevisionEntry {
+                operation_id: &op_id,
+                entity_type: "financial_event",
+                entity_id: &event_id,
+                action: "create_transfer",
+                previous_json: None,
+                new_json: None,
+                created_at_epoch_ms: cmd.created_at_epoch_ms,
+            },
         )?;
         let res = finish_command(
             &tx,
-            &op_id,
-            "record_transfer",
-            &hash,
-            Some(event_id),
-            None,
-            0,
-            0,
-            cmd.created_at_epoch_ms,
+            FinishCommandInput {
+                op_id: &op_id,
+                kind: "record_transfer",
+                payload_hash: &hash,
+                created_entity_id: Some(event_id),
+                created_opposite_obligation_id: None,
+                allocated_total_minor: 0,
+                excess_minor: 0,
+                ts: cmd.created_at_epoch_ms,
+            },
         )?;
         tx.commit()
             .map_err(|_| LedgerError::storage("tx_commit_failed"))?;
@@ -327,14 +338,16 @@ impl LedgerStore {
         queue_reminder_refresh(&tx, "event_reversed", cmd.created_at_epoch_ms)?;
         let res = finish_command(
             &tx,
-            &op_id,
-            "reverse_financial_event",
-            &hash,
-            Some(cmd.event_id.clone()),
-            None,
-            0,
-            0,
-            cmd.created_at_epoch_ms,
+            FinishCommandInput {
+                op_id: &op_id,
+                kind: "reverse_financial_event",
+                payload_hash: &hash,
+                created_entity_id: Some(cmd.event_id.clone()),
+                created_opposite_obligation_id: None,
+                allocated_total_minor: 0,
+                excess_minor: 0,
+                ts: cmd.created_at_epoch_ms,
+            },
         )?;
         tx.commit()
             .map_err(|_| LedgerError::storage("tx_commit_failed"))?;

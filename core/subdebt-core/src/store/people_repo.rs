@@ -14,7 +14,8 @@ pub(crate) use super::people_tx::{
 };
 use super::{
     append_revision, check_idempotency, finish_command, hash_payload, next_sort_order,
-    normalize_optional, queue_reminder_refresh, validate_operation_id, LedgerStore,
+    normalize_optional, queue_reminder_refresh, validate_operation_id, FinishCommandInput,
+    LedgerStore, RevisionEntry,
 };
 
 impl LedgerStore {
@@ -55,24 +56,28 @@ impl LedgerStore {
         let new_json = serde_json::json!({ "id": id, "display_name": display_name }).to_string();
         append_revision(
             &tx,
-            &op_id,
-            "person",
-            &id,
-            "create",
-            None,
-            Some(&new_json),
-            cmd.created_at_epoch_ms,
+            &RevisionEntry {
+                operation_id: &op_id,
+                entity_type: "person",
+                entity_id: &id,
+                action: "create",
+                previous_json: None,
+                new_json: Some(&new_json),
+                created_at_epoch_ms: cmd.created_at_epoch_ms,
+            },
         )?;
         let res = finish_command(
             &tx,
-            &op_id,
-            "create_person",
-            &hash,
-            Some(id),
-            None,
-            0,
-            0,
-            cmd.created_at_epoch_ms,
+            FinishCommandInput {
+                op_id: &op_id,
+                kind: "create_person",
+                payload_hash: &hash,
+                created_entity_id: Some(id),
+                created_opposite_obligation_id: None,
+                allocated_total_minor: 0,
+                excess_minor: 0,
+                ts: cmd.created_at_epoch_ms,
+            },
         )?;
         tx.commit()
             .map_err(|_| LedgerError::storage("tx_commit_failed"))?;
@@ -133,14 +138,16 @@ impl LedgerStore {
         queue_reminder_refresh(&tx, "person_entry", cmd.created_at_epoch_ms)?;
         let res = finish_command(
             &tx,
-            &op_id,
-            "record_entry",
-            &hash,
-            created_id,
-            opp_id,
-            allocated,
-            excess,
-            cmd.created_at_epoch_ms,
+            FinishCommandInput {
+                op_id: &op_id,
+                kind: "record_entry",
+                payload_hash: &hash,
+                created_entity_id: created_id,
+                created_opposite_obligation_id: opp_id,
+                allocated_total_minor: allocated,
+                excess_minor: excess,
+                ts: cmd.created_at_epoch_ms,
+            },
         )?;
         tx.commit()
             .map_err(|_| LedgerError::storage("tx_commit_failed"))?;
@@ -198,26 +205,30 @@ impl LedgerStore {
         let new_json = serde_json::json!({ "amount_minor": new_amount_minor, "effective_date": new_effective_date }).to_string();
         append_revision(
             &tx,
-            &op_id,
-            "obligation",
-            &ob.id,
-            "correct",
-            Some(&prev_json),
-            Some(&new_json),
-            cmd.created_at_epoch_ms,
+            &RevisionEntry {
+                operation_id: &op_id,
+                entity_type: "obligation",
+                entity_id: &ob.id,
+                action: "correct",
+                previous_json: Some(&prev_json),
+                new_json: Some(&new_json),
+                created_at_epoch_ms: cmd.created_at_epoch_ms,
+            },
         )?;
         queue_reminder_refresh(&tx, "obligation_corrected", cmd.created_at_epoch_ms)?;
 
         let res = finish_command(
             &tx,
-            &op_id,
-            "correct_obligation",
-            &hash,
-            Some(ob.id),
-            None,
-            allocated,
-            checked_sub(new_amount_minor, allocated)?,
-            cmd.created_at_epoch_ms,
+            FinishCommandInput {
+                op_id: &op_id,
+                kind: "correct_obligation",
+                payload_hash: &hash,
+                created_entity_id: Some(ob.id),
+                created_opposite_obligation_id: None,
+                allocated_total_minor: allocated,
+                excess_minor: checked_sub(new_amount_minor, allocated)?,
+                ts: cmd.created_at_epoch_ms,
+            },
         )?;
         tx.commit()
             .map_err(|_| LedgerError::storage("tx_commit_failed"))?;
@@ -266,25 +277,29 @@ impl LedgerStore {
         let new_json = serde_json::json!({ "is_reversed": true, "reason": reason }).to_string();
         append_revision(
             &tx,
-            &op_id,
-            "payment",
-            &pay.id,
-            "reverse",
-            None,
-            Some(&new_json),
-            cmd.created_at_epoch_ms,
+            &RevisionEntry {
+                operation_id: &op_id,
+                entity_type: "payment",
+                entity_id: &pay.id,
+                action: "reverse",
+                previous_json: None,
+                new_json: Some(&new_json),
+                created_at_epoch_ms: cmd.created_at_epoch_ms,
+            },
         )?;
         queue_reminder_refresh(&tx, "payment_reversed", cmd.created_at_epoch_ms)?;
         let res = finish_command(
             &tx,
-            &op_id,
-            "reverse_payment",
-            &hash,
-            Some(pay.id),
-            None,
-            0,
-            0,
-            cmd.created_at_epoch_ms,
+            FinishCommandInput {
+                op_id: &op_id,
+                kind: "reverse_payment",
+                payload_hash: &hash,
+                created_entity_id: Some(pay.id),
+                created_opposite_obligation_id: None,
+                allocated_total_minor: 0,
+                excess_minor: 0,
+                ts: cmd.created_at_epoch_ms,
+            },
         )?;
         tx.commit()
             .map_err(|_| LedgerError::storage("tx_commit_failed"))?;
@@ -328,25 +343,29 @@ impl LedgerStore {
         let new_json = serde_json::json!({ "is_voided": true, "reason": reason }).to_string();
         append_revision(
             &tx,
-            &op_id,
-            "obligation",
-            &ob.id,
-            "void",
-            None,
-            Some(&new_json),
-            cmd.created_at_epoch_ms,
+            &RevisionEntry {
+                operation_id: &op_id,
+                entity_type: "obligation",
+                entity_id: &ob.id,
+                action: "void",
+                previous_json: None,
+                new_json: Some(&new_json),
+                created_at_epoch_ms: cmd.created_at_epoch_ms,
+            },
         )?;
         queue_reminder_refresh(&tx, "obligation_voided", cmd.created_at_epoch_ms)?;
         let res = finish_command(
             &tx,
-            &op_id,
-            "void_obligation",
-            &hash,
-            Some(ob.id),
-            None,
-            0,
-            0,
-            cmd.created_at_epoch_ms,
+            FinishCommandInput {
+                op_id: &op_id,
+                kind: "void_obligation",
+                payload_hash: &hash,
+                created_entity_id: Some(ob.id),
+                created_opposite_obligation_id: None,
+                allocated_total_minor: 0,
+                excess_minor: 0,
+                ts: cmd.created_at_epoch_ms,
+            },
         )?;
         tx.commit()
             .map_err(|_| LedgerError::storage("tx_commit_failed"))?;

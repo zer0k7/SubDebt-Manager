@@ -1,5 +1,6 @@
 package com.subdebt.nativeapp.updates
 
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -81,6 +82,7 @@ sealed class GitHubCheckOutcome {
 
 class GitHubReleasesProvider(
     private val transport: UpdateHttpTransport = UrlConnectionUpdateTransport(),
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     suspend fun fetchLatest(
         installedPackage: String,
@@ -89,7 +91,7 @@ class GitHubReleasesProvider(
         distribution: UpdateDistribution,
         previousEtag: String?,
     ): GitHubCheckOutcome =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             val headers =
                 mutableMapOf(
                     "Accept" to "application/vnd.github+json",

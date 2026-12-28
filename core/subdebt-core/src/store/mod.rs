@@ -244,27 +244,31 @@ pub(crate) fn next_sort_order(tx: &Transaction<'_>) -> Result<i64, LedgerError> 
     Ok(current)
 }
 
+pub(crate) struct RevisionEntry<'a> {
+    pub operation_id: &'a str,
+    pub entity_type: &'a str,
+    pub entity_id: &'a str,
+    pub action: &'a str,
+    pub previous_json: Option<&'a str>,
+    pub new_json: Option<&'a str>,
+    pub created_at_epoch_ms: i64,
+}
+
 pub(crate) fn append_revision(
     tx: &Transaction<'_>,
-    operation_id: &str,
-    entity_type: &str,
-    entity_id: &str,
-    action: &str,
-    previous_json: Option<&str>,
-    new_json: Option<&str>,
-    created_at_epoch_ms: i64,
+    entry: &RevisionEntry<'_>,
 ) -> Result<(), LedgerError> {
     tx.execute(
         "INSERT INTO revisions (operation_id, entity_type, entity_id, action, previous_json, new_json, created_at_epoch_ms)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
         params![
-            operation_id,
-            entity_type,
-            entity_id,
-            action,
-            previous_json,
-            new_json,
-            created_at_epoch_ms
+            entry.operation_id,
+            entry.entity_type,
+            entry.entity_id,
+            entry.action,
+            entry.previous_json,
+            entry.new_json,
+            entry.created_at_epoch_ms
         ],
     )
     .map_err(|_| LedgerError::storage("insert_revision_failed"))?;
@@ -293,27 +297,38 @@ pub(crate) fn queue_reminder_refresh(
     Ok(())
 }
 
+pub(crate) struct FinishCommandInput<'a> {
+    pub op_id: &'a str,
+    pub kind: &'a str,
+    pub payload_hash: &'a str,
+    pub created_entity_id: Option<String>,
+    pub created_opposite_obligation_id: Option<String>,
+    pub allocated_total_minor: i64,
+    pub excess_minor: i64,
+    pub ts: i64,
+}
+
 pub(crate) fn finish_command(
     tx: &Transaction<'_>,
-    op_id: &str,
-    kind: &str,
-    payload_hash: &str,
-    created_entity_id: Option<String>,
-    created_opposite_obligation_id: Option<String>,
-    allocated_total_minor: i64,
-    excess_minor: i64,
-    ts: i64,
+    input: FinishCommandInput<'_>,
 ) -> Result<CommandResult, LedgerError> {
     let revision = bump_revision(tx)?;
     let result = CommandResult {
         revision,
-        operation_id: op_id.to_string(),
+        operation_id: input.op_id.to_string(),
         replayed: false,
-        created_entity_id,
-        created_opposite_obligation_id,
-        allocated_total_minor,
-        excess_minor,
+        created_entity_id: input.created_entity_id,
+        created_opposite_obligation_id: input.created_opposite_obligation_id,
+        allocated_total_minor: input.allocated_total_minor,
+        excess_minor: input.excess_minor,
     };
-    store_operation(tx, op_id, kind, payload_hash, &result, ts)?;
+    store_operation(
+        tx,
+        input.op_id,
+        input.kind,
+        input.payload_hash,
+        &result,
+        input.ts,
+    )?;
     Ok(result)
 }

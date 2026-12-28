@@ -532,15 +532,15 @@ fn debt_remaining_consistent_across_ledger_and_reminder() {
         .unwrap();
 
     let preview = store
-        .preview_entry(
-            &pid,
-            EntryDirection::Gave,
-            "INR",
-            "2450",
-            SettlementMode::FifoOldestFirst,
-            None,
-            "2027-01-10",
-        )
+        .preview_entry(&subdebt_core::store::people_queries::PreviewEntryRequest {
+            person_id: &pid,
+            direction: EntryDirection::Gave,
+            currency: "INR",
+            amount_input: "2450",
+            settlement_mode: SettlementMode::FifoOldestFirst,
+            target_obligation_id: None,
+            today_date: "2027-01-10",
+        })
         .unwrap();
     assert_eq!(preview.projected_net_minor, 0);
     let now_ms = local_datetime_to_epoch_ms("2027-01-10", 8, 0, "Asia/Kolkata").unwrap();

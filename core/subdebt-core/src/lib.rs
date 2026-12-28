@@ -83,6 +83,10 @@ impl LedgerEngine {
     ) -> Result<CommandResult, LedgerError> {
         ffi_people::create_person(&self.store, command)
     }
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "Preserves existing UniFFI exported Kotlin binding signature"
+    )]
     pub fn preview_entry(
         &self,
         person_id: String,

@@ -8,27 +8,21 @@ use crate::money::{
 };
 use crate::money_engine::PostingSpec;
 use crate::money_model::{
-    AccountType, AdjustmentDirection, CreateAccountCommand, FinancialEventKind,
-    RecordAdjustmentCommand, SetAccountArchivedCommand, UpdateAccountCommand,
+    AdjustmentDirection, CreateAccountCommand, FinancialEventKind, RecordAdjustmentCommand,
+    SetAccountArchivedCommand, UpdateAccountCommand,
 };
 
 use super::journal_repo::insert_event_with_postings;
 use super::{
     append_revision, check_idempotency, finish_command, hash_payload, next_sort_order,
-    normalize_optional, validate_operation_id, LedgerStore,
+    normalize_optional, validate_operation_id, FinishCommandInput, LedgerStore, RevisionEntry,
 };
 
 pub(crate) struct AccountRow {
     pub id: String,
-    pub name: String,
-    pub account_type: AccountType,
     pub currency: String,
-    pub masked_identifier: Option<String>,
-    pub opening_balance_minor: i64,
     pub is_archived: bool,
     pub allow_overdraft: bool,
-    pub created_at_epoch_ms: i64,
-    pub sort_order: i64,
 }
 
 impl LedgerStore {
@@ -118,24 +112,28 @@ impl LedgerStore {
         let new_json = serde_json::json!({ "id": account_id, "name": name, "opening_balance_minor": opening_minor }).to_string();
         append_revision(
             &tx,
-            &op_id,
-            "account",
-            &account_id,
-            "create",
-            None,
-            Some(&new_json),
-            cmd.created_at_epoch_ms,
+            &RevisionEntry {
+                operation_id: &op_id,
+                entity_type: "account",
+                entity_id: &account_id,
+                action: "create",
+                previous_json: None,
+                new_json: Some(&new_json),
+                created_at_epoch_ms: cmd.created_at_epoch_ms,
+            },
         )?;
         let res = finish_command(
             &tx,
-            &op_id,
-            "create_account",
-            &hash,
-            Some(account_id),
-            None,
-            0,
-            0,
-            cmd.created_at_epoch_ms,
+            FinishCommandInput {
+                op_id: &op_id,
+                kind: "create_account",
+                payload_hash: &hash,
+                created_entity_id: Some(account_id),
+                created_opposite_obligation_id: None,
+                allocated_total_minor: 0,
+                excess_minor: 0,
+                ts: cmd.created_at_epoch_ms,
+            },
         )?;
         tx.commit()
             .map_err(|_| LedgerError::storage("tx_commit_failed"))?;
@@ -178,24 +176,28 @@ impl LedgerStore {
         .map_err(|_| LedgerError::storage("update_account_failed"))?;
         append_revision(
             &tx,
-            &op_id,
-            "account",
-            &acc.id,
-            "update",
-            None,
-            None,
-            cmd.created_at_epoch_ms,
+            &RevisionEntry {
+                operation_id: &op_id,
+                entity_type: "account",
+                entity_id: &acc.id,
+                action: "update",
+                previous_json: None,
+                new_json: None,
+                created_at_epoch_ms: cmd.created_at_epoch_ms,
+            },
         )?;
         let res = finish_command(
             &tx,
-            &op_id,
-            "update_account",
-            &hash,
-            Some(acc.id),
-            None,
-            0,
-            0,
-            cmd.created_at_epoch_ms,
+            FinishCommandInput {
+                op_id: &op_id,
+                kind: "update_account",
+                payload_hash: &hash,
+                created_entity_id: Some(acc.id),
+                created_opposite_obligation_id: None,
+                allocated_total_minor: 0,
+                excess_minor: 0,
+                ts: cmd.created_at_epoch_ms,
+            },
         )?;
         tx.commit()
             .map_err(|_| LedgerError::storage("tx_commit_failed"))?;
@@ -228,24 +230,28 @@ impl LedgerStore {
         let action = if cmd.is_archived { "archive" } else { "reopen" };
         append_revision(
             &tx,
-            &op_id,
-            "account",
-            &acc.id,
-            action,
-            None,
-            None,
-            cmd.created_at_epoch_ms,
+            &RevisionEntry {
+                operation_id: &op_id,
+                entity_type: "account",
+                entity_id: &acc.id,
+                action: action,
+                previous_json: None,
+                new_json: None,
+                created_at_epoch_ms: cmd.created_at_epoch_ms,
+            },
         )?;
         let res = finish_command(
             &tx,
-            &op_id,
-            "set_account_archived",
-            &hash,
-            Some(acc.id),
-            None,
-            0,
-            0,
-            cmd.created_at_epoch_ms,
+            FinishCommandInput {
+                op_id: &op_id,
+                kind: "set_account_archived",
+                payload_hash: &hash,
+                created_entity_id: Some(acc.id),
+                created_opposite_obligation_id: None,
+                allocated_total_minor: 0,
+                excess_minor: 0,
+                ts: cmd.created_at_epoch_ms,
+            },
         )?;
         tx.commit()
             .map_err(|_| LedgerError::storage("tx_commit_failed"))?;
@@ -342,24 +348,28 @@ impl LedgerStore {
         )?;
         append_revision(
             &tx,
-            &op_id,
-            "financial_event",
-            &event_id,
-            "create_adjustment",
-            None,
-            None,
-            cmd.created_at_epoch_ms,
+            &RevisionEntry {
+                operation_id: &op_id,
+                entity_type: "financial_event",
+                entity_id: &event_id,
+                action: "create_adjustment",
+                previous_json: None,
+                new_json: None,
+                created_at_epoch_ms: cmd.created_at_epoch_ms,
+            },
         )?;
         let res = finish_command(
             &tx,
-            &op_id,
-            "record_adjustment",
-            &hash,
-            Some(event_id),
-            None,
-            0,
-            0,
-            cmd.created_at_epoch_ms,
+            FinishCommandInput {
+                op_id: &op_id,
+                kind: "record_adjustment",
+                payload_hash: &hash,
+                created_entity_id: Some(event_id),
+                created_opposite_obligation_id: None,
+                allocated_total_minor: 0,
+                excess_minor: 0,
+                ts: cmd.created_at_epoch_ms,
+            },
         )?;
         tx.commit()
             .map_err(|_| LedgerError::storage("tx_commit_failed"))?;
@@ -372,19 +382,20 @@ pub(crate) fn load_account_row(
     account_id: &str,
 ) -> Result<AccountRow, LedgerError> {
     conn.query_row(
-        "SELECT id, name, account_type, currency, masked_identifier, opening_balance_minor, is_archived, allow_overdraft, created_at_epoch_ms, sort_order
-         FROM accounts WHERE id = ?1",
+        "SELECT id, currency, is_archived, allow_overdraft FROM accounts WHERE id = ?1",
         params![account_id],
         |r| {
-            let t_str: String = r.get(2)?;
             Ok(AccountRow {
-                id: r.get(0)?, name: r.get(1)?, account_type: AccountType::from_db(&t_str).unwrap_or(AccountType::Bank),
-                currency: r.get(3)?, masked_identifier: r.get(4)?, opening_balance_minor: r.get(5)?,
-                is_archived: r.get::<_, i64>(6)? != 0, allow_overdraft: r.get::<_, i64>(7)? != 0,
-                created_at_epoch_ms: r.get(8)?, sort_order: r.get(9)?,
+                id: r.get(0)?,
+                currency: r.get(1)?,
+                is_archived: r.get::<_, i64>(2)? != 0,
+                allow_overdraft: r.get::<_, i64>(3)? != 0,
             })
         },
-    ).optional().map_err(|_| LedgerError::storage("load_account_failed"))?.ok_or_else(|| LedgerError::not_found("account"))
+    )
+    .optional()
+    .map_err(|_| LedgerError::storage("load_account_failed"))?
+    .ok_or_else(|| LedgerError::not_found("account"))
 }
 
 pub(crate) fn current_account_balance(

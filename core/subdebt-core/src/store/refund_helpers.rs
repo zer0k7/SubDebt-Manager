@@ -9,7 +9,7 @@ use crate::money_model::{CategorySplitInput, FinancialEventKind};
 
 use super::journal_helpers::{insert_category_split, insert_event_with_postings};
 use super::people_tx::insert_obligation;
-use super::{append_revision, normalize_required_label};
+use super::{append_revision, normalize_required_label, RevisionEntry};
 
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn insert_shared_bill_tx(
@@ -92,13 +92,15 @@ pub(crate) fn insert_shared_bill_tx(
     }
     append_revision(
         tx,
-        op_id,
-        "financial_event",
-        &event_id,
-        "create_shared_bill",
-        None,
-        None,
-        ts,
+        &RevisionEntry {
+            operation_id: op_id,
+            entity_type: "financial_event",
+            entity_id: &event_id,
+            action: "create_shared_bill",
+            previous_json: None,
+            new_json: None,
+            created_at_epoch_ms: ts,
+        },
     )?;
     Ok(event_id)
 }
