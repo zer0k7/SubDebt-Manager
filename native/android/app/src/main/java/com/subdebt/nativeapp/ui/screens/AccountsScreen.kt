@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,14 +12,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,6 +34,7 @@ import com.subdebt.nativeapp.data.DomainAccountType
 import com.subdebt.nativeapp.data.DomainFinancialEvent
 import com.subdebt.nativeapp.state.AccountsUiState
 import com.subdebt.nativeapp.ui.adaptive.LocalAdaptiveSpec
+import com.subdebt.nativeapp.ui.adaptive.SplitContent
 import com.subdebt.nativeapp.ui.components.AmountText
 import com.subdebt.nativeapp.ui.components.BadgeTone
 import com.subdebt.nativeapp.ui.components.BrandArtwork
@@ -65,33 +62,23 @@ fun AccountsScreen(
     val palette = SubDebtThemeDefaults.palette
 
     if (spec.useTwoPane) {
-        Row(modifier = Modifier.fillMaxSize()) {
-            Box(modifier = Modifier.weight(0.45f).fillMaxHeight()) {
-                AccountsListPane(state, onAddAccount, onSelectAccount, onAddTransfer)
+        SplitContent(primary = {
+            AccountsListPane(state, onAddAccount, onSelectAccount, onAddTransfer)
+        }, secondary = {
+            val pb = state.passbook
+            if (pb == null) {
+                EmptyStateView(
+                    "Select an account",
+                    "Choose a bank, cash, wallet, or savings account to inspect its passbook.",
+                    "Add account",
+                    onAddAccount,
+                )
+            } else {
+                AccountPassbookPane(pb, state.passbookSearch, false, onBackFromPassbook, onPassbookSearchChange, {
+                    onEditAccount(pb.account)
+                }, { onToggleArchive(pb.account) }, onOpenEvent, { onLoadMorePassbook(pb.account.id) })
             }
-            Box(
-                modifier =
-                    Modifier
-                        .width(if (spec.foldPosture.isBookMode) spec.foldPosture.hingeThicknessDp.coerceAtLeast(16.dp) else 1.dp)
-                        .fillMaxHeight()
-                        .background(palette.divider),
-            )
-            Box(modifier = Modifier.weight(0.55f).fillMaxHeight()) {
-                val pb = state.passbook
-                if (pb == null) {
-                    EmptyStateView(
-                        "Select an account",
-                        "Choose a bank, cash, wallet, or savings account to inspect its passbook.",
-                        "Add account",
-                        onAddAccount,
-                    )
-                } else {
-                    AccountPassbookPane(pb, state.passbookSearch, false, onBackFromPassbook, onPassbookSearchChange, {
-                        onEditAccount(pb.account)
-                    }, { onToggleArchive(pb.account) }, onOpenEvent, { onLoadMorePassbook(pb.account.id) })
-                }
-            }
-        }
+        })
     } else if (state.selectedAccountId != null && state.passbook != null) {
         AccountPassbookPane(state.passbook, state.passbookSearch, true, onBackFromPassbook, onPassbookSearchChange, {
             onEditAccount(state.passbook.account)
@@ -111,7 +98,6 @@ private fun AccountsListPane(
     val palette = SubDebtThemeDefaults.palette
     val metrics = SubDebtThemeDefaults.metrics
     val spec = LocalAdaptiveSpec.current
-    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val bottomPad = if (spec.useNavigationRail) navBottom + 24.dp else navBottom + metrics.bottomBarReserved
 
@@ -122,7 +108,7 @@ private fun AccountsListPane(
                 start = metrics.screenHorizontal,
                 end = metrics.screenHorizontal,
                 top =
-                    statusTop + if (spec.isCompactHeight) 8.dp else 16.dp,
+                    if (spec.isCompactHeight) 8.dp else 16.dp,
                 bottom = bottomPad,
             ),
         verticalArrangement = Arrangement.spacedBy(metrics.rowGap),

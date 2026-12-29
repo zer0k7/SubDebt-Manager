@@ -1,7 +1,6 @@
 package com.subdebt.nativeapp.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.PaddingValues
@@ -24,7 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.subdebt.nativeapp.ui.motion.LocalMotionConfig
 import com.subdebt.nativeapp.ui.motion.SubDebtMotion
@@ -98,18 +97,10 @@ fun SubDebtButton(
             SubDebtButtonVariant.DESTRUCTIVE -> palette.payable to palette.onPayable
             SubDebtButtonVariant.TEXT -> Color.Transparent to palette.accent
         }
-    val border =
-        if (variant == SubDebtButtonVariant.SECONDARY) {
-            BorderStroke(0.75.dp, palette.glassBorder)
-        } else {
-            null
-        }
-
     Button(
         onClick = onClick,
         enabled = interactive,
         shape = shape,
-        border = border,
         elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
         interactionSource = interactionSource,
         colors =
@@ -158,7 +149,6 @@ private fun ButtonInnerContent(
         text = text,
         style = MaterialTheme.typography.labelLarge,
         color = tint,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
+        textAlign = TextAlign.Center,
     )
 }

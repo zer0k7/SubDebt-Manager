@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -66,14 +65,13 @@ fun SpendScreen(
     val palette = SubDebtThemeDefaults.palette
     val metrics = SubDebtThemeDefaults.metrics
     val spec = LocalAdaptiveSpec.current
-    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
     if (diaryState.activeTab == SpendTab.ALL) {
         Column(modifier = Modifier.fillMaxSize().background(palette.background)) {
             SpendTabBar(
                 diaryState.activeTab,
                 onSelectTab,
-                modifier = Modifier.padding(top = statusTop + 8.dp, start = metrics.screenHorizontal, end = metrics.screenHorizontal),
+                modifier = Modifier.padding(top = 8.dp, start = metrics.screenHorizontal, end = metrics.screenHorizontal),
             )
             ActivityScreen(
                 state = activityState,
@@ -100,7 +98,7 @@ fun SpendScreen(
             PaddingValues(
                 start = metrics.screenHorizontal,
                 end = metrics.screenHorizontal,
-                top = statusTop + 12.dp,
+                top = 12.dp,
                 bottom = bottomPad,
             ),
         verticalArrangement = Arrangement.spacedBy(12.dp),

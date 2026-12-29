@@ -19,10 +19,10 @@ data class SubDebtMetrics(
     val radiusMedium: Dp = 18.dp,
     val radiusLarge: Dp = 26.dp,
     val radiusPill: Dp = 999.dp,
-    val glassBlurRadius: Dp = 24.dp,
+    val glassBlurRadius: Dp = 14.dp,
     val glassLensHeight: Dp = 12.dp,
-    val glassLensAmount: Dp = 22.dp,
-    val bottomBarReserved: Dp = 108.dp,
+    val glassLensAmount: Dp = 14.dp,
+    val bottomBarReserved: Dp = 96.dp,
 )
 
 object SubDebtSpacing {

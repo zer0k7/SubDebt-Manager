@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -57,7 +56,6 @@ fun AccountPassbookPane(
     val palette = SubDebtThemeDefaults.palette
     val metrics = SubDebtThemeDefaults.metrics
     val spec = LocalAdaptiveSpec.current
-    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val bottomPad = if (spec.useNavigationRail) navBottom + 24.dp else navBottom + metrics.bottomBarReserved
     val acc = passbook.account
@@ -71,7 +69,7 @@ fun AccountPassbookPane(
             PaddingValues(
                 start = metrics.screenHorizontal,
                 end = metrics.screenHorizontal,
-                top = statusTop + 8.dp,
+                top = 8.dp,
                 bottom = bottomPad,
             ),
         verticalArrangement = Arrangement.spacedBy(metrics.rowGap),

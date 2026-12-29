@@ -25,11 +25,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.subdebt.nativeapp.data.DomainFinancialEvent
 import com.subdebt.nativeapp.data.DomainPlanRecord
+import com.subdebt.nativeapp.ui.components.AdaptiveValueRow
 import com.subdebt.nativeapp.ui.components.GroupedSection
 import com.subdebt.nativeapp.ui.components.SectionHeader
 import com.subdebt.nativeapp.ui.theme.SubDebtThemeDefaults
@@ -50,9 +52,8 @@ internal fun HomeQuickAction(
         modifier =
             modifier
                 .clip(shape)
-                .background(palette.surface, shape)
                 .clickable(onClick = onClick)
-                .padding(vertical = 12.dp, horizontal = 4.dp),
+                .padding(vertical = 6.dp, horizontal = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -60,14 +61,13 @@ internal fun HomeQuickAction(
             imageVector = icon,
             contentDescription = null,
             tint = palette.accent,
-            modifier = Modifier.size(21.dp),
+            modifier = Modifier.background(palette.accentSoft, CircleShape).padding(11.dp).size(22.dp),
         )
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
             color = palette.textPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
         )
     }
 }
@@ -98,7 +98,7 @@ internal fun HomeAttentionSection(
                             Modifier
                                 .size(36.dp)
                                 .background(
-                                    if (p.isOverdue) palette.payableSoft else palette.accentSoft,
+                                    if (p.isOverdue) palette.overdueSoft else palette.accentSoft,
                                     RoundedCornerShape(10.dp),
                                 ),
                         contentAlignment = Alignment.Center,
@@ -106,28 +106,35 @@ internal fun HomeAttentionSection(
                         Icon(
                             Icons.Outlined.EventRepeat,
                             contentDescription = null,
-                            tint = if (p.isOverdue) palette.payable else palette.accent,
+                            tint = if (p.isOverdue) palette.overdue else palette.accent,
                             modifier = Modifier.size(19.dp),
                         )
                     }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            p.name,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = palette.textPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            "${if (p.isOverdue) "Overdue" else "Due"} ${DisplayFormatters.formatIsoDate(p.nextDueDate)}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (p.isOverdue) palette.payable else palette.textSecondary,
-                        )
-                    }
-                    Text(
-                        fmt(if (p.remainingDueMinor > 0) p.remainingDueMinor else p.myShareMinor, p.currency),
-                        style = SubDebtType.rowAmount,
-                        color = if (p.isOverdue) palette.payable else palette.textPrimary,
+                    AdaptiveValueRow(
+                        modifier = Modifier.weight(1f),
+                        label = {
+                            Column {
+                                Text(
+                                    p.name,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = palette.textPrimary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    "${if (p.isOverdue) "Overdue" else "Due"} ${DisplayFormatters.formatIsoDate(p.nextDueDate)}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (p.isOverdue) palette.overdue else palette.textSecondary,
+                                )
+                            }
+                        },
+                        value = {
+                            Text(
+                                fmt(if (p.remainingDueMinor > 0) p.remainingDueMinor else p.myShareMinor, p.currency),
+                                style = SubDebtType.rowAmount,
+                                color = if (p.isOverdue) palette.overdue else palette.textPrimary,
+                            )
+                        },
                     )
                 }
                 if (idx < shown.lastIndex) {
@@ -224,49 +231,56 @@ private fun CompactActivityRow(
         ) {
             Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(18.dp))
         }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (event.isReversed) palette.textTertiary else palette.textPrimary,
-                textDecoration = if (event.isReversed) TextDecoration.LineThrough else TextDecoration.None,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelSmall,
-                color = palette.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        val amtColor =
-            when {
-                event.isReversed -> palette.textTertiary
-                isPositive -> palette.receivable
-                else -> palette.textPrimary
-            }
-        if (privacyMasked) {
-            Text("••••", style = SubDebtType.rowAmount, color = amtColor)
-        } else {
-            val formatted = DisplayFormatters.formatMinorDisplay(abs(delta), event.currency)
-            val prefix =
-                if (isPositive) {
-                    "+"
-                } else if (!isTransfer && delta < 0L) {
-                    "-"
-                } else {
-                    ""
-                }
-            Text(
-                text = "$prefix$formatted",
-                style =
-                    SubDebtType.rowAmount.copy(
+        AdaptiveValueRow(
+            modifier = Modifier.weight(1f),
+            label = {
+                Column {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = if (event.isReversed) palette.textTertiary else palette.textPrimary,
                         textDecoration = if (event.isReversed) TextDecoration.LineThrough else TextDecoration.None,
-                    ),
-                color = amtColor,
-            )
-        }
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.textSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            },
+            value = {
+                val amtColor =
+                    when {
+                        event.isReversed -> palette.textTertiary
+                        isPositive -> palette.receivable
+                        else -> palette.textPrimary
+                    }
+                if (privacyMasked) {
+                    Text("••••", style = SubDebtType.rowAmount, color = amtColor)
+                } else {
+                    val formatted = DisplayFormatters.formatMinorDisplay(abs(delta), event.currency)
+                    val prefix =
+                        if (isPositive) {
+                            "+"
+                        } else if (!isTransfer && delta < 0L) {
+                            "-"
+                        } else {
+                            ""
+                        }
+                    Text(
+                        text = "$prefix$formatted",
+                        style =
+                            SubDebtType.rowAmount.copy(
+                                textDecoration = if (event.isReversed) TextDecoration.LineThrough else TextDecoration.None,
+                            ),
+                        color = amtColor,
+                    )
+                }
+            },
+        )
     }
 }

@@ -18,6 +18,8 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
@@ -86,6 +88,7 @@ object SubDebtThemeDefaults {
             isLowRamDevice = LocalIsLowRamDevice.current,
             hasBackdropSource = hasBackdropSource,
             legacyReducedEffects = LocalReducedEffects.current,
+            isHardwareAccelerated = LocalView.current.isHardwareAccelerated,
         )
 }
 
@@ -111,80 +114,49 @@ fun SubDebtTheme(
             AppearanceMode.AMOLED -> true
         }
     val isAmoled = preferences.appearanceMode == AppearanceMode.AMOLED
-    val dynamicAccent: Color? =
-        if (preferences.accentOption == AccentOption.DYNAMIC && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            runCatching {
-                if (isDark) dynamicDarkColorScheme(context).primary else dynamicLightColorScheme(context).primary
-            }.getOrNull()
-        } else {
-            null
-        }
+    val dynamicAccent = if (preferences.accentOption == AccentOption.DYNAMIC) systemAccent(isDark) else null
     val palette =
-        if (isDark) {
-            SubDebtColors.dark(preferences.accentOption, amoled = isAmoled, dynamicAccent = dynamicAccent)
-        } else {
-            SubDebtColors.light(preferences.accentOption, dynamicAccent = dynamicAccent)
+        remember(isDark, isAmoled, preferences.accentOption, dynamicAccent) {
+            if (isDark) {
+                SubDebtColors.dark(preferences.accentOption, isAmoled, dynamicAccent)
+            } else {
+                SubDebtColors.light(preferences.accentOption, dynamicAccent)
+            }
         }
     val metrics = SubDebtSpacing.forDensity(preferences.rowDensity)
+    val base = if (isDark) darkColorScheme() else lightColorScheme()
+    val tonal = palette.accentSoft.compositeOver(palette.surface)
     val colorScheme =
-        if (isDark) {
-            darkColorScheme(
-                primary = palette.accent,
-                onPrimary = palette.onAccent,
-                primaryContainer = palette.accentSoft,
-                onPrimaryContainer = palette.accent,
-                secondary = palette.accent,
-                onSecondary = palette.onAccent,
-                secondaryContainer = palette.accentSoft,
-                onSecondaryContainer = palette.accent,
-                tertiary = palette.receivable,
-                onTertiary = palette.onReceivable,
-                background = palette.background,
-                onBackground = palette.textPrimary,
-                surface = palette.surface,
-                onSurface = palette.textPrimary,
-                surfaceVariant = palette.surfaceSubtle,
-                onSurfaceVariant = palette.textSecondary,
-                surfaceContainerLowest = palette.background,
-                surfaceContainerLow = palette.surface,
-                surfaceContainer = palette.surface,
-                surfaceContainerHigh = palette.surfaceElevated,
-                surfaceContainerHighest = palette.surfaceSubtle,
-                error = palette.payable,
-                onError = palette.onPayable,
-                outline = palette.divider,
-                outlineVariant = palette.divider,
-            )
-        } else {
-            lightColorScheme(
-                primary = palette.accent,
-                onPrimary = palette.onAccent,
-                primaryContainer = palette.accentSoft,
-                onPrimaryContainer = palette.accent,
-                secondary = palette.accent,
-                onSecondary = palette.onAccent,
-                secondaryContainer = palette.accentSoft,
-                onSecondaryContainer = palette.accent,
-                tertiary = palette.receivable,
-                onTertiary = palette.onReceivable,
-                background = palette.background,
-                onBackground = palette.textPrimary,
-                surface = palette.surface,
-                onSurface = palette.textPrimary,
-                surfaceVariant = palette.surfaceSubtle,
-                onSurfaceVariant = palette.textSecondary,
-                surfaceContainerLowest = palette.background,
-                surfaceContainerLow = palette.surface,
-                surfaceContainer = palette.surface,
-                surfaceContainerHigh = palette.surfaceElevated,
-                surfaceContainerHighest = palette.surfaceSubtle,
-                error = palette.payable,
-                onError = palette.onPayable,
-                outline = palette.divider,
-                outlineVariant = palette.divider,
-            )
-        }
-
+        base.copy(
+            primary = palette.accent,
+            onPrimary = palette.onAccent,
+            primaryContainer = tonal,
+            onPrimaryContainer = palette.accent,
+            secondary = palette.accent,
+            tertiary = palette.receivable,
+            onTertiary = palette.onReceivable,
+            onSecondary = palette.onAccent,
+            secondaryContainer = tonal,
+            onSecondaryContainer = palette.accent,
+            background = palette.background,
+            onBackground = palette.textPrimary,
+            surface = palette.surface,
+            onSurface = palette.textPrimary,
+            surfaceVariant = palette.surfaceSubtle,
+            onSurfaceVariant = palette.textSecondary,
+            surfaceContainerLowest = palette.background,
+            surfaceContainerLow = palette.surface,
+            surfaceContainer = palette.surface,
+            surfaceContainerHigh = palette.surfaceElevated,
+            surfaceContainerHighest = palette.surfaceSubtle,
+            surfaceTint = Color.Transparent,
+            error = palette.payable,
+            onError = palette.onPayable,
+            errorContainer = palette.payableSoft.compositeOver(palette.surface),
+            onErrorContainer = palette.payable,
+            outline = palette.textTertiary,
+            outlineVariant = palette.divider,
+        )
     if (!view.isInEditMode) {
         SideEffect {
             val activity = context.findActivity() ?: return@SideEffect
@@ -208,5 +180,17 @@ fun SubDebtTheme(
             typography = SubDebtType.materialTypography,
             content = content,
         )
+    }
+}
+
+@Composable
+internal fun systemAccent(isDark: Boolean): Color? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    return remember(context, configuration, isDark) {
+        runCatching {
+            if (isDark) dynamicDarkColorScheme(context).primary else dynamicLightColorScheme(context).primary
+        }.getOrNull()
     }
 }

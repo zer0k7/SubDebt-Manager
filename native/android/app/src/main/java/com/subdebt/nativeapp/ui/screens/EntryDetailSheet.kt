@@ -51,6 +51,11 @@ fun EntryDetailSheet(
 
     if (form.showConfirmReverse) {
         AlertDialog(
+            containerColor = palette.surface,
+            tonalElevation = 0.dp,
+            shape = RoundedCornerShape(SubDebtThemeDefaults.metrics.radiusLarge),
+            titleContentColor = palette.textPrimary,
+            textContentColor = palette.textSecondary,
             onDismissRequest = { onRequestConfirmReverse(false) },
             title = { Text(if (isPayment) "Reverse payment?" else "Void entry?") },
             text = {
@@ -73,6 +78,7 @@ fun EntryDetailSheet(
                 }
             },
         )
+        return
     }
 
     BottomSheetScaffold(onDismissRequest = onDismiss) {

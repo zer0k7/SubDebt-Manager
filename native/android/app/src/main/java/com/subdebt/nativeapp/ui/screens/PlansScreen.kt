@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -64,7 +63,6 @@ fun PlansScreen(
     val palette = SubDebtThemeDefaults.palette
     val metrics = SubDebtThemeDefaults.metrics
     val spec = LocalAdaptiveSpec.current
-    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val bottomPad = if (spec.useNavigationRail) navBottom + 24.dp else navBottom + metrics.bottomBarReserved
     val snap = state.snapshot
@@ -79,7 +77,7 @@ fun PlansScreen(
                 start = metrics.screenHorizontal,
                 end = metrics.screenHorizontal,
                 top =
-                    statusTop + if (spec.isCompactHeight) 8.dp else 16.dp,
+                    if (spec.isCompactHeight) 8.dp else 16.dp,
                 bottom = bottomPad,
             ),
         verticalArrangement = Arrangement.spacedBy(metrics.rowGap),

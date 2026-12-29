@@ -74,7 +74,7 @@ data class AdaptiveLayoutSpec(
                 }
             val isCompactHeight = heightDp < 480.dp
             val useNavigationRail = widthClass >= WidthClass.MEDIUM || isCompactHeight
-            val useCompactMoreDock = !useNavigationRail && (widthDp < 340.dp || (widthDp < 430.dp && fontScale >= 1.5f))
+            val useCompactMoreDock = !useNavigationRail && (widthDp < 348.dp || (widthDp < 430.dp && fontScale >= 1.5f))
             val useTwoPane = (widthClass >= WidthClass.EXPANDED || foldPosture.isBookMode) && widthDp >= 720.dp
             val maxContentWidth =
                 when (widthClass) {

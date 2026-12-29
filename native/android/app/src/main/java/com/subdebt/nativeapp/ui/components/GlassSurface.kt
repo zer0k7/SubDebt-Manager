@@ -65,6 +65,7 @@ fun GlassSurface(
         if (shadowElevation > 0.dp && !palette.isAmoled) {
             Modifier.shadow(
                 elevation = shadowElevation,
+                clip = false,
                 shape = shape,
                 ambientColor = palette.glassShadow,
                 spotColor = palette.glassShadow,
@@ -106,7 +107,6 @@ fun GlassSurface(
                         .clip(shape)
                         .background(palette.glassFallback, shape)
                         .background(innerBrush, shape)
-                        .border(BorderStroke(0.75.dp, palette.glassBorder), shape)
                         .border(BorderStroke(1.dp, rimBrush), shape),
                 content = content,
             )

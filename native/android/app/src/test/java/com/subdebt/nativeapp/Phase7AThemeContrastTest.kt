@@ -1,6 +1,7 @@
 package com.subdebt.nativeapp
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import com.subdebt.nativeapp.data.AccentOption
 import com.subdebt.nativeapp.data.AppearanceMode
 import com.subdebt.nativeapp.ui.theme.ContrastUtils
@@ -75,5 +76,40 @@ class Phase7AThemeContrastTest {
         assertEquals(AccentOption.SLATE, AccentOption.fromKey("slate"))
         assertEquals(AccentOption.DYNAMIC, AccentOption.fromKey("dynamic"))
         assertEquals(AppearanceMode.AMOLED, AppearanceMode.fromKey("amoled"))
+    }
+
+    @Test
+    fun interactiveTextRemainsLegibleOnNeutralAndTintedSurfaces() {
+        AccentOption.entries.forEach { option ->
+            val palettes =
+                listOf(
+                    SubDebtColors.light(option, Color.White),
+                    SubDebtColors.dark(option, dynamicAccent = Color.Black),
+                    SubDebtColors.dark(option, amoled = true),
+                )
+            palettes.forEach { palette ->
+                val surfaces = listOf(palette.background, palette.surface, palette.surfaceSubtle, palette.surfaceElevated)
+                val inks =
+                    listOf(
+                        palette.textSecondary,
+                        palette.textTertiary,
+                        palette.payable,
+                        palette.receivable,
+                        palette.overdue,
+                    )
+                surfaces.forEach { surface ->
+                    val accentSurface = palette.accentSoft.compositeOver(surface)
+                    assertTrue(ContrastUtils.contrastRatio(palette.accent, accentSurface) >= 4.5)
+                    inks.forEach { ink ->
+                        assertTrue(ContrastUtils.contrastRatio(ink, surface) >= 4.5)
+                    }
+                }
+                val backdrop = if (palette.isDark) Color.White else Color.Black
+                val dock = palette.glassTint.compositeOver(backdrop)
+                listOf(palette.glassInnerTop, palette.glassInnerBottom).forEach { sheen ->
+                    assertTrue(ContrastUtils.contrastRatio(palette.textPrimary, sheen.compositeOver(dock)) >= 4.5)
+                }
+            }
+        }
     }
 }

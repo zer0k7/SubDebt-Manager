@@ -44,12 +44,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.subdebt.nativeapp.data.DomainDirection
 import com.subdebt.nativeapp.data.DomainPlanKind
 import com.subdebt.nativeapp.state.AppDestination
 import com.subdebt.nativeapp.state.MoneyEntryTab
+import com.subdebt.nativeapp.ui.components.AdaptiveGroup
 import com.subdebt.nativeapp.ui.components.BottomSheetScaffold
 import com.subdebt.nativeapp.ui.components.GroupedSection
 import com.subdebt.nativeapp.ui.components.SectionHeader
@@ -79,14 +79,7 @@ fun QuickAddChooserSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column {
-                    Text("Add to ledger", style = MaterialTheme.typography.titleLarge, color = palette.textPrimary)
-                    Text(
-                        "Pick what you want to record",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = palette.textSecondary,
-                    )
-                }
+                Text("Add to ledger", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, color = palette.textPrimary)
                 IconButton(
                     onClick = onDismiss,
                     modifier =
@@ -102,7 +95,7 @@ fun QuickAddChooserSheet(
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             when (contextDestination) {
                 AppDestination.ACCOUNTS -> {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    AdaptiveGroup(columns = 3, minCell = 76.dp) {
                         QuickActionTile("Expense", Icons.Outlined.ShoppingBag, palette.payable, palette.payableSoft, {
                             onAddMoneyEntry(MoneyEntryTab.EXPENSE)
                         }, Modifier.weight(1f))
@@ -123,7 +116,7 @@ fun QuickAddChooserSheet(
                     }
                 }
                 AppDestination.PEOPLE -> {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    AdaptiveGroup(columns = 3, minCell = 76.dp) {
                         QuickActionTile("You gave", Icons.Outlined.ArrowUpward, palette.receivable, palette.receivableSoft, {
                             onQuickLedgerEntry(DomainDirection.GAVE)
                         }, Modifier.weight(1f))
@@ -144,7 +137,7 @@ fun QuickAddChooserSheet(
                     }
                 }
                 AppDestination.PLANS -> {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    AdaptiveGroup(columns = 4, minCell = 76.dp) {
                         QuickActionTile("Bill", Icons.Outlined.ReceiptLong, palette.accent, palette.accentSoft, {
                             onAddPlanPreset(DomainPlanKind.BILL)
                         }, Modifier.weight(1f))
@@ -160,7 +153,7 @@ fun QuickAddChooserSheet(
                     }
                 }
                 else -> {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    AdaptiveGroup(columns = 4, minCell = 76.dp) {
                         QuickActionTile("Expense", Icons.Outlined.ShoppingBag, palette.payable, palette.payableSoft, {
                             onAddMoneyEntry(MoneyEntryTab.EXPENSE)
                         }, Modifier.weight(1f))
@@ -227,9 +220,8 @@ private fun QuickActionTile(
         modifier =
             modifier
                 .clip(shape)
-                .background(palette.surface, shape)
                 .clickable(onClick = onClick)
-                .padding(vertical = 14.dp, horizontal = 6.dp),
+                .padding(vertical = 8.dp, horizontal = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -252,8 +244,6 @@ private fun QuickActionTile(
             style = MaterialTheme.typography.labelMedium,
             color = palette.textPrimary,
             textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
     }
 }

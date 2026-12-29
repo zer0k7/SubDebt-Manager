@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -24,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.subdebt.nativeapp.ui.adaptive.LocalAdaptiveSpec
 import com.subdebt.nativeapp.ui.theme.EffectiveGlassTreatment
 import com.subdebt.nativeapp.ui.theme.GlassSurfaceRole
 import com.subdebt.nativeapp.ui.theme.SubDebtThemeDefaults
@@ -37,12 +39,23 @@ fun BottomSheetScaffold(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val palette = SubDebtThemeDefaults.palette
+    val spec = LocalAdaptiveSpec.current
+    if (spec.needsEditorWindow) {
+        EditorWindow(onDismissRequest = onDismissRequest, isPrivate = isPrivate) {
+            if (header != null) {
+                header()
+                Spacer(Modifier.height(12.dp))
+            }
+            content()
+        }
+        return
+    }
     val role = if (isPrivate) GlassSurfaceRole.PRIVATE_SURFACE else GlassSurfaceRole.SHEET_HEADER
     val treatment = SubDebtThemeDefaults.resolveGlassTreatment(role, hasBackdropSource = false)
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val containerColor =
         when {
-            treatment == EffectiveGlassTreatment.SOLID -> palette.surface
+            isPrivate || treatment == EffectiveGlassTreatment.SOLID -> palette.surface
             palette.isDark -> palette.surfaceElevated
             else -> palette.background
         }
@@ -65,7 +78,7 @@ fun BottomSheetScaffold(
                         Modifier
                             .width(38.dp)
                             .height(4.dp)
-                            .background(palette.divider, CircleShape),
+                            .background(palette.textTertiary, CircleShape),
                 )
             }
         },
@@ -78,8 +91,8 @@ fun BottomSheetScaffold(
             Column(
                 modifier =
                     Modifier
-                        .fillMaxWidth()
                         .widthIn(max = 560.dp)
+                        .fillMaxWidth()
                         .navigationBarsPadding()
                         .imePadding(),
             ) {

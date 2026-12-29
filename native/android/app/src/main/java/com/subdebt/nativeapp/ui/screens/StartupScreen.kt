@@ -8,8 +8,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,6 +21,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.subdebt.nativeapp.ui.adaptive.LocalAdaptiveSpec
+import com.subdebt.nativeapp.ui.adaptive.singlePanePadding
 import com.subdebt.nativeapp.ui.components.AmbientBackdrop
 import com.subdebt.nativeapp.ui.components.SubDebtBrandMark
 import com.subdebt.nativeapp.ui.components.SubDebtButton
@@ -31,8 +36,12 @@ fun StartupLoadingScreen(statusText: String) {
         Column(
             modifier =
                 Modifier
+                    .align(Alignment.Center)
+                    .padding(LocalAdaptiveSpec.current.singlePanePadding())
+                    .widthIn(max = 480.dp)
                     .fillMaxSize()
-                    .systemBarsPadding()
+                    .safeDrawingPadding()
+                    .verticalScroll(rememberScrollState())
                     .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
@@ -45,11 +54,13 @@ fun StartupLoadingScreen(statusText: String) {
                 color = palette.textPrimary,
             )
             Spacer(modifier = Modifier.height(24.dp))
-            CircularProgressIndicator(
-                color = palette.accent,
-                strokeWidth = 2.5.dp,
-                modifier = Modifier.size(26.dp),
-            )
+            if (!SubDebtThemeDefaults.reduceMotion) {
+                CircularProgressIndicator(
+                    color = palette.accent,
+                    strokeWidth = 2.5.dp,
+                    modifier = Modifier.size(26.dp),
+                )
+            }
             Spacer(modifier = Modifier.height(12.dp))
             Text(
                 text = statusText,
@@ -72,8 +83,12 @@ fun StartupErrorScreen(
         Column(
             modifier =
                 Modifier
+                    .align(Alignment.Center)
+                    .padding(LocalAdaptiveSpec.current.singlePanePadding())
+                    .widthIn(max = 480.dp)
                     .fillMaxSize()
-                    .systemBarsPadding()
+                    .safeDrawingPadding()
+                    .verticalScroll(rememberScrollState())
                     .padding(28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,

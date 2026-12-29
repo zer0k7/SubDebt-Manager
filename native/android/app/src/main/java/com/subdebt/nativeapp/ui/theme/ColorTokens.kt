@@ -2,6 +2,8 @@ package com.subdebt.nativeapp.ui.theme
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.lerp
 import com.subdebt.nativeapp.data.AccentOption
 
 @Immutable
@@ -54,25 +56,41 @@ object SubDebtColors {
         when (option) {
             AccentOption.DYNAMIC -> dynamicFallback ?: if (isDark) Color(0xFF4ED2C3) else Color(0xFF0A6B62)
             AccentOption.TEAL -> if (isDark) Color(0xFF4ED2C3) else Color(0xFF0A6B62)
-            AccentOption.BLUE -> if (isDark) Color(0xFF5CAEFF) else Color(0xFF0066CC)
+            AccentOption.BLUE -> if (isDark) Color(0xFF5CAEFF) else Color(0xFF005CB8)
             AccentOption.INDIGO -> if (isDark) Color(0xFF9DA2FF) else Color(0xFF4F46E5)
-            AccentOption.EMERALD -> if (isDark) Color(0xFF4ADE9F) else Color(0xFF057A55)
+            AccentOption.EMERALD -> if (isDark) Color(0xFF4ADE9F) else Color(0xFF006344)
             AccentOption.PURPLE -> if (isDark) Color(0xFFC4A2FF) else Color(0xFF7C3AED)
-            AccentOption.ORANGE -> if (isDark) Color(0xFFFF9F66) else Color(0xFFC2410C)
+            AccentOption.ORANGE -> if (isDark) Color(0xFFFF9F66) else Color(0xFFAD390E)
             AccentOption.ROSE -> if (isDark) Color(0xFFFF8FA8) else Color(0xFFBE123C)
             AccentOption.SLATE -> if (isDark) Color(0xFFD4D7DD) else Color(0xFF2C2E33)
-            AccentOption.AMBER -> if (isDark) Color(0xFFF5C451) else Color(0xFFA16207)
+            AccentOption.AMBER -> if (isDark) Color(0xFFF5C451) else Color(0xFF8E5000)
         }
+
+    fun readableAccent(
+        option: AccentOption,
+        isDark: Boolean,
+        dynamic: Color? = null,
+    ): Color {
+        val source = swatchColor(option, isDark, dynamic)
+        val canvas = if (isDark) Color(0xFF232428) else Color(0xFFEEEEF2)
+        val ink = if (isDark) Color.White else Color.Black
+        for (step in 0..20) {
+            val candidate = lerp(source, ink, step / 20f)
+            val tonal = candidate.copy(alpha = if (isDark) 0.14f else 0.10f).compositeOver(canvas)
+            if (ContrastUtils.contrastRatio(candidate, tonal) >= 4.5) return candidate
+        }
+        return ink
+    }
 
     fun light(
         accentOption: AccentOption,
         dynamicAccent: Color? = null,
     ): SubDebtPalette {
-        val accent = swatchColor(accentOption, isDark = false, dynamicFallback = dynamicAccent)
+        val accent = readableAccent(accentOption, false, dynamicAccent)
         val onAccent = ContrastUtils.bestForegroundOn(accent)
-        val receivable = Color(0xFF0E7C52)
-        val payable = Color(0xFFC42B37)
-        val overdue = Color(0xFFB54708)
+        val receivable = Color(0xFF096943)
+        val payable = Color(0xFFB02232)
+        val overdue = Color(0xFFA03C04)
         return SubDebtPalette(
             isDark = false,
             isAmoled = false,
@@ -81,24 +99,24 @@ object SubDebtColors {
             surface = Color(0xFFFFFFFF),
             surfaceElevated = Color(0xFFFBFBFC),
             surfaceSubtle = Color(0xFFEEEEF2),
-            glassTint = Color(0xCFFFFFFF),
-            glassFallback = Color(0xF2FFFFFF),
-            glassHighlightStart = Color(0xFAFFFFFF),
-            glassHighlightMid = Color(0xAAFFFFFF),
-            glassHighlightEnd = Color(0x38111113),
-            glassInnerTop = Color(0xB8FFFFFF),
-            glassInnerBottom = Color(0x1CFFFFFF),
-            glassBorder = Color(0x1F111113),
-            glassShadow = Color(0x26111113),
+            glassTint = Color(0x9EFFFFFF),
+            glassFallback = Color(0xF5FFFFFF),
+            glassHighlightStart = Color(0xF5FFFFFF),
+            glassHighlightMid = Color(0x66FFFFFF),
+            glassHighlightEnd = Color(0x24111113),
+            glassInnerTop = Color(0x38FFFFFF),
+            glassInnerBottom = Color(0x0AFFFFFF),
+            glassBorder = Color(0x1A111113),
+            glassShadow = Color(0x20111113),
             heroTintTop = accent.copy(alpha = 0.09f),
             heroTintBottom = Color(0xFFFFFFFF),
             divider = Color(0xFFE5E5EA),
             textPrimary = Color(0xFF111113),
             textSecondary = Color(0xFF5A5A62),
-            textTertiary = Color(0xFF7B7B84),
+            textTertiary = Color(0xFF64646E),
             accent = accent,
             onAccent = onAccent,
-            accentSoft = accent.copy(alpha = 0.12f),
+            accentSoft = accent.copy(alpha = 0.10f),
             receivable = receivable,
             onReceivable = ContrastUtils.bestForegroundOn(receivable),
             receivableSoft = Color(0xFFE6F5EE),
@@ -119,10 +137,10 @@ object SubDebtColors {
         amoled: Boolean = false,
         dynamicAccent: Color? = null,
     ): SubDebtPalette {
-        val accent = swatchColor(accentOption, isDark = true, dynamicFallback = dynamicAccent)
+        val accent = readableAccent(accentOption, true, dynamicAccent)
         val onAccent = ContrastUtils.bestForegroundOn(accent)
         val receivable = Color(0xFF4CD9A4)
-        val payable = Color(0xFFFF6E7A)
+        val payable = Color(0xFFFF8892)
         val overdue = Color(0xFFF9A84D)
         val bg = if (amoled) Color(0xFF000000) else Color(0xFF0F1012)
         val bgAccent = if (amoled) Color(0xFF0B0C0E) else Color(0xFF16171A)
@@ -138,24 +156,24 @@ object SubDebtColors {
             surface = surface,
             surfaceElevated = elevated,
             surfaceSubtle = subtle,
-            glassTint = if (amoled) Color(0xC216171A) else Color(0xC7212328),
-            glassFallback = if (amoled) Color(0xF2121316) else Color(0xF21D1F24),
-            glassHighlightStart = Color(0x47FFFFFF),
-            glassHighlightMid = Color(0x1CFFFFFF),
-            glassHighlightEnd = Color(0x24FFFFFF),
-            glassInnerTop = Color(0x20FFFFFF),
-            glassInnerBottom = Color(0x06FFFFFF),
-            glassBorder = Color(0x26FFFFFF),
-            glassShadow = Color(0x73000000),
+            glassTint = if (amoled) Color(0xB5111215) else Color(0xB5191A1D),
+            glassFallback = if (amoled) Color(0xF5141518) else Color(0xF51E2025),
+            glassHighlightStart = Color(0x52FFFFFF),
+            glassHighlightMid = Color(0x1FFFFFFF),
+            glassHighlightEnd = Color(0x14000000),
+            glassInnerTop = Color(0x16FFFFFF),
+            glassInnerBottom = Color(0x0A000000),
+            glassBorder = Color(0x16FFFFFF),
+            glassShadow = Color(0x66000000),
             heroTintTop = accent.copy(alpha = 0.13f),
             heroTintBottom = surface,
             divider = div,
             textPrimary = Color(0xFFF5F5F7),
-            textSecondary = Color(0xFFA8A8B0),
-            textTertiary = Color(0xFF7B7B85),
+            textSecondary = Color(0xFFC2C2CA),
+            textTertiary = Color(0xFFABABB4),
             accent = accent,
             onAccent = onAccent,
-            accentSoft = accent.copy(alpha = 0.18f),
+            accentSoft = accent.copy(alpha = 0.14f),
             receivable = receivable,
             onReceivable = ContrastUtils.bestForegroundOn(receivable),
             receivableSoft = Color(0x2434D399),

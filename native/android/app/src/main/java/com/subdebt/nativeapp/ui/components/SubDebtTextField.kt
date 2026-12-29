@@ -52,6 +52,10 @@ fun SubDebtTextField(
                         )
                     }
                 },
+            supportingText =
+                error?.takeIf { it.isNotBlank() }?.let { message ->
+                    { Text(message, color = palette.payable, style = MaterialTheme.typography.labelMedium) }
+                },
             isError = !error.isNullOrBlank(),
             singleLine = singleLine,
             textStyle = textStyle,
@@ -62,9 +66,9 @@ fun SubDebtTextField(
             colors =
                 OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = palette.surface,
-                    unfocusedContainerColor = palette.surfaceSubtle,
+                    unfocusedContainerColor = palette.surface,
                     focusedBorderColor = palette.accent,
-                    unfocusedBorderColor = palette.divider,
+                    unfocusedBorderColor = palette.textTertiary,
                     focusedLabelColor = palette.accent,
                     unfocusedLabelColor = palette.textSecondary,
                     focusedTextColor = palette.textPrimary,
@@ -75,13 +79,5 @@ fun SubDebtTextField(
                 ),
             modifier = Modifier.fillMaxWidth(),
         )
-        if (!error.isNullOrBlank()) {
-            Text(
-                text = error,
-                color = palette.payable,
-                style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier.padding(top = 4.dp, start = 4.dp),
-            )
-        }
     }
 }

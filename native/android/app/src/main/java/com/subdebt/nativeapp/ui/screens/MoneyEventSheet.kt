@@ -24,6 +24,7 @@ import com.subdebt.nativeapp.data.DomainPersonListItem
 import com.subdebt.nativeapp.state.MoneyEntryTab
 import com.subdebt.nativeapp.state.MoneyEventFormState
 import com.subdebt.nativeapp.ui.components.AdaptiveEditorScaffold
+import com.subdebt.nativeapp.ui.components.AdaptiveGroup
 import com.subdebt.nativeapp.ui.components.SubDebtButton
 import com.subdebt.nativeapp.ui.components.SubDebtButtonVariant
 import com.subdebt.nativeapp.ui.components.SubDebtTextField
@@ -46,9 +47,21 @@ fun MoneyEventSheet(
     val activeAccounts = accounts.filter { !it.isArchived }
     AdaptiveEditorScaffold(
         onDismissRequest = onDismiss,
+        actions = {
+            AdaptiveGroup(columns = 2, minCell = 114.dp) {
+                SubDebtButton(
+                    "Cancel",
+                    onDismiss,
+                    variant = SubDebtButtonVariant.SECONDARY,
+                    enabled = !form.isSubmitting,
+                    modifier = Modifier.weight(1f),
+                )
+                SubDebtButton("Save", onSubmit, loading = form.isSubmitting, modifier = Modifier.weight(1.5f))
+            }
+        },
         tabletopHeader = "${form.activeTab.label} · ₹${form.amountInput.ifBlank { "0" }}",
     ) {
-        MoneyEventFormContent(form, activeAccounts, people, onChange, onToggleParticipant, onPreviewEvenSplit, onSubmit, onDismiss)
+        MoneyEventFormContent(form, activeAccounts, people, onChange, onToggleParticipant, onPreviewEvenSplit)
     }
 }
 
@@ -60,13 +73,11 @@ private fun MoneyEventFormContent(
     onChange: ((MoneyEventFormState) -> MoneyEventFormState) -> Unit,
     onToggleParticipant: (String) -> Unit,
     onPreviewEvenSplit: () -> Unit,
-    onSubmit: () -> Unit,
-    onDismiss: () -> Unit,
 ) {
     val palette = SubDebtThemeDefaults.palette
     val metrics = SubDebtThemeDefaults.metrics
 
-    Text("New entry (INR)", style = MaterialTheme.typography.titleLarge, color = palette.textPrimary)
+    Text("New entry (INR)", style = MaterialTheme.typography.headlineMedium, color = palette.textPrimary)
     Spacer(modifier = Modifier.height(10.dp))
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(MoneyEntryTab.entries, key = { it.name }) { tab ->
@@ -106,7 +117,7 @@ private fun MoneyEventFormContent(
     }
     MoneyEventTabExtras(form, accounts, people, onChange, onToggleParticipant, onPreviewEvenSplit)
     Spacer(modifier = Modifier.height(10.dp))
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    AdaptiveGroup(columns = 2, minCell = 168.dp) {
         SubDebtTextField(
             form.effectiveDate,
             { v -> onChange { it.copy(effectiveDate = v) } },
@@ -116,16 +127,6 @@ private fun MoneyEventFormContent(
         SubDebtTextField(form.note, { v -> onChange { it.copy(note = v) } }, "Note (optional)", modifier = Modifier.weight(1f))
     }
     Spacer(modifier = Modifier.height(16.dp))
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        SubDebtButton(
-            "Cancel",
-            onDismiss,
-            variant = SubDebtButtonVariant.SECONDARY,
-            enabled = !form.isSubmitting,
-            modifier = Modifier.weight(1f),
-        )
-        SubDebtButton("Save", onSubmit, loading = form.isSubmitting, modifier = Modifier.weight(1.5f))
-    }
 }
 
 @Composable
@@ -181,11 +182,16 @@ private fun MoneyEventTabExtras(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text("Split across two categories", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
+            Text(
+                "Split across two categories",
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.textPrimary,
+            )
             Switch(form.enableCategorySplit, { en -> onChange { it.copy(enableCategorySplit = en) } })
         }
         if (form.enableCategorySplit) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AdaptiveGroup(columns = 2, minCell = 148.dp) {
                 SubDebtTextField(
                     form.firstSplitAmount,
                     { v ->

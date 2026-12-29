@@ -1,11 +1,10 @@
 package com.subdebt.nativeapp.ui.adaptive
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +17,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
@@ -44,17 +46,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.subdebt.nativeapp.state.AppDestination
 import com.subdebt.nativeapp.ui.motion.LocalMotionConfig
 import com.subdebt.nativeapp.ui.motion.SubDebtMotion
 import com.subdebt.nativeapp.ui.theme.SubDebtThemeDefaults
+import kotlin.math.abs
 
 internal fun destinationIcon(
     destination: AppDestination,
@@ -79,6 +84,7 @@ internal fun FloatingDockContent(
     val motion = LocalMotionConfig.current
     val haptics = LocalHapticFeedback.current
     var dragPreviewDest by remember { mutableStateOf<AppDestination?>(null) }
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val displayActive = dragPreviewDest ?: activeDestination
     val destinations = AppDestination.entries
     val slotCount = if (narrowFallback) 4 else destinations.size
@@ -98,12 +104,12 @@ internal fun FloatingDockContent(
         modifier =
             Modifier
                 .fillMaxSize()
-                .padding(horizontal = 6.dp, vertical = 6.dp)
+                .padding(horizontal = 4.dp, vertical = 5.dp)
                 .then(
                     if (narrowFallback) {
                         Modifier
                     } else {
-                        Modifier.pointerInput(destinations, activeDestination) {
+                        Modifier.pointerInput(destinations, activeDestination, rtl, motion.reduceMotion) {
                             detectHorizontalDragGestures(
                                 onDragCancel = { dragPreviewDest = null },
                                 onDragEnd = {
@@ -120,7 +126,7 @@ internal fun FloatingDockContent(
                                             0,
                                             destinations.lastIndex,
                                         )
-                                    val hit = destinations[idx]
+                                    val hit = destinations[if (rtl) destinations.lastIndex - idx else idx]
                                     if (hit != dragPreviewDest) {
                                         dragPreviewDest = hit
                                         SubDebtMotion.tickOnce(haptics, motion.reduceMotion)
@@ -136,7 +142,7 @@ internal fun FloatingDockContent(
             targetValue = tabWidth * activeIndex,
             animationSpec =
                 if (motion.reduceMotion) {
-                    spring(stiffness = Spring.StiffnessHigh, dampingRatio = Spring.DampingRatioNoBouncy)
+                    snap()
                 } else {
                     spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioNoBouncy)
                 },
@@ -149,106 +155,59 @@ internal fun FloatingDockContent(
                     .offset(x = pillOffset)
                     .width(tabWidth)
                     .fillMaxHeight()
-                    .background(palette.accentSoft, RoundedCornerShape(26.dp)),
+                    .background(palette.accent, RoundedCornerShape(28.dp)),
         )
 
-        Row(
-            modifier = Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        val visible =
             if (narrowFallback) {
-                DockTabItem(
+                listOf(
                     AppDestination.OVERVIEW,
-                    displayActive == AppDestination.OVERVIEW,
-                    { onSelectDestination(AppDestination.OVERVIEW) },
-                    Modifier.weight(1f),
-                )
-                DockTabItem(
                     AppDestination.ACTIVITY,
-                    displayActive == AppDestination.ACTIVITY,
-                    { onSelectDestination(AppDestination.ACTIVITY) },
-                    Modifier.weight(1f),
-                )
-                DockTabItem(
                     AppDestination.PEOPLE,
-                    displayActive == AppDestination.PEOPLE,
-                    { onSelectDestination(AppDestination.PEOPLE) },
-                    Modifier.weight(1f),
+                    null,
                 )
-                val moreActive = displayActive == AppDestination.ACCOUNTS || displayActive == AppDestination.PLANS
+            } else {
+                destinations
+            }
+        val fontScale = LocalDensity.current.fontScale
+        val labels = tabWidth >= 61.dp * fontScale && fontScale <= 1.25f
+        Row(Modifier.fillMaxSize().selectableGroup()) {
+            visible.forEachIndexed { index, destination ->
+                val selected = index == activeIndex
+                val label = destination?.label ?: "More"
                 Column(
                     modifier =
                         Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .clip(RoundedCornerShape(26.dp))
-                            .clickable(role = Role.Tab, onClick = onOpenMore)
-                            .semantics { contentDescription = "More destinations" },
+                            .clip(CircleShape)
+                            .selectable(selected, role = Role.Tab, onClick = {
+                                if (!selected || destination == null) SubDebtMotion.tickOnce(haptics, motion.reduceMotion)
+                                if (destination == null) onOpenMore() else onSelectDestination(destination)
+                            })
+                            .semantics { contentDescription = destination?.label ?: "More destinations" },
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
+                    verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
                 ) {
+                    val underPill = abs(pillOffset.value - tabWidth.value * index) <= tabWidth.value / 2
+                    val tint = if (underPill) palette.onAccent else palette.textPrimary
                     Icon(
-                        Icons.Filled.MoreHoriz,
+                        destination?.let { destinationIcon(it, selected) } ?: Icons.Filled.MoreHoriz,
                         contentDescription = null,
-                        tint = if (moreActive) palette.accent else palette.textSecondary,
-                        modifier = Modifier.size(21.dp),
+                        tint = tint,
+                        modifier = Modifier.size(if (labels) 22.dp else 25.dp),
                     )
-                    Text(
-                        "More",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = if (moreActive) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (moreActive) palette.accent else palette.textSecondary,
-                        maxLines = 1,
-                    )
-                }
-            } else {
-                destinations.forEach { dest ->
-                    DockTabItem(
-                        dest,
-                        displayActive == dest,
-                        { onSelectDestination(dest) },
-                        Modifier.weight(1f),
-                    )
+                    if (labels) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = tint,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun DockTabItem(
-    dest: AppDestination,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val palette = SubDebtThemeDefaults.palette
-    val tint by animateColorAsState(if (selected) palette.accent else palette.textSecondary, label = "dockTint")
-
-    Column(
-        modifier =
-            modifier
-                .fillMaxHeight()
-                .clip(RoundedCornerShape(26.dp))
-                .clickable(role = Role.Tab, onClick = onClick)
-                .semantics { contentDescription = dest.label },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(
-            destinationIcon(dest, selected),
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(21.dp),
-        )
-        Text(
-            text = dest.label,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            color = tint,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }

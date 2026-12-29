@@ -1,9 +1,9 @@
 package com.subdebt.nativeapp.ui.screens
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,20 +12,23 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.People
-import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -38,15 +41,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.subdebt.nativeapp.data.OnboardingGoal
+import com.subdebt.nativeapp.ui.adaptive.LocalAdaptiveSpec
+import com.subdebt.nativeapp.ui.adaptive.singlePanePadding
+import com.subdebt.nativeapp.ui.components.AdaptiveGroup
 import com.subdebt.nativeapp.ui.components.AmbientBackdrop
 import com.subdebt.nativeapp.ui.components.GroupedSection
 import com.subdebt.nativeapp.ui.components.HeroCardSurface
 import com.subdebt.nativeapp.ui.components.SubDebtBrandMark
 import com.subdebt.nativeapp.ui.components.SubDebtButton
 import com.subdebt.nativeapp.ui.components.SubDebtButtonVariant
+import com.subdebt.nativeapp.ui.motion.SubDebtMotion
 import com.subdebt.nativeapp.ui.theme.SubDebtThemeDefaults
 import com.subdebt.nativeapp.ui.theme.SubDebtType
 
@@ -62,15 +70,16 @@ fun OnboardingScreen(
     val metrics = SubDebtThemeDefaults.metrics
 
     Box(modifier = Modifier.fillMaxSize().background(palette.background)) {
-        AmbientBackdrop(intensity = 1.2f)
+        AmbientBackdrop()
         Column(
             modifier =
                 Modifier
-                    .fillMaxHeight()
                     .align(Alignment.TopCenter)
+                    .padding(LocalAdaptiveSpec.current.singlePanePadding())
                     .widthIn(max = 560.dp)
-                    .fillMaxWidth()
-                    .systemBarsPadding()
+                    .fillMaxSize()
+                    .safeDrawingPadding()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp),
         ) {
             Row(
@@ -79,6 +88,7 @@ fun OnboardingScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
@@ -100,14 +110,13 @@ fun OnboardingScreen(
             Column(
                 modifier =
                     Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState())
+                        .fillMaxWidth()
                         .padding(vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Every rupee,\nclear and private.",
+                        text = "Every rupee, clear and private.",
                         style = MaterialTheme.typography.headlineLarge,
                         color = palette.textPrimary,
                     )
@@ -124,9 +133,9 @@ fun OnboardingScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column {
+                        Column(Modifier.weight(1f)) {
                             Text(
-                                text = "EXAMPLE SPLIT",
+                                text = "Example split",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = palette.accent,
                             )
@@ -142,20 +151,17 @@ fun OnboardingScreen(
                             color = palette.textPrimary,
                         )
                     }
-                    HorizontalDivider(color = palette.divider, thickness = 0.75.dp)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
+                    Row(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Box(Modifier.weight(1f).fillMaxHeight().background(palette.textPrimary))
+                        Box(Modifier.weight(2f).fillMaxHeight().background(palette.receivable))
+                    }
+                    AdaptiveGroup(columns = 2, minCell = 120.dp, gap = 12.dp) {
                         OnboardingMiniStat("Your share", "₹300", palette.textPrimary, Modifier.weight(1f))
                         OnboardingMiniStat("To collect", "₹600", palette.receivable, Modifier.weight(1f))
                     }
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
+                AdaptiveGroup(columns = 2, minCell = 120.dp, gap = 12.dp) {
                     TrustChip(Icons.Outlined.CloudOff, "Works offline", Modifier.weight(1f))
                     TrustChip(Icons.Outlined.Lock, "Local only", Modifier.weight(1f))
                 }
@@ -166,25 +172,26 @@ fun OnboardingScreen(
                         style = MaterialTheme.typography.titleMedium,
                         color = palette.textPrimary,
                     )
-                    GroupedSection {
+                    GroupedSection(Modifier.selectableGroup()) {
                         OnboardingGoal.entries.forEachIndexed { index, goal ->
                             val selected = selectedGoal == goal
                             val bg by animateColorAsState(
                                 targetValue = if (selected) palette.accentSoft else Color.Transparent,
+                                animationSpec = tween(if (SubDebtThemeDefaults.reduceMotion) 0 else SubDebtMotion.SMALL_STATE_MS),
                                 label = "goal_bg",
                             )
                             val icon =
-                                when (index) {
-                                    0 -> Icons.Outlined.AccountBalanceWallet
-                                    1 -> Icons.Outlined.People
-                                    else -> Icons.Outlined.ReceiptLong
+                                when (goal) {
+                                    OnboardingGoal.TRACK_SPENDING -> Icons.AutoMirrored.Outlined.ReceiptLong
+                                    OnboardingGoal.MANAGE_ACCOUNTS -> Icons.Outlined.AccountBalanceWallet
+                                    OnboardingGoal.KEEP_KHATA -> Icons.Outlined.People
                                 }
                             Row(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
                                         .background(bg)
-                                        .clickable { onSelectGoal(goal) }
+                                        .selectable(selected, role = Role.RadioButton) { onSelectGoal(goal) }
                                         .padding(horizontal = 14.dp, vertical = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -219,7 +226,7 @@ fun OnboardingScreen(
                                             .background(if (selected) palette.accent else Color.Transparent)
                                             .border(
                                                 width = 1.5.dp,
-                                                color = if (selected) palette.accent else palette.divider,
+                                                color = if (selected) palette.accent else palette.textTertiary,
                                                 shape = CircleShape,
                                             ),
                                     contentAlignment = Alignment.Center,

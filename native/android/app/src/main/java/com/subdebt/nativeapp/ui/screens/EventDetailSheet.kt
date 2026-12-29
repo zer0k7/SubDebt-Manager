@@ -63,12 +63,18 @@ fun EventDetailSheet(
 
     if (state.showConfirmReverse) {
         AlertDialog(
+            containerColor = palette.surface,
+            tonalElevation = 0.dp,
+            shape = RoundedCornerShape(SubDebtThemeDefaults.metrics.radiusLarge),
+            titleContentColor = palette.textPrimary,
+            textContentColor = palette.textSecondary,
             onDismissRequest = { onRequestConfirmReverse(false) },
             title = { Text("Reverse entry?") },
             text = { Text("This preserves the original row in history and reverses its effect on balances and budgets.") },
             confirmButton = { TextButton(onClick = onConfirmReverse) { Text("Reverse", color = palette.payable) } },
             dismissButton = { TextButton(onClick = { onRequestConfirmReverse(false) }) { Text("Cancel") } },
         )
+        return
     }
 
     AdaptiveEditorScaffold(

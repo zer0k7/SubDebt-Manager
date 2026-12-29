@@ -1,13 +1,10 @@
 package com.subdebt.nativeapp.ui.navigation
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -16,9 +13,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.subdebt.nativeapp.data.AppPreferences
@@ -29,6 +28,10 @@ import com.subdebt.nativeapp.state.AppShellViewModel
 import com.subdebt.nativeapp.state.MoneyEntryTab
 import com.subdebt.nativeapp.ui.adaptive.AdaptiveAppScaffold
 import com.subdebt.nativeapp.ui.adaptive.FoldPosture
+import com.subdebt.nativeapp.ui.adaptive.LocalAdaptiveSpec
+import com.subdebt.nativeapp.ui.adaptive.SplitContent
+import com.subdebt.nativeapp.ui.adaptive.WindowLayout
+import com.subdebt.nativeapp.ui.adaptive.destinationEntry
 import com.subdebt.nativeapp.ui.components.EmptyStateView
 import com.subdebt.nativeapp.ui.screens.AboutUpdatesSheet
 import com.subdebt.nativeapp.ui.screens.AccountsScreen
@@ -59,6 +62,35 @@ fun SubDebtAppRoot(
     canUseBiometrics: Boolean = false,
     onRequestBiometrics: () -> Unit = {},
 ) {
+    WindowLayout(foldPostureOverride) {
+        AppContent(
+            viewModel,
+            preferences,
+            updateState,
+            onCheckUpdatesNow,
+            onSelectUpdateSource,
+            onToggleAutoUpdateCheck,
+            onSkipUpdateCandidate,
+            onWhatsNewOpened,
+            canUseBiometrics,
+            onRequestBiometrics,
+        )
+    }
+}
+
+@Composable
+private fun AppContent(
+    viewModel: AppShellViewModel,
+    preferences: AppPreferences,
+    updateState: UpdateCheckState,
+    onCheckUpdatesNow: () -> Unit,
+    onSelectUpdateSource: (UpdateSource) -> Unit,
+    onToggleAutoUpdateCheck: (Boolean) -> Unit,
+    onSkipUpdateCandidate: () -> Unit,
+    onWhatsNewOpened: () -> Unit,
+    canUseBiometrics: Boolean,
+    onRequestBiometrics: () -> Unit,
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val lockState by viewModel.appLockManager.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -83,11 +115,11 @@ fun SubDebtAppRoot(
 
     when (state.appPhase) {
         AppPhase.STARTING, AppPhase.LOADING_PREFS -> {
-            StartupLoadingScreen("Loading preferences…")
+            StartupLoadingScreen("Getting ready…")
             return
         }
         AppPhase.OPENING_DB -> {
-            StartupLoadingScreen("Opening local ledger…")
+            StartupLoadingScreen("Opening your ledger…")
             return
         }
         AppPhase.RECOVERABLE_ERROR -> {
@@ -134,100 +166,110 @@ fun SubDebtAppRoot(
             if (p == null) emptyList() else p.overdue + p.dueToday + p.upcoming.take(2)
         }
 
+    val destinations = rememberSaveableStateHolder()
     Box(modifier = Modifier.fillMaxSize()) {
-        AdaptiveAppScaffold(
-            activeDestination = state.activeDestination,
-            onSelectDestination = viewModel::navigateTo,
-            onQuickAdd = viewModel::onGlobalAddClick,
-            onOpenMore = { viewModel.setMoreSheetOpen(true) },
-            onOpenCustomize = { viewModel.setCustomizeSheetOpen(true) },
-            showGlobalAdd = !hideGlobalAddOnPersonDetail,
-            isAddSheetOpen = state.showQuickAddChooser,
-            foldPostureOverride = foldPostureOverride,
-        ) { spec ->
-            when (state.activeDestination) {
-                AppDestination.OVERVIEW ->
-                    OverviewScreen(
-                        state = state.overview,
-                        todaySpentMinor = state.spendDiary.dailyDiary?.netSpentMinor ?: 0L,
-                        todayExpenseCount = state.spendDiary.dailyDiary?.expenseCount ?: 0,
-                        attentionPlans = attentionPlans,
-                        privacyMasked = preferences.privacyMaskEnabled,
-                        hiddenSections = preferences.hiddenHomeSections,
-                        onTogglePrivacyMask = { viewModel.updatePrivacyMask(!preferences.privacyMaskEnabled) },
-                        onAddAccount = viewModel.accounts::openNewAccountSheet,
-                        onOpenSpentToday = viewModel::openSpendToday,
-                        onOpenAccounts = { viewModel.navigateTo(AppDestination.ACCOUNTS) },
-                        onOpenMonthSpend = {
-                            viewModel.reports.setSpendTab(com.subdebt.nativeapp.state.SpendTab.INSIGHTS)
-                            viewModel.navigateTo(AppDestination.ACTIVITY)
-                        },
-                        onOpenAllActivity = viewModel::openSpendAllTransactions,
-                        onOpenPeople = { viewModel.navigateTo(AppDestination.PEOPLE) },
-                        onOpenPlan = { pid ->
-                            viewModel.navigateTo(AppDestination.PLANS)
-                            viewModel.plans.openPlanDetail(pid)
-                        },
-                        onOpenTools = viewModel.reports::openToolsScreen,
-                        onOpenReports = { viewModel.reports.openReportsSheet(maskDefault = preferences.privacyMaskEnabled) },
-                        onOpenEvent = viewModel.money::openEventDetail,
-                        onOpenSettings = { viewModel.setCustomizeSheetOpen(true) },
-                        showTelegramCard = !preferences.telegramHomeDismissed && !preferences.telegramOpenedOnce,
-                        onTelegramOpened = viewModel::markTelegramOpened,
-                        onDismissTelegramCard = { viewModel.setTelegramHomeDismissed(true) },
-                        onRestoreBackup = { viewModel.security?.setBackupSheetOpen(true) },
-                    )
-                AppDestination.ACCOUNTS ->
-                    AccountsScreen(
-                        state.accounts,
-                        viewModel.accounts::openNewAccountSheet,
-                        viewModel.accounts::openAccount,
-                        viewModel.accounts::closeAccountPassbook,
-                        viewModel.accounts::onPassbookSearchChanged,
-                        viewModel.accounts::openEditAccountSheet,
-                        viewModel.accounts::toggleAccountArchived,
-                        { viewModel.money.openMoneyEventSheet(MoneyEntryTab.TRANSFER) },
-                        viewModel.money::openEventDetail,
-                        { id -> viewModel.accounts.refreshAccountPassbook(id, append = true) },
-                    )
-                AppDestination.ACTIVITY ->
-                    SpendScreen(
-                        diaryState = state.spendDiary,
-                        activityState = state.activity,
-                        onSelectTab = viewModel.reports::setSpendTab,
-                        onShiftDay = viewModel.reports::shiftDiaryDay,
-                        onSelectDate = { d -> viewModel.reports.selectDiaryDate(d) },
-                        onSelectToday = viewModel::openSpendToday,
-                        onAddExpense = viewModel::onGlobalAddClick,
-                        onOpenEvent = viewModel.money::openEventDetail,
-                        onFilterChange = viewModel.money::updateActivityFilter,
-                        onResetFilters = viewModel.money::resetActivityFilter,
-                        onEditMonthlyBudget = { existing -> viewModel.money.openBudgetSheet(null, existing) },
-                        onEditCategoryBudget = { cat, existing -> viewModel.money.openBudgetSheet(cat, existing) },
-                        onAddCategoryBudget = { viewModel.money.openBudgetSheet("", null) },
-                        onDrillDownCategory = { cat -> viewModel.money.drillDownBudgetCategory(cat) },
-                        onLoadMoreAll = { viewModel.money.refreshActivity(append = true) },
-                        onExportFiltered = { viewModel.reports.openReportsSheet(maskDefault = preferences.privacyMaskEnabled) },
-                    )
-                AppDestination.PEOPLE ->
-                    PeopleDestinationHost(
-                        state,
-                        spec.useTwoPane,
-                        spec.foldPosture.isBookMode,
-                        spec.foldPosture.hingeThicknessDp,
-                        viewModel,
-                    )
-                AppDestination.PLANS ->
-                    PlansScreen(
-                        state.plans,
-                        viewModel.plans::onPlansSearchChanged,
-                        viewModel.plans::openNewPlanSheet,
-                        viewModel.plans::openPlanDetail,
-                        viewModel.reminders::openRemindersSheet,
-                    )
+        if (!state.showCustomizeSheet) {
+            AdaptiveAppScaffold(
+                activeDestination = state.activeDestination,
+                onSelectDestination = viewModel::navigateTo,
+                onQuickAdd = viewModel::onGlobalAddClick,
+                onOpenMore = { viewModel.setMoreSheetOpen(true) },
+                onOpenCustomize = { viewModel.setCustomizeSheetOpen(true) },
+                showGlobalAdd = !hideGlobalAddOnPersonDetail,
+                isAddSheetOpen = state.showQuickAddChooser,
+                foldPostureOverride = LocalAdaptiveSpec.current.foldPosture,
+            ) { spec ->
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .clipToBounds()
+                        .destinationEntry(state.activeDestination),
+                ) {
+                    destinations.SaveableStateProvider(state.activeDestination.name) {
+                        when (state.activeDestination) {
+                            AppDestination.OVERVIEW ->
+                                OverviewScreen(
+                                    state = state.overview,
+                                    todaySpentMinor = state.spendDiary.dailyDiary?.netSpentMinor ?: 0L,
+                                    todayExpenseCount = state.spendDiary.dailyDiary?.expenseCount ?: 0,
+                                    attentionPlans = attentionPlans,
+                                    privacyMasked = preferences.privacyMaskEnabled,
+                                    hiddenSections = preferences.hiddenHomeSections,
+                                    onTogglePrivacyMask = { viewModel.updatePrivacyMask(!preferences.privacyMaskEnabled) },
+                                    onAddAccount = viewModel.accounts::openNewAccountSheet,
+                                    onOpenSpentToday = viewModel::openSpendToday,
+                                    onOpenAccounts = { viewModel.navigateTo(AppDestination.ACCOUNTS) },
+                                    onOpenMonthSpend = {
+                                        viewModel.reports.setSpendTab(com.subdebt.nativeapp.state.SpendTab.INSIGHTS)
+                                        viewModel.navigateTo(AppDestination.ACTIVITY)
+                                    },
+                                    onOpenAllActivity = viewModel::openSpendAllTransactions,
+                                    onOpenPeople = { viewModel.navigateTo(AppDestination.PEOPLE) },
+                                    onOpenPlan = { pid ->
+                                        viewModel.navigateTo(AppDestination.PLANS)
+                                        viewModel.plans.openPlanDetail(pid)
+                                    },
+                                    onOpenTools = viewModel.reports::openToolsScreen,
+                                    onOpenReports = { viewModel.reports.openReportsSheet(maskDefault = preferences.privacyMaskEnabled) },
+                                    onOpenEvent = viewModel.money::openEventDetail,
+                                    onOpenSettings = { viewModel.setCustomizeSheetOpen(true) },
+                                    showTelegramCard = !preferences.telegramHomeDismissed && !preferences.telegramOpenedOnce,
+                                    onTelegramOpened = viewModel::markTelegramOpened,
+                                    onDismissTelegramCard = { viewModel.setTelegramHomeDismissed(true) },
+                                    onRestoreBackup = { viewModel.security?.setBackupSheetOpen(true) },
+                                )
+                            AppDestination.ACCOUNTS ->
+                                AccountsScreen(
+                                    state.accounts,
+                                    viewModel.accounts::openNewAccountSheet,
+                                    viewModel.accounts::openAccount,
+                                    viewModel.accounts::closeAccountPassbook,
+                                    viewModel.accounts::onPassbookSearchChanged,
+                                    viewModel.accounts::openEditAccountSheet,
+                                    viewModel.accounts::toggleAccountArchived,
+                                    { viewModel.money.openMoneyEventSheet(MoneyEntryTab.TRANSFER) },
+                                    viewModel.money::openEventDetail,
+                                    { id -> viewModel.accounts.refreshAccountPassbook(id, append = true) },
+                                )
+                            AppDestination.ACTIVITY ->
+                                SpendScreen(
+                                    diaryState = state.spendDiary,
+                                    activityState = state.activity,
+                                    onSelectTab = viewModel.reports::setSpendTab,
+                                    onShiftDay = viewModel.reports::shiftDiaryDay,
+                                    onSelectDate = { d -> viewModel.reports.selectDiaryDate(d) },
+                                    onSelectToday = viewModel::openSpendToday,
+                                    onAddExpense = viewModel::onGlobalAddClick,
+                                    onOpenEvent = viewModel.money::openEventDetail,
+                                    onFilterChange = viewModel.money::updateActivityFilter,
+                                    onResetFilters = viewModel.money::resetActivityFilter,
+                                    onEditMonthlyBudget = { existing -> viewModel.money.openBudgetSheet(null, existing) },
+                                    onEditCategoryBudget = { cat, existing -> viewModel.money.openBudgetSheet(cat, existing) },
+                                    onAddCategoryBudget = { viewModel.money.openBudgetSheet("", null) },
+                                    onDrillDownCategory = { cat -> viewModel.money.drillDownBudgetCategory(cat) },
+                                    onLoadMoreAll = { viewModel.money.refreshActivity(append = true) },
+                                    onExportFiltered = { viewModel.reports.openReportsSheet(maskDefault = preferences.privacyMaskEnabled) },
+                                )
+                            AppDestination.PEOPLE ->
+                                PeopleDestinationHost(
+                                    state,
+                                    spec.useTwoPane,
+                                    viewModel,
+                                )
+                            AppDestination.PLANS ->
+                                PlansScreen(
+                                    state.plans,
+                                    viewModel.plans::onPlansSearchChanged,
+                                    viewModel.plans::openNewPlanSheet,
+                                    viewModel.plans::openPlanDetail,
+                                    viewModel.reminders::openRemindersSheet,
+                                )
+                        }
+                    }
+                }
             }
         }
-
         SnackbarHost(
             snackbarHostState,
             modifier = Modifier.align(Alignment.TopCenter).padding(top = 48.dp, start = 16.dp, end = 16.dp),
@@ -256,11 +298,8 @@ fun SubDebtAppRoot(
 private fun PeopleDestinationHost(
     state: com.subdebt.nativeapp.state.RootUiState,
     useTwoPane: Boolean,
-    isBookMode: Boolean,
-    hingeDp: androidx.compose.ui.unit.Dp,
     viewModel: AppShellViewModel,
 ) {
-    val palette = SubDebtThemeDefaults.palette
     val openDetail: @Composable (String, Boolean) -> Unit = { pid, showBack ->
         PersonDetailScreen(
             state.personDetail,
@@ -289,45 +328,34 @@ private fun PeopleDestinationHost(
         )
     }
     if (useTwoPane) {
-        Row(modifier = Modifier.fillMaxSize()) {
-            Box(modifier = Modifier.weight(0.45f).fillMaxHeight()) {
-                PeopleScreen(
-                    state.people,
-                    viewModel.people::onSearchQueryChanged,
-                    viewModel.people::onFilterChanged,
-                    viewModel.people::resetSearchAndFilter,
-                    viewModel.people::openNewPersonSheet,
-                    viewModel.people::openPerson,
-                    {
-                        viewModel.people.refreshPeople(append = true)
-                    },
-                    { viewModel.setCustomizeSheetOpen(true) },
-                )
-            }
-            Box(
-                modifier =
-                    Modifier
-                        .width(
-                            if (isBookMode) hingeDp.coerceAtLeast(16.dp) else 1.dp,
-                        ).fillMaxHeight()
-                        .background(palette.divider),
+        SplitContent(primary = {
+            PeopleScreen(
+                state.people,
+                viewModel.people::onSearchQueryChanged,
+                viewModel.people::onFilterChanged,
+                viewModel.people::resetSearchAndFilter,
+                viewModel.people::openNewPersonSheet,
+                viewModel.people::openPerson,
+                {
+                    viewModel.people.refreshPeople(append = true)
+                },
+                { viewModel.setCustomizeSheetOpen(true) },
             )
-            Box(modifier = Modifier.weight(0.55f).fillMaxHeight()) {
-                val pid = state.selectedPersonId
-                if (pid ==
-                    null
-                ) {
-                    EmptyStateView(
-                        "Select a person",
-                        "Choose a contact to inspect their khata balance and repayment history.",
-                        "Add person",
-                        viewModel.people::openNewPersonSheet,
-                    )
-                } else {
-                    openDetail(pid, false)
-                }
+        }, secondary = {
+            val pid = state.selectedPersonId
+            if (pid ==
+                null
+            ) {
+                EmptyStateView(
+                    "Select a person",
+                    "Choose a contact to inspect their khata balance and repayment history.",
+                    "Add person",
+                    viewModel.people::openNewPersonSheet,
+                )
+            } else {
+                openDetail(pid, false)
             }
-        }
+        })
     } else if (state.selectedPersonId != null) {
         openDetail(state.selectedPersonId, true)
     } else {

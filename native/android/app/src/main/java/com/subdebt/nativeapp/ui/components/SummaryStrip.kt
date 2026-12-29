@@ -2,15 +2,12 @@ package com.subdebt.nativeapp.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -45,10 +42,7 @@ fun SummaryStrip(
                         color = palette.textTertiary,
                     )
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
+                AdaptiveGroup(columns = 2, minCell = 134.dp, gap = 12.dp) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "You will get",
@@ -60,6 +54,7 @@ fun SummaryStrip(
                             amountMinor = total.grossToCollectMinor,
                             currency = total.currency,
                             style = SubDebtType.summaryAmount,
+                            maxLines = Int.MAX_VALUE,
                             color = palette.receivable,
                         )
                         Text(
@@ -68,11 +63,6 @@ fun SummaryStrip(
                             color = palette.textTertiary,
                         )
                     }
-                    VerticalDivider(
-                        modifier = Modifier.height(48.dp),
-                        thickness = 0.75.dp,
-                        color = palette.divider,
-                    )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "You will give",
@@ -84,6 +74,7 @@ fun SummaryStrip(
                             amountMinor = total.grossToPayMinor,
                             currency = total.currency,
                             style = SubDebtType.summaryAmount,
+                            maxLines = Int.MAX_VALUE,
                             color = palette.payable,
                         )
                         Text(

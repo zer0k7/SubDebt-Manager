@@ -6,7 +6,7 @@ import kotlin.math.min
 import kotlin.math.pow
 
 object ContrastUtils {
-    private val DarkInk = Color(0xFF111113)
+    private val DarkInk = Color.Black
     private val LightInk = Color(0xFFFFFFFF)
 
     fun relativeLuminance(color: Color): Double {
