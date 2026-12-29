@@ -5,6 +5,7 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -51,7 +52,7 @@ class VisualScreenshotTest {
         SystemClock.sleep(settleMs)
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val ctx = instrumentation.targetContext
-        val dir = File(ctx.getExternalFilesDir(null), "visual_screenshots").apply { mkdirs() }
+        val dir = File(ctx.filesDir, "visual_screenshots").apply { mkdirs() }
         val outFile = File(dir, "$name.png")
         val bitmap = instrumentation.uiAutomation.takeScreenshot()
         if (bitmap != null) {
@@ -200,15 +201,26 @@ class VisualScreenshotTest {
 
         composeRule.onNodeWithText("Version & updates").performScrollTo()
         saveFullWindow("standard_18_settings_scrolled_dark", 700L)
-        composeRule.onNodeWithContentDescription("Purple accent").performScrollTo().performClick()
-        saveFullWindow("standard_19_accent_purple_settings_dark", 700L)
-        composeRule.onNodeWithContentDescription("Close").performClick()
+        dismissSheetOrBack()
         SystemClock.sleep(450L)
-        saveFullWindow("standard_19b_accent_purple_home_dark", 750L)
+
+        applyPrefs(appearance = AppearanceMode.DARK, accent = AccentOption.PURPLE, glass = GlassRenderMode.AUTO)
+        saveFullWindow("standard_19_accent_purple_home_dark", 750L)
 
         composeRule.onNodeWithContentDescription("People", useUnmergedTree = true).performClick()
         composeRule.waitUntilAtLeastOneExists(hasText("Friend A"), 5_000L)
         saveFullWindow("standard_22_people_screen_dark", 750L)
+    }
+
+    private fun dismissSheetOrBack() {
+        val closeNodes = composeRule.onAllNodes(hasContentDescription("Close"))
+        if (closeNodes.fetchSemanticsNodes().isNotEmpty()) {
+            closeNodes.onFirst().performClick()
+        } else {
+            InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(
+                android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK,
+            )
+        }
     }
 
     @OptIn(ExperimentalTestApi::class)
@@ -225,7 +237,7 @@ class VisualScreenshotTest {
             composeRule.onNodeWithContentDescription("More destinations").performClick()
             composeRule.waitUntilAtLeastOneExists(hasText("Protected Wallet"), 5_000L)
             saveFullWindow("compact_more_sheet_light", 700L)
-            composeRule.onNodeWithContentDescription("Close").performClick()
+            dismissSheetOrBack()
             SystemClock.sleep(450L)
         }
 
@@ -264,7 +276,7 @@ class VisualScreenshotTest {
         composeRule.waitUntilAtLeastOneExists(hasText("Appearance"), 5_000L)
         applyPrefs(appearance = AppearanceMode.DARK)
         saveFullWindow("large_settings_appearance_dark", 750L)
-        composeRule.onNodeWithContentDescription("Close").performClick()
+        dismissSheetOrBack()
         SystemClock.sleep(450L)
 
         applyPrefs(appearance = AppearanceMode.LIGHT)

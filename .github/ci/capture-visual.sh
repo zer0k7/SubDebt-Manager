@@ -15,13 +15,12 @@ adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation "$ROTATION"
 adb shell wm size "$WM_SIZE"
 adb shell wm density "$WM_DENSITY"
-sleep 3
+sleep 4
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS || true
 adb shell input keyevent 4 || true
 
 DEBUG_APK="$(find visual-apks -type f -name 'app-debug.apk' | head -n 1)"
 TEST_APK="$(find visual-apks -type f -name 'app-debug-androidTest.apk' | head -n 1)"
-echo "DEBUG_APK=$DEBUG_APK"
-echo "TEST_APK=$TEST_APK"
 test -n "$DEBUG_APK"
 test -n "$TEST_APK"
 
@@ -30,25 +29,30 @@ adb install -r "$TEST_APK"
 
 mkdir -p "visual-screenshots/$PROFILE"
 
+pull_pngs() {
+  adb exec-out run-as com.subdebt.app.phase1test tar -cf - -C files visual_screenshots 2>/dev/null \
+    | tar -xf - -C "visual-screenshots/$PROFILE/" --strip-components=1 2>/dev/null || true
+}
+
 adb shell pm clear com.subdebt.app.phase1test
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS || true
 adb shell am instrument -w -r \
   -e class com.subdebt.nativeapp.VisualScreenshotTest#captureEmptyAndOnboarding \
   -e visual_capture true \
   -e profile "$PROFILE" \
   -e phase empty \
   com.subdebt.app.phase1test.test/androidx.test.runner.AndroidJUnitRunner 2>&1 | tr -d '\r' | tee "visual-${PROFILE}-empty.txt"
-
-adb pull /sdcard/Android/data/com.subdebt.app.phase1test/files/visual_screenshots/. "visual-screenshots/$PROFILE/" || true
+pull_pngs
 
 adb shell pm clear com.subdebt.app.phase1test
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS || true
 adb shell am instrument -w -r \
   -e class com.subdebt.nativeapp.VisualScreenshotTest#capturePopulatedMatrix \
   -e visual_capture true \
   -e profile "$PROFILE" \
   -e phase populated \
   com.subdebt.app.phase1test.test/androidx.test.runner.AndroidJUnitRunner 2>&1 | tr -d '\r' | tee "visual-${PROFILE}-populated.txt"
-
-adb pull /sdcard/Android/data/com.subdebt.app.phase1test/files/visual_screenshots/. "visual-screenshots/$PROFILE/" || true
+pull_pngs
 
 ls -la "visual-screenshots/$PROFILE"
 grep -Eq '^OK \(' "visual-${PROFILE}-empty.txt"

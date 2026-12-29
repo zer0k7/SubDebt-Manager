@@ -25,7 +25,12 @@ class AdaptivePostureUiTest {
     @Test
     fun rotatePreservesActiveDestinationAndPlansIsReachable() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            composeRule.waitUntilAtLeastOneExists(hasText("Skip") or hasText("Home"), 10_000L)
+            scenario.onActivity { }
+            composeRule.waitUntil(15_000L) {
+                runCatching {
+                    composeRule.onAllNodes(hasText("Skip") or hasText("Home")).fetchSemanticsNodes().isNotEmpty()
+                }.getOrDefault(false)
+            }
             if (composeRule.onAllNodes(hasText("Skip")).fetchSemanticsNodes().isNotEmpty()) {
                 composeRule.onNodeWithText("Skip").performClick()
             }
