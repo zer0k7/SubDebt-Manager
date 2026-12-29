@@ -554,11 +554,11 @@ fn fifo_allocation_preview_and_overpayment_guard() {
         .preview_entry(
             p.clone(),
             EntryDirection::Got,
-            "INR",
-            "700",
+            "INR".to_string(),
+            "700".to_string(),
             SettlementMode::FifoOldestFirst,
             None,
-            TODAY,
+            TODAY.to_string(),
         )
         .unwrap();
     assert_eq!(preview.allocated_total_minor, 70_000);

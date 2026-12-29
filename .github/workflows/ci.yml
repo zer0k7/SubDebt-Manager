@@ -308,7 +308,7 @@ jobs:
   android-emulator-tests:
     name: Emulator Integration, Migration & Adaptive UI Matrix Tests
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 18
     needs: android-native-debug
     strategy:
       fail-fast: false
@@ -345,7 +345,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: emulator-api-${{ matrix.api }}-${{ github.run_id }}
-          path: instrumentation.txt
+          path: |
+            instrumentation.txt
+            emulator-logcat.txt
           retention-days: 7
           if-no-files-found: warn
 
