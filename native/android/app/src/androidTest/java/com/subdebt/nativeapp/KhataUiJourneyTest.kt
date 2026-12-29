@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -36,7 +37,7 @@ class KhataUiJourneyTest {
 
         composeRule.waitUntilExactlyOneExists(hasText("New person"), 5_000L)
         composeRule.onNodeWithText("Name").performTextInput("Test Contact")
-        composeRule.onNodeWithText("Add person").performClick()
+        composeRule.onAllNodesWithText("Add person").onLast().performClick()
 
         composeRule.waitUntilAtLeastOneExists(hasText("You gave"), 10_000L)
         composeRule.onAllNodesWithText("You gave").onFirst().performClick()

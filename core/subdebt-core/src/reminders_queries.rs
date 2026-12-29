@@ -197,9 +197,14 @@ pub(crate) fn collect_budget_alerts(
         if !enabled || !status.is_configured || status.cap_minor <= 0 {
             return Ok(());
         }
+        let state_category = if status.is_monthly_overall {
+            MONTHLY_BUDGET_SENTINEL
+        } else {
+            status.category.as_str()
+        };
         let prev: Option<(i64, i64)> = conn.query_row(
             "SELECT alerted_80, alerted_100 FROM budget_alert_state WHERE currency = ?1 AND month_key = ?2 AND category = ?3",
-            params![currency, month_key, status.category], |r| Ok((r.get(0)?, r.get(1)?)),
+            params![currency, month_key, state_category], |r| Ok((r.get(0)?, r.get(1)?)),
         ).optional().map_err(|_| LedgerError::storage("load_budget_alert_state"))?;
         let (p80, p100) = prev
             .map(|(a, b)| (a != 0, b != 0))
@@ -210,12 +215,12 @@ pub(crate) fn collect_budget_alerts(
             alerts.push(PendingBudgetAlert {
                 logical_key: format!(
                     "budget:{}:{}:{}:{}",
-                    currency, month_key, status.category, stage
+                    currency, month_key, state_category, stage
                 ),
                 currency: currency.to_string(),
                 month_key: month_key.to_string(),
-                category: status.category.clone(),
-                is_monthly_overall: status.category == MONTHLY_BUDGET_SENTINEL,
+                category: state_category.to_string(),
+                is_monthly_overall: status.is_monthly_overall,
                 stage,
                 percent_used: status.percent_used,
                 net_spent_minor: status.net_spent_minor,
