@@ -23,6 +23,7 @@ fn person_cmd(op: &str, name: &str, ts: i64) -> CreatePersonCommand {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn new_ob(
     op: &str,
     person_id: &str,
@@ -51,6 +52,7 @@ fn new_ob(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn target_pay(
     op: &str,
     person_id: &str,
@@ -78,6 +80,7 @@ fn target_pay(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn fifo_pay(
     op: &str,
     person_id: &str,

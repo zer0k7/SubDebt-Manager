@@ -23,6 +23,7 @@ class KhataUiJourneyTest {
     @OptIn(ExperimentalTestApi::class)
     @Test
     fun onboardingSkipThenPeopleKhataFlowWorksOffline() {
+        composeRule.waitUntilAtLeastOneExists(hasText("Skip") or hasText("Home"), 10_000L)
         val skipNodes = composeRule.onAllNodesWithText("Skip").fetchSemanticsNodes()
         if (skipNodes.isNotEmpty()) {
             composeRule.onNodeWithText("Skip").performClick()
