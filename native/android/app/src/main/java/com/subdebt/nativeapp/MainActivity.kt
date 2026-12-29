@@ -44,12 +44,13 @@ class MainActivity : FragmentActivity() {
         viewModel = ViewModelProvider(this, factory)[AppShellViewModel::class.java]
         dispatchTapIntent(intent)
 
-        var keepSplash = true
-        splashScreen.setKeepOnScreenCondition { keepSplash }
+        splashScreen.setKeepOnScreenCondition {
+            val phase = viewModel.uiState.value.appPhase
+            phase == AppPhase.STARTING || phase == AppPhase.LOADING_PREFS
+        }
 
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-            keepSplash = uiState.appPhase == AppPhase.STARTING || uiState.appPhase == AppPhase.LOADING_PREFS
             val preferences by app.preferencesStore.preferencesFlow.collectAsStateWithLifecycle(
                 initialValue = AppPreferences(),
             )

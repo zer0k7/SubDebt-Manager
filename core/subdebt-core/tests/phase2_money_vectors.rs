@@ -12,6 +12,7 @@ use subdebt_core::money_model::{
     RecordSharedBillCommand, RecordTransferCommand, ReverseFinancialEventCommand,
     SetAccountArchivedCommand, SetBudgetCommand, SharedParticipantInput,
 };
+use subdebt_core::schema::CURRENT_SCHEMA_VERSION;
 use subdebt_core::{preview_even_split, LedgerEngine};
 
 const MONTH: &str = "2026-12";
@@ -348,7 +349,7 @@ fn v1_to_v2_migration_preserves_existing_data_and_rejects_future_schema() {
 
     let engine = LedgerEngine::open_at_path(db.clone()).unwrap();
     let info = engine.startup_info().unwrap();
-    assert_eq!(info.schema_version, 2);
+    assert_eq!(info.schema_version, CURRENT_SCHEMA_VERSION);
     assert!(info.has_existing_data);
     assert_eq!(info.people_count, 1);
     assert_eq!(info.accounts_count, 0);
