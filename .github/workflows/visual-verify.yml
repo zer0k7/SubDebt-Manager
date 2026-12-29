@@ -133,6 +133,11 @@ jobs:
             wm_density: 320
             rotation: "0"
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
       - name: Enable KVM permissions
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -152,46 +157,7 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: ${{ matrix.profile }}
-          script: |
-            set -euo pipefail
-            adb shell settings put global window_animation_scale 0
-            adb shell settings put global transition_animation_scale 0
-            adb shell settings put global animator_duration_scale 0
-            adb shell settings put secure show_ime_with_hard_keyboard 1
-            adb shell settings put system accelerometer_rotation 0
-            adb shell settings put system user_rotation "${{ matrix.rotation }}"
-            adb shell wm size "${{ matrix.wm_size }}"
-            adb shell wm density "${{ matrix.wm_density }}"
-            sleep 2
-            DEBUG_APK="$(find visual-apks -name 'app-debug.apk' | head -n 1)"
-            TEST_APK="$(find visual-apks -name 'app-debug-androidTest.apk' | head -n 1)"
-            test -n "$DEBUG_APK" && test -n "$TEST_APK"
-            adb install -r "$DEBUG_APK"
-            adb install -r "$TEST_APK"
-
-            adb shell pm clear com.subdebt.app.phase1test
-            adb shell am instrument -w -r \
-              -e class com.subdebt.nativeapp.VisualScreenshotTest#captureEmptyAndOnboarding \
-              -e visual_capture true \
-              -e profile "${{ matrix.id }}" \
-              -e phase empty \
-              com.subdebt.app.phase1test.test/androidx.test.runner.AndroidJUnitRunner | tee "visual-${{ matrix.id }}-empty.txt"
-
-            mkdir -p "visual-screenshots/${{ matrix.id }}"
-            adb pull /sdcard/Android/data/com.subdebt.app.phase1test/files/visual_screenshots/. "visual-screenshots/${{ matrix.id }}/" || true
-
-            adb shell pm clear com.subdebt.app.phase1test
-            adb shell am instrument -w -r \
-              -e class com.subdebt.nativeapp.VisualScreenshotTest#capturePopulatedMatrix \
-              -e visual_capture true \
-              -e profile "${{ matrix.id }}" \
-              -e phase populated \
-              com.subdebt.app.phase1test.test/androidx.test.runner.AndroidJUnitRunner | tee "visual-${{ matrix.id }}-populated.txt"
-
-            adb pull /sdcard/Android/data/com.subdebt.app.phase1test/files/visual_screenshots/. "visual-screenshots/${{ matrix.id }}/" || true
-            ls -la "visual-screenshots/${{ matrix.id }}"
-            grep -E '^OK \(' "visual-${{ matrix.id }}-empty.txt"
-            grep -E '^OK \(' "visual-${{ matrix.id }}-populated.txt"
+          script: bash .github/ci/capture-visual.sh "${{ matrix.id }}" "${{ matrix.wm_size }}" "${{ matrix.wm_density }}" "${{ matrix.rotation }}"
 
       - name: Upload ${{ matrix.id }} screenshots
         if: always()
