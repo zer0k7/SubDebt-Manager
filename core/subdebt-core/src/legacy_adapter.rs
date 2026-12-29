@@ -406,6 +406,23 @@ impl LedgerStore {
         })
     }
 
+    pub(crate) fn has_legacy(
+        &self,
+        source_kind: &str,
+        source_id: &str,
+    ) -> Result<bool, LedgerError> {
+        let found: Option<i64> = self
+            .conn
+            .query_row(
+                "SELECT 1 FROM legacy_import_ledger WHERE source_kind = ?1 AND source_id = ?2",
+                params![source_kind, source_id],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(|_| LedgerError::storage("lookup_legacy_failed"))?;
+        Ok(found.is_some())
+    }
+
     pub(crate) fn lookup_legacy(
         &self,
         source_kind: &str,

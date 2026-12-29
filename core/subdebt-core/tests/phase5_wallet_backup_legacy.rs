@@ -43,9 +43,10 @@ fn schema_v5_wallet_ciphertext_and_backup_exclusions() {
     let bundle_no_wallet = store.build_backup_bundle(false, "2026-12-28").unwrap();
     assert!(!bundle_no_wallet.json_payload.contains("ciphertext_b64"));
     let bundle_with_wallet = store.build_backup_bundle(true, "2026-12-28").unwrap();
+    assert!(!bundle_with_wallet.json_payload.contains("ciphertext_b64"));
     assert!(bundle_with_wallet
         .json_payload
-        .contains("Synthetic Test Card"));
+        .contains("device_bound_wallet_ciphertext"));
     assert!(bundle_with_wallet.json_payload.contains("app_pin"));
     assert_eq!(bundle_with_wallet.manifest_sha256.len(), 64);
 

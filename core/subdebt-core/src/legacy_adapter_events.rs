@@ -28,11 +28,7 @@ pub(crate) fn import_events_and_wallet(
                     .and_then(|x| x.as_str())
                     .unwrap_or("")
                     .to_string();
-                if src_id.is_empty()
-                    || store
-                        .lookup_legacy(source_kind, &format!("exp:{src_id}"))?
-                        .is_some()
-                {
+                if src_id.is_empty() || store.has_legacy(source_kind, &format!("exp:{src_id}"))? {
                     *skipped += 1;
                     continue;
                 }
@@ -48,7 +44,7 @@ pub(crate) fn import_events_and_wallet(
                     .chars()
                     .take(10)
                     .collect::<String>();
-                let _ = store.record_expense(&RecordExpenseCommand {
+                let res = store.record_expense(&RecordExpenseCommand {
                     operation_id: format!("leg:exp:{src_id}"),
                     account_id: default_acc.clone(),
                     currency: "INR".into(),
@@ -66,11 +62,12 @@ pub(crate) fn import_events_and_wallet(
                     splits: vec![],
                     created_at_epoch_ms: ts,
                 });
+                let target_id = res.ok().and_then(|r| r.created_entity_id);
                 store.record_legacy(&LegacyRecord {
                     source_kind,
                     source_id: &format!("exp:{src_id}"),
                     target_table: "financial_events",
-                    target_id: None,
+                    target_id: target_id.as_deref(),
                     disposition: "imported_unlinked",
                     note: Some("Preserved without inferring passbook withdrawal link."),
                     ts,
@@ -85,11 +82,7 @@ pub(crate) fn import_events_and_wallet(
                     .and_then(|x| x.as_str())
                     .unwrap_or("")
                     .to_string();
-                if src_id.is_empty()
-                    || store
-                        .lookup_legacy(source_kind, &format!("inc:{src_id}"))?
-                        .is_some()
-                {
+                if src_id.is_empty() || store.has_legacy(source_kind, &format!("inc:{src_id}"))? {
                     *skipped += 1;
                     continue;
                 }
@@ -105,7 +98,7 @@ pub(crate) fn import_events_and_wallet(
                     .chars()
                     .take(10)
                     .collect::<String>();
-                let _ = store.record_income(&RecordIncomeCommand {
+                let res = store.record_income(&RecordIncomeCommand {
                     operation_id: format!("leg:inc:{src_id}"),
                     account_id: default_acc.clone(),
                     currency: "INR".into(),
@@ -119,11 +112,12 @@ pub(crate) fn import_events_and_wallet(
                     note: None,
                     created_at_epoch_ms: ts,
                 });
+                let target_id = res.ok().and_then(|r| r.created_entity_id);
                 store.record_legacy(&LegacyRecord {
                     source_kind,
                     source_id: &format!("inc:{src_id}"),
                     target_table: "financial_events",
-                    target_id: None,
+                    target_id: target_id.as_deref(),
                     disposition: "imported",
                     note: None,
                     ts,
@@ -155,10 +149,7 @@ pub(crate) fn import_events_and_wallet(
                     note: Some("Requires legacy SecureStore key or owner re-entry."),
                     ts,
                 })?;
-            } else if store
-                .lookup_legacy(source_kind, &format!("wal:{src_id}"))?
-                .is_none()
-            {
+            } else if !store.has_legacy(source_kind, &format!("wal:{src_id}"))? {
                 store.record_legacy(&LegacyRecord {
                     source_kind,
                     source_id: &format!("wal:{src_id}"),
