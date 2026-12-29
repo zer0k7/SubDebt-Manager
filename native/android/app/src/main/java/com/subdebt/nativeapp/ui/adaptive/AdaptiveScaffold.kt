@@ -176,7 +176,7 @@ fun AdaptiveAppScaffold(
                             Modifier
                                 .align(Alignment.BottomCenter)
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = navBottom + 10.dp),
+                                .padding(horizontal = 16.dp, vertical = navBottom + 10.dp),
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,

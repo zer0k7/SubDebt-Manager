@@ -2,6 +2,7 @@ package com.subdebt.nativeapp
 
 import android.graphics.Bitmap
 import android.os.Build
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasScrollAction
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -50,11 +52,21 @@ class VisualScreenshotTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val ctx = instrumentation.targetContext
         val dir = File(ctx.getExternalFilesDir(null), "visual_screenshots").apply { mkdirs() }
-        val bitmap = instrumentation.uiAutomation.takeScreenshot() ?: return
-        FileOutputStream(File(dir, "$name.png")).use { out ->
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        val outFile = File(dir, "$name.png")
+        val bitmap = instrumentation.uiAutomation.takeScreenshot()
+        if (bitmap != null) {
+            FileOutputStream(outFile).use { out ->
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            }
+            bitmap.recycle()
+        } else {
+            val pfd = instrumentation.uiAutomation.executeShellCommand("screencap -p")
+            ParcelFileDescriptor.AutoCloseInputStream(pfd).use { input ->
+                FileOutputStream(outFile).use { out ->
+                    input.copyTo(out)
+                }
+            }
         }
-        bitmap.recycle()
     }
 
     private fun applyPrefs(
@@ -173,6 +185,11 @@ class VisualScreenshotTest {
             SystemClock.sleep(400L)
         }
         composeRule.waitUntilAtLeastOneExists(hasText("Home"), 5_000L)
+        repeat(2) {
+            composeRule.onAllNodes(hasScrollAction()).onFirst().performTouchInput { swipeDown() }
+            SystemClock.sleep(250L)
+        }
+        composeRule.waitUntilAtLeastOneExists(hasText("Total balance"), 5_000L)
 
         composeRule.onNodeWithContentDescription("Settings").performClick()
         composeRule.waitUntilAtLeastOneExists(hasText("Appearance"), 5_000L)
@@ -183,13 +200,13 @@ class VisualScreenshotTest {
 
         composeRule.onNodeWithText("Version & updates").performScrollTo()
         saveFullWindow("standard_18_settings_scrolled_dark", 700L)
+        composeRule.onNodeWithContentDescription("Purple accent").performScrollTo().performClick()
+        saveFullWindow("standard_19_accent_purple_settings_dark", 700L)
         composeRule.onNodeWithContentDescription("Close").performClick()
         SystemClock.sleep(450L)
+        saveFullWindow("standard_19b_accent_purple_home_dark", 750L)
 
-        applyPrefs(appearance = AppearanceMode.DARK, accent = AccentOption.PURPLE, glass = GlassRenderMode.AUTO)
-        saveFullWindow("standard_19_accent_purple_home_dark", 750L)
-
-        composeRule.onNodeWithContentDescription("People").performClick()
+        composeRule.onNodeWithContentDescription("People", useUnmergedTree = true).performClick()
         composeRule.waitUntilAtLeastOneExists(hasText("Friend A"), 5_000L)
         saveFullWindow("standard_22_people_screen_dark", 750L)
     }
@@ -227,6 +244,11 @@ class VisualScreenshotTest {
             SystemClock.sleep(400L)
         }
         composeRule.waitUntilAtLeastOneExists(hasText("Home"), 5_000L)
+        repeat(2) {
+            composeRule.onAllNodes(hasScrollAction()).onFirst().performTouchInput { swipeDown() }
+            SystemClock.sleep(250L)
+        }
+        composeRule.waitUntilAtLeastOneExists(hasText("Total balance"), 5_000L)
         composeRule.onNodeWithContentDescription("Settings").performClick()
         composeRule.waitUntilAtLeastOneExists(hasText("Appearance"), 5_000L)
         saveFullWindow("compact_settings_appearance_dark", 750L)
@@ -257,7 +279,7 @@ class VisualScreenshotTest {
         applyPrefs(appearance = AppearanceMode.DARK)
         saveFullWindow("tablet_home_populated_dark", 750L)
 
-        composeRule.onNodeWithContentDescription("People").performClick()
+        composeRule.onNodeWithContentDescription("People", useUnmergedTree = true).performClick()
         composeRule.waitUntilAtLeastOneExists(hasText("Friend A"), 5_000L)
         saveFullWindow("tablet_people_two_pane_dark", 750L)
 

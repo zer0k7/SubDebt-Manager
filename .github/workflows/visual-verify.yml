@@ -123,8 +123,8 @@ jobs:
           - id: large
             api: 34
             profile: pixel_6
-            wm_size: 1440x3120
-            wm_density: 560
+            wm_size: 1080x2400
+            wm_density: 360
             rotation: "0"
           - id: tablet
             api: 34

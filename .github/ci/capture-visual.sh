@@ -9,12 +9,14 @@ ROTATION="${4:-0}"
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
+adb shell settings put global anr_show_background 0
 adb shell settings put secure show_ime_with_hard_keyboard 1
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation "$ROTATION"
 adb shell wm size "$WM_SIZE"
 adb shell wm density "$WM_DENSITY"
-sleep 2
+sleep 3
+adb shell input keyevent 4 || true
 
 DEBUG_APK="$(find visual-apks -type f -name 'app-debug.apk' | head -n 1)"
 TEST_APK="$(find visual-apks -type f -name 'app-debug-androidTest.apk' | head -n 1)"

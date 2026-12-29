@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -65,10 +66,11 @@ fun OnboardingScreen(
         Column(
             modifier =
                 Modifier
-                    .fillMaxSize()
-                    .systemBarsPadding()
+                    .fillMaxHeight()
                     .align(Alignment.TopCenter)
                     .widthIn(max = 560.dp)
+                    .fillMaxWidth()
+                    .systemBarsPadding()
                     .padding(horizontal = 20.dp),
         ) {
             Row(
