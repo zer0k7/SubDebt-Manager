@@ -1,10 +1,21 @@
 name: Visual Verification Screenshots
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "native/android/app/src/main/java/**"
+      - "native/android/app/src/main/res/**"
+      - "native/android/app/src/androidTest/**"
+      - ".github/workflows/visual-verify.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: visual-verify-${{ github.ref }}
+  cancel-in-progress: true
 
 defaults:
   run:
