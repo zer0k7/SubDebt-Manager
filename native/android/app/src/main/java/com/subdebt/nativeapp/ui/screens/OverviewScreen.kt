@@ -34,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.subdebt.nativeapp.data.DomainFinancialEvent
 import com.subdebt.nativeapp.data.DomainPlanRecord
@@ -149,7 +150,12 @@ fun OverviewScreen(
                 }
             }
             Column(
-                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = bottomPad),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .testTag("home_scroll")
+                        .verticalScroll(rememberScrollState())
+                        .padding(bottom = bottomPad),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {

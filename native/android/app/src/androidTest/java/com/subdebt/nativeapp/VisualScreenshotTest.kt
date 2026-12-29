@@ -5,8 +5,10 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -16,7 +18,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -104,7 +105,7 @@ class VisualScreenshotTest {
                 applyPrefs(appearance = AppearanceMode.LIGHT)
             }
 
-            composeRule.onNodeWithText("Skip").performClick()
+            composeRule.onNodeWithText("Skip").assertIsDisplayed().performClick()
             composeRule.waitUntilAtLeastOneExists(hasText("Start your ledger"), 10_000L)
             saveFullWindow("${profile}_03_home_empty_light", 800L)
 
@@ -158,42 +159,33 @@ class VisualScreenshotTest {
         saveFullWindow("standard_11_home_populated_lightweight_dark", 750L)
 
         applyPrefs(appearance = AppearanceMode.LIGHT, accent = AccentOption.TEAL, glass = GlassRenderMode.AUTO)
-        composeRule.onAllNodes(hasScrollAction()).onFirst().performTouchInput { swipeUp() }
+        composeRule.onNode(hasTestTag("home_scroll")).performTouchInput { swipeUp() }
         saveFullWindow("standard_12_home_scrolled_behind_dock_light", 750L)
         applyPrefs(appearance = AppearanceMode.DARK)
         saveFullWindow("standard_13_home_scrolled_behind_dock_dark", 750L)
 
         applyPrefs(appearance = AppearanceMode.LIGHT)
-        composeRule.onNodeWithContentDescription("Add entry").performClick()
+        composeRule.onNodeWithContentDescription("Add entry").assertIsDisplayed().performClick()
         composeRule.waitUntilAtLeastOneExists(hasText("Add to ledger"), 5_000L)
         saveFullWindow("standard_14_quick_add_light", 700L)
         applyPrefs(appearance = AppearanceMode.DARK)
         saveFullWindow("standard_15_quick_add_dark", 700L)
 
-        composeRule.onNodeWithText("Expense").performClick()
+        composeRule
+            .onNodeWithText("Expense")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
         composeRule.waitUntilAtLeastOneExists(hasText("Amount (INR)"), 5_000L)
-        composeRule.onNodeWithText("Amount (INR)").performClick()
+        composeRule.onNodeWithText("Amount (INR)").assertIsDisplayed().performClick()
         saveFullWindow("standard_20_keyboard_expense_form_dark", 1000L)
         applyPrefs(appearance = AppearanceMode.LIGHT)
         saveFullWindow("standard_21_keyboard_expense_form_light", 850L)
 
-        InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(
-            android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK,
-        )
-        SystemClock.sleep(400L)
-        if (composeRule.onAllNodesWithText("Cancel").fetchSemanticsNodes().isNotEmpty()) {
-            composeRule.onNodeWithText("Cancel").performClick()
-            SystemClock.sleep(400L)
-        }
-        composeRule.waitUntilAtLeastOneExists(hasText("Home"), 5_000L)
-        repeat(2) {
-            composeRule.onAllNodes(hasScrollAction()).onFirst().performTouchInput { swipeDown() }
-            SystemClock.sleep(250L)
-        }
-        composeRule.waitUntilAtLeastOneExists(hasText("Total balance"), 5_000L)
+        closeEditor()
+        composeRule.onNodeWithText("Total balance").performScrollTo().assertIsDisplayed()
 
-        composeRule.onNodeWithContentDescription("Settings").performClick()
-        composeRule.waitUntilAtLeastOneExists(hasText("Appearance"), 5_000L)
+        openSettings()
         applyPrefs(appearance = AppearanceMode.LIGHT, accent = AccentOption.TEAL, glass = GlassRenderMode.AUTO)
         saveFullWindow("standard_16_settings_appearance_light", 750L)
         applyPrefs(appearance = AppearanceMode.DARK)
@@ -201,15 +193,44 @@ class VisualScreenshotTest {
 
         composeRule.onNodeWithText("Version & updates").performScrollTo()
         saveFullWindow("standard_18_settings_scrolled_dark", 700L)
-        dismissSheetOrBack()
-        SystemClock.sleep(450L)
-
-        applyPrefs(appearance = AppearanceMode.DARK, accent = AccentOption.PURPLE, glass = GlassRenderMode.AUTO)
+        val purple = composeRule.onNodeWithContentDescription("Purple accent")
+        purple.performScrollTo().assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        saveFullWindow("standard_19_accent_purple_settings_dark", 750L)
+        purple.assertIsSelected()
+        closeSettings()
         saveFullWindow("standard_19_accent_purple_home_dark", 750L)
 
         composeRule.onNodeWithContentDescription("People", useUnmergedTree = true).performClick()
         composeRule.waitUntilAtLeastOneExists(hasText("Friend A"), 5_000L)
         saveFullWindow("standard_22_people_screen_dark", 750L)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    private fun openSettings() {
+        composeRule.onNodeWithContentDescription("Settings").assertIsDisplayed().performClick()
+        composeRule.waitUntilAtLeastOneExists(hasText("Appearance"), 5_000L)
+        composeRule.onNodeWithText("Appearance").assertIsDisplayed()
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    private fun closeSettings() {
+        composeRule.onNodeWithContentDescription("Close").assertIsDisplayed().performClick()
+        composeRule.waitUntilAtLeastOneExists(hasText("Total balance"), 5_000L)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    private fun closeEditor() {
+        InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(
+            android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK,
+        )
+        SystemClock.sleep(400L)
+        if (composeRule.onAllNodesWithText("Cancel").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithText("Cancel").assertIsDisplayed().performClick()
+            SystemClock.sleep(400L)
+        }
+        composeRule.waitUntilAtLeastOneExists(hasText("Home"), 5_000L)
+        composeRule.onNodeWithText("Amount (INR)").assertDoesNotExist()
     }
 
     private fun dismissSheetOrBack() {
@@ -229,40 +250,33 @@ class VisualScreenshotTest {
         applyPrefs(appearance = AppearanceMode.DARK)
         saveFullWindow("compact_home_populated_dark", 750L)
 
-        composeRule.onAllNodes(hasScrollAction()).onFirst().performTouchInput { swipeUp() }
+        composeRule.onNode(hasTestTag("home_scroll")).performTouchInput { swipeUp() }
         saveFullWindow("compact_home_scrolled_behind_dock_dark", 750L)
 
-        if (composeRule.onAllNodes(hasText("More")).fetchSemanticsNodes().isNotEmpty()) {
-            applyPrefs(appearance = AppearanceMode.LIGHT)
-            composeRule.onNodeWithContentDescription("More destinations").performClick()
-            composeRule.waitUntilAtLeastOneExists(hasText("Protected Wallet"), 5_000L)
-            saveFullWindow("compact_more_sheet_light", 700L)
-            dismissSheetOrBack()
-            SystemClock.sleep(450L)
-        }
+        applyPrefs(appearance = AppearanceMode.LIGHT)
+        composeRule.onNodeWithContentDescription("More destinations").assertIsDisplayed().performClick()
+        composeRule.waitUntilAtLeastOneExists(hasText("Protected Wallet"), 5_000L)
+        saveFullWindow("compact_more_sheet_light", 700L)
+        dismissSheetOrBack()
+        SystemClock.sleep(450L)
 
         applyPrefs(appearance = AppearanceMode.DARK)
-        composeRule.onNodeWithContentDescription("Add entry").performClick()
+        composeRule.onNodeWithContentDescription("Add entry").assertIsDisplayed().performClick()
         composeRule.waitUntilAtLeastOneExists(hasText("Add to ledger"), 5_000L)
         saveFullWindow("compact_quick_add_dark", 700L)
 
-        composeRule.onNodeWithText("Expense").performClick()
+        composeRule
+            .onNodeWithText("Expense")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
         composeRule.waitUntilAtLeastOneExists(hasText("Amount (INR)"), 5_000L)
-        composeRule.onNodeWithText("Amount (INR)").performClick()
+        composeRule.onNodeWithText("Amount (INR)").assertIsDisplayed().performClick()
         saveFullWindow("compact_keyboard_expense_form_dark", 1000L)
 
-        if (composeRule.onAllNodesWithText("Cancel").fetchSemanticsNodes().isNotEmpty()) {
-            composeRule.onNodeWithText("Cancel").performClick()
-            SystemClock.sleep(400L)
-        }
-        composeRule.waitUntilAtLeastOneExists(hasText("Home"), 5_000L)
-        repeat(2) {
-            composeRule.onAllNodes(hasScrollAction()).onFirst().performTouchInput { swipeDown() }
-            SystemClock.sleep(250L)
-        }
-        composeRule.waitUntilAtLeastOneExists(hasText("Total balance"), 5_000L)
-        composeRule.onNodeWithContentDescription("Settings").performClick()
-        composeRule.waitUntilAtLeastOneExists(hasText("Appearance"), 5_000L)
+        closeEditor()
+        composeRule.onNodeWithText("Total balance").performScrollTo().assertIsDisplayed()
+        openSettings()
         saveFullWindow("compact_settings_appearance_dark", 750L)
     }
 
@@ -272,15 +286,13 @@ class VisualScreenshotTest {
         applyPrefs(appearance = AppearanceMode.AMOLED)
         saveFullWindow("large_home_populated_amoled", 750L)
 
-        composeRule.onNodeWithContentDescription("Settings").performClick()
-        composeRule.waitUntilAtLeastOneExists(hasText("Appearance"), 5_000L)
+        openSettings()
         applyPrefs(appearance = AppearanceMode.DARK)
         saveFullWindow("large_settings_appearance_dark", 750L)
-        dismissSheetOrBack()
-        SystemClock.sleep(450L)
+        closeSettings()
 
         applyPrefs(appearance = AppearanceMode.LIGHT)
-        composeRule.onNodeWithContentDescription("Add entry").performClick()
+        composeRule.onNodeWithContentDescription("Add entry").assertIsDisplayed().performClick()
         composeRule.waitUntilAtLeastOneExists(hasText("Add to ledger"), 5_000L)
         saveFullWindow("large_quick_add_light", 700L)
     }
@@ -296,8 +308,7 @@ class VisualScreenshotTest {
         saveFullWindow("tablet_people_two_pane_dark", 750L)
 
         applyPrefs(appearance = AppearanceMode.LIGHT)
-        composeRule.onNodeWithContentDescription("Settings").performClick()
-        composeRule.waitUntilAtLeastOneExists(hasText("Appearance"), 5_000L)
+        openSettings()
         saveFullWindow("tablet_settings_appearance_light", 750L)
     }
 }
