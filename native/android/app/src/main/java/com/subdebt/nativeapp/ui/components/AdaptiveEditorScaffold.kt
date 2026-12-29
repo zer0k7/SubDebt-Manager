@@ -17,11 +17,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import com.subdebt.nativeapp.ui.adaptive.AdaptiveLayoutSpec
 import com.subdebt.nativeapp.ui.adaptive.LocalAdaptiveSpec
 import com.subdebt.nativeapp.ui.adaptive.singlePanePadding
@@ -61,6 +65,13 @@ internal fun EditorWindow(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
+        val view = LocalView.current
+        SideEffect {
+            val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
+            val insets = WindowCompat.getInsetsController(window, view)
+            insets.isAppearanceLightStatusBars = !palette.isDark
+            insets.isAppearanceLightNavigationBars = !palette.isDark
+        }
         Box(
             Modifier
                 .fillMaxSize()

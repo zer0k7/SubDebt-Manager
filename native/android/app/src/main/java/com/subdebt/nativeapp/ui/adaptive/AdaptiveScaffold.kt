@@ -47,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -203,8 +204,14 @@ fun AdaptiveAppScaffold(
                         Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
-                            .height(navBottom)
-                            .background(palette.background.copy(alpha = 0.94f)),
+                            .height(navBottom + if (imeVisible) 0.dp else metrics.bottomBarReserved)
+                            .background(
+                                Brush.verticalGradient(
+                                    0f to palette.background.copy(alpha = 0f),
+                                    0.32f to palette.background.copy(alpha = 0.65f),
+                                    0.72f to palette.background,
+                                ),
+                            ),
                     )
                     AnimatedVisibility(
                         visible = !imeVisible,

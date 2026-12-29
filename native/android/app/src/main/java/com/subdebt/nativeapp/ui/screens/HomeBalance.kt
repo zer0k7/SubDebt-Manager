@@ -55,7 +55,7 @@ internal fun HomeBalance(
             Text(format(snapshot.totalFundsMinor, currency), style = SubDebtType.displayAmount, color = palette.textPrimary)
         }
         HorizontalDivider(Modifier.padding(horizontal = inset), color = palette.divider)
-        AdaptiveGroup(columns = if (showMonth) 2 else 1, minCell = 154.dp, gap = 0.dp) {
+        AdaptiveGroup(columns = if (showMonth) 2 else 1, minCell = 140.dp, gap = 0.dp) {
             BalanceMetric(
                 "Spent today",
                 format(todaySpent, currency),

@@ -62,7 +62,7 @@ internal fun AppearancePreviews(
     val dynamic = preferences.accentOption == AccentOption.DYNAMIC
     val darkAccent = if (dynamic) systemAccent(true) else null
     val lightAccent = if (dynamic) systemAccent(false) else null
-    AdaptiveGroup(columns = 4, minCell = 72.dp, modifier = Modifier.selectableGroup()) {
+    AdaptiveGroup(columns = 4, minCell = 66.dp, modifier = Modifier.selectableGroup()) {
         AppearanceMode.entries.forEach { mode ->
             val selected = preferences.appearanceMode == mode
             val dark = mode == AppearanceMode.DARK || mode == AppearanceMode.AMOLED || (mode == AppearanceMode.SYSTEM && systemDark)

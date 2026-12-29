@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,13 +30,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.subdebt.nativeapp.R
 import com.subdebt.nativeapp.data.OfficialLinks
@@ -66,6 +65,7 @@ fun TelegramHomeUpdateCard(
     var fallbackMessage by remember { mutableStateOf<String?>(null) }
     val noHandlerMsg = stringResource(R.string.telegram_no_handler)
     val copiedMsg = stringResource(R.string.telegram_copied)
+    val joinLabel = stringResource(R.string.telegram_join_action)
     val dismissDesc = stringResource(R.string.telegram_dismiss)
 
     val triggerOpen: () -> Unit = {
@@ -80,7 +80,11 @@ fun TelegramHomeUpdateCard(
 
     GroupedSection {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(onClickLabel = joinLabel, onClick = triggerOpen)
+                    .padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
@@ -92,7 +96,7 @@ fun TelegramHomeUpdateCard(
                     modifier =
                         Modifier
                             .size(38.dp)
-                            .background(Color(0x1A229ED9), RoundedCornerShape(10.dp)),
+                            .background(palette.surfaceSubtle, RoundedCornerShape(10.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Image(
@@ -106,15 +110,16 @@ fun TelegramHomeUpdateCard(
                         stringResource(R.string.telegram_card_title),
                         style = MaterialTheme.typography.titleMedium,
                         color = palette.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        "${stringResource(R.string.telegram_card_subtitle)} · ${OfficialLinks.TELEGRAM_HANDLE}",
+                        stringResource(R.string.telegram_card_subtitle),
                         style = MaterialTheme.typography.labelSmall,
                         color = palette.textSecondary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        OfficialLinks.TELEGRAM_HANDLE,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = palette.accent,
                     )
                 }
                 IconButton(
@@ -143,18 +148,6 @@ fun TelegramHomeUpdateCard(
                     variant = SubDebtButtonVariant.TONAL,
                     modifier = Modifier.fillMaxWidth(),
                 )
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    SubDebtButton(
-                        text = stringResource(R.string.telegram_join_action),
-                        onClick = triggerOpen,
-                        variant = SubDebtButtonVariant.TONAL,
-                    )
-                }
             }
         }
     }

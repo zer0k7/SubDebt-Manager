@@ -116,7 +116,7 @@ fun OnboardingScreen(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Every rupee, clear and private.",
+                        text = "Every rupee,\nclear and private.",
                         style = MaterialTheme.typography.headlineLarge,
                         color = palette.textPrimary,
                     )
@@ -155,7 +155,7 @@ fun OnboardingScreen(
                         Box(Modifier.weight(1f).fillMaxHeight().background(palette.textPrimary))
                         Box(Modifier.weight(2f).fillMaxHeight().background(palette.receivable))
                     }
-                    AdaptiveGroup(columns = 2, minCell = 120.dp, gap = 12.dp) {
+                    AdaptiveGroup(columns = 2, minCell = 108.dp, gap = 12.dp) {
                         OnboardingMiniStat("Your share", "₹300", palette.textPrimary, Modifier.weight(1f))
                         OnboardingMiniStat("To collect", "₹600", palette.receivable, Modifier.weight(1f))
                     }

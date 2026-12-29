@@ -53,6 +53,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.subdebt.nativeapp.state.AppDestination
@@ -170,7 +171,14 @@ internal fun FloatingDockContent(
                 destinations
             }
         val fontScale = LocalDensity.current.fontScale
-        val labels = tabWidth >= 61.dp * fontScale && fontScale <= 1.25f
+        val measure = rememberTextMeasurer()
+        val style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold)
+        val width = with(LocalDensity.current) { (tabWidth - 4.dp).roundToPx() }
+        val labels =
+            fontScale <= 1.25f &&
+                visible.all { item ->
+                    measure.measure(item?.label ?: "More", style = style, maxLines = 1).size.width <= width
+                }
         Row(Modifier.fillMaxSize().selectableGroup()) {
             visible.forEachIndexed { index, destination ->
                 val selected = index == activeIndex

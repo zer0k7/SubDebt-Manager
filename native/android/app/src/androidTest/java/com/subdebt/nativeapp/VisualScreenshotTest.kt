@@ -6,6 +6,7 @@ import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -177,8 +178,12 @@ class VisualScreenshotTest {
             .assertIsDisplayed()
             .performClick()
         composeRule.waitUntilAtLeastOneExists(hasText("Amount (INR)"), 5_000L)
-        composeRule.onNodeWithText("Amount (INR)").assertIsDisplayed().performClick()
-        saveFullWindow("standard_20_keyboard_expense_form_dark", 1000L)
+        composeRule
+            .onNodeWithText("Amount (INR)")
+            .assertIsDisplayed()
+            .performClick()
+            .assertIsFocused()
+        saveFullWindow("standard_20_keyboard_expense_form_dark", 3_000L)
         applyPrefs(appearance = AppearanceMode.LIGHT)
         saveFullWindow("standard_21_keyboard_expense_form_light", 850L)
 
@@ -196,6 +201,7 @@ class VisualScreenshotTest {
         val purple = composeRule.onNodeWithContentDescription("Purple accent")
         purple.performScrollTo().assertIsDisplayed().performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithText("Appearance").performScrollTo()
         saveFullWindow("standard_19_accent_purple_settings_dark", 750L)
         purple.assertIsSelected()
         closeSettings()
@@ -271,8 +277,12 @@ class VisualScreenshotTest {
             .assertIsDisplayed()
             .performClick()
         composeRule.waitUntilAtLeastOneExists(hasText("Amount (INR)"), 5_000L)
-        composeRule.onNodeWithText("Amount (INR)").assertIsDisplayed().performClick()
-        saveFullWindow("compact_keyboard_expense_form_dark", 1000L)
+        composeRule
+            .onNodeWithText("Amount (INR)")
+            .assertIsDisplayed()
+            .performClick()
+            .assertIsFocused()
+        saveFullWindow("compact_keyboard_expense_form_dark", 3_000L)
 
         closeEditor()
         composeRule.onNodeWithText("Total balance").performScrollTo().assertIsDisplayed()

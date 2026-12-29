@@ -180,7 +180,7 @@ fun OverviewScreen(
                         onOpenSpentToday,
                         onOpenMonthSpend,
                     )
-                    AdaptiveGroup(columns = 4, minCell = 72.dp, gap = 4.dp) {
+                    AdaptiveGroup(columns = 4, minCell = 68.dp, gap = 4.dp) {
                         HomeQuickAction("Accounts", Icons.Outlined.AccountBalanceWallet, onOpenAccounts, Modifier.weight(1f))
                         HomeQuickAction("People", Icons.Outlined.People, onOpenPeople, Modifier.weight(1f))
                         HomeQuickAction("Tools", Icons.Outlined.Calculate, onOpenTools, Modifier.weight(1f))
