@@ -17,6 +17,7 @@ enum class AppearanceMode(
     SYSTEM("system", "System"),
     LIGHT("light", "Light"),
     DARK("dark", "Dark"),
+    AMOLED("amoled", "AMOLED"),
     ;
 
     companion object {
@@ -28,9 +29,15 @@ enum class AccentOption(
     val key: String,
     val label: String,
 ) {
-    TEAL("teal", "Teal"),
+    DYNAMIC("dynamic", "System"),
+    TEAL("teal", "SubDebt"),
+    BLUE("blue", "Blue"),
     INDIGO("indigo", "Indigo"),
-    SLATE("slate", "Slate"),
+    EMERALD("emerald", "Emerald"),
+    PURPLE("purple", "Purple"),
+    ORANGE("orange", "Orange"),
+    ROSE("rose", "Rose"),
+    SLATE("slate", "Neutral"),
     AMBER("amber", "Amber"),
     ;
 

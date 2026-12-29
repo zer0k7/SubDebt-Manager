@@ -11,9 +11,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
@@ -31,6 +33,7 @@ fun GlassSurface(
     modifier: Modifier = Modifier,
     role: GlassSurfaceRole = GlassSurfaceRole.FLOATING_CONTROL,
     shape: Shape = RoundedCornerShape(SubDebtThemeDefaults.metrics.radiusLarge),
+    shadowElevation: Dp = if (role == GlassSurfaceRole.FLOATING_CONTROL) 10.dp else 2.dp,
     treatmentOverride: EffectiveGlassTreatment? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -49,12 +52,25 @@ fun GlassSurface(
         )
     val resolved = treatmentOverride ?: decision.treatment
     val rimBrush =
-        remember(palette.glassHighlightStart, palette.glassHighlightEnd) {
-            Brush.linearGradient(listOf(palette.glassHighlightStart, palette.glassHighlightEnd))
+        remember(palette.glassHighlightStart, palette.glassHighlightMid, palette.glassHighlightEnd) {
+            Brush.linearGradient(
+                listOf(palette.glassHighlightStart, palette.glassHighlightMid, palette.glassHighlightEnd),
+            )
         }
     val innerBrush =
         remember(palette.glassInnerTop, palette.glassInnerBottom) {
             Brush.verticalGradient(listOf(palette.glassInnerTop, palette.glassInnerBottom))
+        }
+    val shadowMod =
+        if (shadowElevation > 0.dp && !palette.isAmoled) {
+            Modifier.shadow(
+                elevation = shadowElevation,
+                shape = shape,
+                ambientColor = palette.glassShadow,
+                spotColor = palette.glassShadow,
+            )
+        } else {
+            Modifier
         }
 
     when {
@@ -64,6 +80,7 @@ fun GlassSurface(
             Box(
                 modifier =
                     modifier
+                        .then(shadowMod)
                         .drawBackdrop(
                             backdrop = backdrop,
                             shape = { shape },
@@ -85,9 +102,11 @@ fun GlassSurface(
             Box(
                 modifier =
                     modifier
+                        .then(shadowMod)
                         .clip(shape)
                         .background(palette.glassFallback, shape)
                         .background(innerBrush, shape)
+                        .border(BorderStroke(0.75.dp, palette.glassBorder), shape)
                         .border(BorderStroke(1.dp, rimBrush), shape),
                 content = content,
             )
@@ -98,7 +117,7 @@ fun GlassSurface(
                     modifier
                         .clip(shape)
                         .background(palette.surface, shape)
-                        .border(BorderStroke(1.dp, palette.divider), shape),
+                        .border(BorderStroke(0.75.dp, palette.divider), shape),
                 content = content,
             )
         }

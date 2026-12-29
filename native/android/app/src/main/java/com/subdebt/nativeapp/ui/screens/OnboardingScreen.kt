@@ -1,6 +1,6 @@
 package com.subdebt.nativeapp.ui.screens
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -8,28 +8,41 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.People
+import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.subdebt.nativeapp.data.OnboardingGoal
-import com.subdebt.nativeapp.ui.components.BadgeTone
-import com.subdebt.nativeapp.ui.components.DirectionBadge
+import com.subdebt.nativeapp.ui.components.AmbientBackdrop
+import com.subdebt.nativeapp.ui.components.GroupedSection
+import com.subdebt.nativeapp.ui.components.HeroCardSurface
 import com.subdebt.nativeapp.ui.components.SubDebtBrandMark
 import com.subdebt.nativeapp.ui.components.SubDebtButton
 import com.subdebt.nativeapp.ui.components.SubDebtButtonVariant
@@ -47,25 +60,19 @@ fun OnboardingScreen(
     val palette = SubDebtThemeDefaults.palette
     val metrics = SubDebtThemeDefaults.metrics
 
-    Box(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .background(palette.background)
-                .systemBarsPadding(),
-        contentAlignment = Alignment.Center,
-    ) {
+    Box(modifier = Modifier.fillMaxSize().background(palette.background)) {
+        AmbientBackdrop(intensity = 1.2f)
         Column(
             modifier =
                 Modifier
                     .fillMaxSize()
+                    .systemBarsPadding()
+                    .align(Alignment.TopCenter)
                     .widthIn(max = 560.dp)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                    .padding(horizontal = 20.dp),
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -73,7 +80,7 @@ fun OnboardingScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    SubDebtBrandMark(size = 36.dp)
+                    SubDebtBrandMark(size = 34.dp)
                     Text(
                         text = "SubDebt",
                         style = MaterialTheme.typography.titleLarge,
@@ -84,104 +91,211 @@ fun OnboardingScreen(
                     onClick = onSkip,
                     modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget),
                 ) {
-                    Text("Skip", color = palette.textSecondary)
+                    Text("Skip", style = MaterialTheme.typography.labelLarge, color = palette.textSecondary)
                 }
             }
-
-            Text(
-                text = "Offline money ledger for INR",
-                style = MaterialTheme.typography.headlineMedium,
-                color = palette.textPrimary,
-            )
-            Text(
-                text = "Stored only on this device. No account, no sync, and no bank connection required.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = palette.textSecondary,
-            )
 
             Column(
                 modifier =
                     Modifier
-                        .fillMaxWidth()
-                        .background(palette.surface, RoundedCornerShape(metrics.radiusMedium))
-                        .border(BorderStroke(1.dp, palette.divider), RoundedCornerShape(metrics.radiusMedium))
-                        .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                DirectionBadge(label = "Example preview", tone = BadgeTone.NEUTRAL)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("Shared dinner", style = MaterialTheme.typography.bodyLarge, color = palette.textPrimary)
-                    Text("₹900", style = SubDebtType.rowAmount, color = palette.textPrimary)
-                }
-                Text(
-                    text = "Your spending ₹300 · Two people owe ₹300 each. Numbers start empty until you add your own.",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = palette.textTertiary,
-                )
-            }
-
-            Text(
-                text = "What would you like to start with?",
-                style = MaterialTheme.typography.titleMedium,
-                color = palette.textPrimary,
-            )
-
-            OnboardingGoal.entries.forEach { goal ->
-                val selected = selectedGoal == goal
-                val shape = RoundedCornerShape(metrics.radiusMedium)
-                Column(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(shape)
-                            .background(if (selected) palette.accentSoft else palette.surface, shape)
-                            .border(
-                                BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) palette.accent else palette.divider),
-                                shape,
-                            ).clickable { onSelectGoal(goal) }
-                            .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = goal.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = if (selected) palette.accent else palette.textPrimary,
+                        text = "Every rupee,\nclear and private.",
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = palette.textPrimary,
                     )
                     Text(
-                        text = goal.description,
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = "Track balances, splits, bills, and people offline on your phone.",
+                        style = MaterialTheme.typography.bodyLarge,
                         color = palette.textSecondary,
                     )
                 }
+
+                HeroCardSurface(verticalSpacing = 12.dp) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column {
+                            Text(
+                                text = "EXAMPLE SPLIT",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.accent,
+                            )
+                            Text(
+                                text = "Dinner with friends",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = palette.textPrimary,
+                            )
+                        }
+                        Text(
+                            text = "₹900",
+                            style = SubDebtType.summaryAmount,
+                            color = palette.textPrimary,
+                        )
+                    }
+                    HorizontalDivider(color = palette.divider, thickness = 0.75.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        OnboardingMiniStat("Your share", "₹300", palette.textPrimary, Modifier.weight(1f))
+                        OnboardingMiniStat("To collect", "₹600", palette.receivable, Modifier.weight(1f))
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    TrustChip(Icons.Outlined.CloudOff, "Works offline", Modifier.weight(1f))
+                    TrustChip(Icons.Outlined.Lock, "Local only", Modifier.weight(1f))
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Start with what matters most",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = palette.textPrimary,
+                    )
+                    GroupedSection {
+                        OnboardingGoal.entries.forEachIndexed { index, goal ->
+                            val selected = selectedGoal == goal
+                            val bg by animateColorAsState(
+                                targetValue = if (selected) palette.accentSoft else Color.Transparent,
+                                label = "goal_bg",
+                            )
+                            val icon =
+                                when (index) {
+                                    0 -> Icons.Outlined.AccountBalanceWallet
+                                    1 -> Icons.Outlined.People
+                                    else -> Icons.Outlined.ReceiptLong
+                                }
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .background(bg)
+                                        .clickable { onSelectGoal(goal) }
+                                        .padding(horizontal = 14.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = if (selected) palette.accent else palette.textSecondary,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = goal.title,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                        color = palette.textPrimary,
+                                    )
+                                    Text(
+                                        text = goal.description,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = palette.textSecondary,
+                                    )
+                                }
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .size(22.dp)
+                                            .clip(CircleShape)
+                                            .background(if (selected) palette.accent else Color.Transparent)
+                                            .border(
+                                                width = 1.5.dp,
+                                                color = if (selected) palette.accent else palette.divider,
+                                                shape = CircleShape,
+                                            ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (selected) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Check,
+                                            contentDescription = null,
+                                            tint = palette.onAccent,
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            if (index < OnboardingGoal.entries.lastIndex) {
+                                HorizontalDivider(
+                                    color = palette.divider,
+                                    thickness = 0.75.dp,
+                                    modifier = Modifier.padding(start = 48.dp),
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 SubDebtButton(
-                    text = "Skip for now",
-                    onClick = onSkip,
-                    variant = SubDebtButtonVariant.SECONDARY,
-                    modifier = Modifier.weight(1f),
+                    text = if (selectedGoal != null) "Get started" else "Open ledger",
+                    onClick = onContinue,
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 SubDebtButton(
-                    text = if (selectedGoal != null) "Start" else "Open ledger",
-                    onClick = onContinue,
-                    modifier = Modifier.weight(1.4f),
+                    text = "Restore a backup",
+                    onClick = onRestoreBackup,
+                    variant = SubDebtButtonVariant.TEXT,
                 )
             }
-            SubDebtButton(
-                text = "Restore backup",
-                onClick = onRestoreBackup,
-                variant = SubDebtButtonVariant.SECONDARY,
-                modifier = Modifier.fillMaxWidth(),
-            )
         }
+    }
+}
+
+@Composable
+private fun OnboardingMiniStat(
+    label: String,
+    value: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    val palette = SubDebtThemeDefaults.palette
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = palette.textTertiary)
+        Text(value, style = SubDebtType.rowAmount, color = color)
+    }
+}
+
+@Composable
+private fun TrustChip(
+    icon: ImageVector,
+    label: String,
+    modifier: Modifier = Modifier,
+) {
+    val palette = SubDebtThemeDefaults.palette
+    Row(
+        modifier = modifier.padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = palette.accent,
+            modifier = Modifier.size(16.dp),
+        )
+        Text(label, style = MaterialTheme.typography.labelMedium, color = palette.textSecondary)
     }
 }

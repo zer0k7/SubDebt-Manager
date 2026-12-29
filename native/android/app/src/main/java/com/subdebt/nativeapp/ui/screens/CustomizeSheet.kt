@@ -1,6 +1,10 @@
 package com.subdebt.nativeapp.ui.screens
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -8,18 +12,31 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FilterChip
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Campaign
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.CloudDone
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Replay
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.subdebt.nativeapp.BuildConfig
@@ -31,13 +48,11 @@ import com.subdebt.nativeapp.data.GlassRenderMode
 import com.subdebt.nativeapp.data.OfficialLinks
 import com.subdebt.nativeapp.data.RowDensity
 import com.subdebt.nativeapp.ui.components.BottomSheetScaffold
-import com.subdebt.nativeapp.ui.components.GlassSurface
-import com.subdebt.nativeapp.ui.components.SubDebtButton
-import com.subdebt.nativeapp.ui.components.SubDebtButtonVariant
+import com.subdebt.nativeapp.ui.components.GroupedSection
+import com.subdebt.nativeapp.ui.components.SectionHeader
+import com.subdebt.nativeapp.ui.components.SettingsRow
 import com.subdebt.nativeapp.ui.components.TelegramLinkLauncher
-import com.subdebt.nativeapp.ui.theme.GlassSurfaceRole
 import com.subdebt.nativeapp.ui.theme.SubDebtThemeDefaults
-import com.subdebt.nativeapp.ui.theme.SubDebtType
 
 @Composable
 fun CustomizeSheet(
@@ -65,210 +80,173 @@ fun CustomizeSheet(
     val metrics = SubDebtThemeDefaults.metrics
     val context = LocalContext.current
 
-    BottomSheetScaffold(onDismissRequest = onDismiss) {
-        Text(
-            text = "Customize",
-            style = MaterialTheme.typography.titleLarge,
-            color = palette.textPrimary,
-        )
-        Spacer(modifier = Modifier.height(14.dp))
-
-        Text("Theme", style = MaterialTheme.typography.labelLarge, color = palette.textSecondary)
-        Spacer(modifier = Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AppearanceMode.entries.forEach { mode ->
-                FilterChip(
-                    selected = preferences.appearanceMode == mode,
-                    onClick = { onAppearanceChange(mode) },
-                    label = { Text(mode.label) },
-                    modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget),
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-        Text("Accent", style = MaterialTheme.typography.labelLarge, color = palette.textSecondary)
-        Spacer(modifier = Modifier.height(6.dp))
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(AccentOption.entries, key = { it.key }) { option ->
-                FilterChip(
-                    selected = preferences.accentOption == option,
-                    onClick = { onAccentChange(option) },
-                    label = { Text(option.label) },
-                    modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget),
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-        Text("Row density", style = MaterialTheme.typography.labelLarge, color = palette.textSecondary)
-        Spacer(modifier = Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            RowDensity.entries.forEach { density ->
-                FilterChip(
-                    selected = preferences.rowDensity == density,
-                    onClick = { onDensityChange(density) },
-                    label = { Text(density.label) },
-                    modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget),
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-        Text("Glass style", style = MaterialTheme.typography.labelLarge, color = palette.textSecondary)
-        Spacer(modifier = Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GlassRenderMode.entries.forEach { mode ->
-                FilterChip(
-                    selected = preferences.glassRenderMode == mode,
-                    onClick = { onGlassRenderModeChange(mode) },
-                    label = { Text(mode.label) },
-                    modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget),
-                )
-            }
-        }
-        val activeTreatment = SubDebtThemeDefaults.resolveGlassTreatment(GlassSurfaceRole.FLOATING_CONTROL, hasBackdropSource = false)
-        Text(
-            text = "${preferences.glassRenderMode.summary} Active: ${activeTreatment.label}.",
-            style = MaterialTheme.typography.labelMedium,
-            color = palette.textTertiary,
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        GlassSurface(
-            backdrop = null,
-            role = GlassSurfaceRole.FLOATING_CONTROL,
-            shape = RoundedCornerShape(metrics.radiusMedium),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
+    BottomSheetScaffold(
+        onDismissRequest = onDismiss,
+        header = {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Preview (sample)", style = MaterialTheme.typography.labelMedium, color = palette.textSecondary)
-                Text("₹1,250.00", style = SubDebtType.rowAmount, color = palette.textPrimary)
+                Text("Settings", style = MaterialTheme.typography.titleLarge, color = palette.textPrimary)
+                IconButton(
+                    onClick = onDismiss,
+                    modifier =
+                        Modifier
+                            .defaultMinSize(minWidth = metrics.minTouchTarget, minHeight = metrics.minTouchTarget)
+                            .background(palette.surfaceSubtle, CircleShape),
+                ) {
+                    Icon(Icons.Outlined.Close, contentDescription = "Close", tint = palette.textPrimary)
+                }
             }
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = metrics.minTouchTarget),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text("Reduce motion", style = MaterialTheme.typography.bodyLarge, color = palette.textPrimary)
-            Switch(checked = preferences.reduceMotion, onCheckedChange = onReduceMotionChange)
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-        HorizontalDivider(color = palette.divider)
-        Spacer(modifier = Modifier.height(14.dp))
-        SubDebtButton(
-            text = "Privacy & security",
-            onClick = {
-                onDismiss()
-                onOpenPrivacy()
-            },
-            variant = SubDebtButtonVariant.SECONDARY,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        SubDebtButton(
-            text = "Protected Wallet",
-            onClick = {
-                onDismiss()
-                onOpenWallet()
-            },
-            variant = SubDebtButtonVariant.SECONDARY,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        SubDebtButton(
-            text = "Backups & restore",
-            onClick = {
-                onDismiss()
-                onOpenBackups()
-            },
-            variant = SubDebtButtonVariant.SECONDARY,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        SubDebtButton(
-            text = "Offline reminders",
-            onClick = onOpenReminders,
-            variant = SubDebtButtonVariant.SECONDARY,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        SubDebtButton(
-            text = "Restore hidden Home sections",
-            onClick = onRestoreHomeSections,
-            variant = SubDebtButtonVariant.SECONDARY,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        SubDebtButton(
-            text = "Show introduction again",
-            onClick = onShowIntroAgain,
-            variant = SubDebtButtonVariant.SECONDARY,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Text(
-            text = "Never deletes or resets any local records.",
-            style = MaterialTheme.typography.labelMedium,
-            color = palette.textTertiary,
-        )
-
-        Spacer(modifier = Modifier.height(14.dp))
-        HorizontalDivider(color = palette.divider)
-        Spacer(modifier = Modifier.height(14.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.telegram_about_title), style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
-            SubDebtButton(
-                text = "About & updates (v${BuildConfig.VERSION_NAME})",
-                onClick = {
-                    onDismiss()
-                    onOpenAboutUpdates()
-                },
-                modifier = Modifier.fillMaxWidth(),
+        },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            AppearanceSettingsSection(
+                preferences = preferences,
+                onAppearanceChange = onAppearanceChange,
+                onAccentChange = onAccentChange,
+                onDensityChange = onDensityChange,
+                onReduceMotionChange = onReduceMotionChange,
+                onGlassRenderModeChange = onGlassRenderModeChange,
             )
-            Text(
-                "Community · ${OfficialLinks.TELEGRAM_CHANNEL_NAME} (${OfficialLinks.TELEGRAM_HANDLE})",
-                style = MaterialTheme.typography.labelMedium,
-                color = palette.textSecondary,
-            )
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SubDebtButton(
-                    text = stringResource(R.string.telegram_join_action),
-                    onClick = { if (TelegramLinkLauncher.openChannel(context)) onTelegramOpened() },
-                    variant = SubDebtButtonVariant.SECONDARY,
-                    modifier = Modifier.weight(1.2f),
-                )
-                SubDebtButton(
-                    text = stringResource(R.string.telegram_copy_link),
-                    onClick = { TelegramLinkLauncher.copyLink(context) },
-                    variant = SubDebtButtonVariant.SECONDARY,
-                    modifier = Modifier.weight(1f),
-                )
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionHeader("Privacy & data")
+                GroupedSection {
+                    SettingsRow(
+                        title = "Privacy & lock",
+                        subtitle = "PIN, biometrics, and mask",
+                        icon = Icons.Outlined.Lock,
+                        showDivider = true,
+                        onClick = {
+                            onDismiss()
+                            onOpenPrivacy()
+                        },
+                    )
+                    SettingsRow(
+                        title = "Protected Wallet",
+                        subtitle = "Cards and private notes",
+                        icon = Icons.Outlined.Shield,
+                        showDivider = true,
+                        onClick = {
+                            onDismiss()
+                            onOpenWallet()
+                        },
+                    )
+                    SettingsRow(
+                        title = "Backups & restore",
+                        subtitle = "Local, folder, and Google Drive",
+                        icon = Icons.Outlined.CloudDone,
+                        showDivider = true,
+                        onClick = {
+                            onDismiss()
+                            onOpenBackups()
+                        },
+                    )
+                    SettingsRow(
+                        title = "Offline reminders",
+                        subtitle = "Daily digest and due alerts",
+                        icon = Icons.Outlined.Notifications,
+                        onClick = onOpenReminders,
+                    )
+                }
             }
-            if (preferences.telegramHomeDismissed || preferences.telegramOpenedOnce) {
-                SubDebtButton(
-                    text = stringResource(R.string.telegram_show_home_card),
-                    onClick = onShowTelegramHomeAgain,
-                    variant = SubDebtButtonVariant.SECONDARY,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionHeader("Preferences")
+                GroupedSection {
+                    SettingsRow(
+                        title = "Restore Home sections",
+                        subtitle = "Show sections you previously hid",
+                        icon = Icons.Outlined.Visibility,
+                        showDivider = true,
+                        onClick = onRestoreHomeSections,
+                    )
+                    SettingsRow(
+                        title = "Show introduction again",
+                        subtitle = "Never deletes any local records",
+                        icon = Icons.Outlined.Replay,
+                        onClick = onShowIntroAgain,
+                    )
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionHeader(stringResource(R.string.telegram_about_title))
+                GroupedSection {
+                    SettingsRow(
+                        title = "Version & updates",
+                        subtitle = "Check for new releases",
+                        trailingText = "v${BuildConfig.VERSION_NAME}",
+                        icon = Icons.Outlined.Info,
+                        showDivider = true,
+                        onClick = {
+                            onDismiss()
+                            onOpenAboutUpdates()
+                        },
+                    )
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { if (TelegramLinkLauncher.openChannel(context)) onTelegramOpened() }
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .size(36.dp)
+                                    .background(Color(0x1A229ED9), RoundedCornerShape(10.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_brand_telegram),
+                                contentDescription = OfficialLinks.TELEGRAM_CHANNEL_NAME,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                OfficialLinks.TELEGRAM_CHANNEL_NAME,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = palette.textPrimary,
+                            )
+                            Text(
+                                OfficialLinks.TELEGRAM_HANDLE,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.textSecondary,
+                            )
+                        }
+                        IconButton(
+                            onClick = { TelegramLinkLauncher.copyLink(context) },
+                            modifier = Modifier.defaultMinSize(minWidth = metrics.minTouchTarget, minHeight = metrics.minTouchTarget),
+                        ) {
+                            Icon(
+                                Icons.Outlined.ContentCopy,
+                                contentDescription = stringResource(R.string.telegram_copy_link),
+                                tint = palette.textSecondary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                    if (preferences.telegramHomeDismissed || preferences.telegramOpenedOnce) {
+                        HorizontalDivider(
+                            color = palette.divider,
+                            thickness = 0.75.dp,
+                            modifier = Modifier.padding(start = 62.dp),
+                        )
+                        SettingsRow(
+                            title = stringResource(R.string.telegram_show_home_card),
+                            icon = Icons.Outlined.Campaign,
+                            onClick = onShowTelegramHomeAgain,
+                        )
+                    }
+                }
             }
         }
-
-        Spacer(modifier = Modifier.height(16.dp))
-        SubDebtButton(
-            text = "Done",
-            onClick = onDismiss,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        Spacer(modifier = Modifier.height(8.dp))
     }
 }

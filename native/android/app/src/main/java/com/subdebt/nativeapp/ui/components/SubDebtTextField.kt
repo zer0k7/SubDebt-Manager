@@ -61,8 +61,10 @@ fun SubDebtTextField(
             shape = shape,
             colors =
                 OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = palette.surface,
+                    unfocusedContainerColor = palette.surfaceSubtle,
                     focusedBorderColor = palette.accent,
-                    unfocusedBorderColor = palette.glassBorder,
+                    unfocusedBorderColor = palette.divider,
                     focusedLabelColor = palette.accent,
                     unfocusedLabelColor = palette.textSecondary,
                     focusedTextColor = palette.textPrimary,

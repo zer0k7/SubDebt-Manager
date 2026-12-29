@@ -1,11 +1,14 @@
 package com.subdebt.nativeapp.ui.util
 
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 object DisplayFormatters {
     private val displayDateFormatter = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
+    private val monthNameFormatter = DateTimeFormatter.ofPattern("MMMM", Locale.ENGLISH)
+    private val monthYearFormatter = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
 
     fun formatMinorDisplay(
         amountMinor: Long,
@@ -51,6 +54,17 @@ object DisplayFormatters {
         return runCatching {
             LocalDate.parse(isoDate).format(displayDateFormatter)
         }.getOrDefault(isoDate)
+    }
+
+    fun formatMonthKey(
+        monthKey: String?,
+        includeYear: Boolean = false,
+    ): String {
+        if (monthKey.isNullOrBlank()) return "This month"
+        return runCatching {
+            val ym = YearMonth.parse(monthKey.trim())
+            ym.format(if (includeYear) monthYearFormatter else monthNameFormatter)
+        }.getOrDefault(monthKey)
     }
 
     private fun groupIndian(value: Long): String {

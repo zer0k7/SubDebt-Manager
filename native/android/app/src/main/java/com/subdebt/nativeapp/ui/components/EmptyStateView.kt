@@ -22,16 +22,20 @@ fun EmptyStateView(
     actionLabel: String,
     onAction: () -> Unit,
     modifier: Modifier = Modifier,
+    secondaryActionLabel: String? = null,
+    onSecondaryAction: (() -> Unit)? = null,
 ) {
     val palette = SubDebtThemeDefaults.palette
     Column(
         modifier =
             modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 48.dp),
+                .padding(horizontal = 24.dp, vertical = 36.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
+        SubDebtBrandMark(size = 52.dp)
+        Spacer(modifier = Modifier.height(16.dp))
         Text(
             text = title,
             style = MaterialTheme.typography.titleLarge,
@@ -50,5 +54,13 @@ fun EmptyStateView(
             text = actionLabel,
             onClick = onAction,
         )
+        if (secondaryActionLabel != null && onSecondaryAction != null) {
+            Spacer(modifier = Modifier.height(6.dp))
+            SubDebtButton(
+                text = secondaryActionLabel,
+                onClick = onSecondaryAction,
+                variant = SubDebtButtonVariant.TEXT,
+            )
+        }
     }
 }

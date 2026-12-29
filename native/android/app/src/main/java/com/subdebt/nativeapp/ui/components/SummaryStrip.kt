@@ -1,8 +1,5 @@
 package com.subdebt.nativeapp.ui.components
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,10 +7,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -29,24 +26,18 @@ fun SummaryStrip(
 ) {
     val palette = SubDebtThemeDefaults.palette
     val metrics = SubDebtThemeDefaults.metrics
-    val shape = RoundedCornerShape(metrics.radiusMedium)
 
     if (totals.isEmpty()) return
 
-    Column(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .background(palette.surface, shape)
-                .border(BorderStroke(1.dp, palette.divider), shape)
-                .padding(metrics.cardPadding),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    GroupedSection(modifier = modifier) {
         totals.forEachIndexed { index, total ->
             if (index > 0) {
-                HorizontalDivider(color = palette.divider)
+                HorizontalDivider(color = palette.divider, thickness = 0.75.dp)
             }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.padding(metrics.cardPadding),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 if (totals.size > 1) {
                     Text(
                         text = total.currency,
@@ -60,7 +51,7 @@ fun SummaryStrip(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "To collect",
+                            text = "You will get",
                             style = MaterialTheme.typography.labelMedium,
                             color = palette.textSecondary,
                         )
@@ -73,13 +64,18 @@ fun SummaryStrip(
                         )
                         Text(
                             text = "${total.openReceivableCount} open",
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelSmall,
                             color = palette.textTertiary,
                         )
                     }
+                    VerticalDivider(
+                        modifier = Modifier.height(48.dp),
+                        thickness = 0.75.dp,
+                        color = palette.divider,
+                    )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "To pay",
+                            text = "You will give",
                             style = MaterialTheme.typography.labelMedium,
                             color = palette.textSecondary,
                         )
@@ -92,7 +88,7 @@ fun SummaryStrip(
                         )
                         Text(
                             text = "${total.openPayableCount} open",
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelSmall,
                             color = palette.textTertiary,
                         )
                     }
@@ -102,12 +98,13 @@ fun SummaryStrip(
                         total.personNetToPayMinor != total.grossToPayMinor
                 if (byPersonDiffers) {
                     Text(
-                        text = "By person: ${DisplayFormatters.formatMinorDisplay(
-                            total.personNetToCollectMinor,
-                            total.currency,
-                        )} to collect, ${DisplayFormatters.formatMinorDisplay(total.personNetToPayMinor, total.currency)} to pay",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = palette.textSecondary,
+                        text =
+                            "Net by person: ${DisplayFormatters.formatMinorDisplay(
+                                total.personNetToCollectMinor,
+                                total.currency,
+                            )} in · ${DisplayFormatters.formatMinorDisplay(total.personNetToPayMinor, total.currency)} out",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.textTertiary,
                     )
                 }
             }

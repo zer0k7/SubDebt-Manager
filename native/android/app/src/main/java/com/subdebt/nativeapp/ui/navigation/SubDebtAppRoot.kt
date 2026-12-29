@@ -175,6 +175,7 @@ fun SubDebtAppRoot(
                         showTelegramCard = !preferences.telegramHomeDismissed && !preferences.telegramOpenedOnce,
                         onTelegramOpened = viewModel::markTelegramOpened,
                         onDismissTelegramCard = { viewModel.setTelegramHomeDismissed(true) },
+                        onRestoreBackup = { viewModel.security?.setBackupSheetOpen(true) },
                     )
                 AppDestination.ACCOUNTS ->
                     AccountsScreen(

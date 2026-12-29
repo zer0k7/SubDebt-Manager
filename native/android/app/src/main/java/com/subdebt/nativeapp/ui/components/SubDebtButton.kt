@@ -13,15 +13,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.subdebt.nativeapp.ui.motion.LocalMotionConfig
 import com.subdebt.nativeapp.ui.motion.SubDebtMotion
@@ -30,6 +33,8 @@ import com.subdebt.nativeapp.ui.theme.SubDebtThemeDefaults
 enum class SubDebtButtonVariant {
     PRIMARY,
     SECONDARY,
+    TONAL,
+    TEXT,
     GAVE,
     GOT,
     DESTRUCTIVE,
@@ -43,6 +48,7 @@ fun SubDebtButton(
     variant: SubDebtButtonVariant = SubDebtButtonVariant.PRIMARY,
     enabled: Boolean = true,
     loading: Boolean = false,
+    leadingIcon: ImageVector? = null,
 ) {
     val palette = SubDebtThemeDefaults.palette
     val metrics = SubDebtThemeDefaults.metrics
@@ -56,34 +62,27 @@ fun SubDebtButton(
         animationSpec = SubDebtMotion.pressTween(motion.reduceMotion),
         label = "btn_press_scale",
     )
+    val scaleMod =
+        Modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }.defaultMinSize(minHeight = metrics.minTouchTarget)
 
-    if (variant == SubDebtButtonVariant.SECONDARY) {
-        OutlinedButton(
+    if (variant == SubDebtButtonVariant.TEXT) {
+        TextButton(
             onClick = onClick,
             enabled = interactive,
             shape = shape,
             interactionSource = interactionSource,
-            border = BorderStroke(1.dp, palette.glassBorder),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            modifier =
-                modifier
-                    .graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
-                    }.defaultMinSize(minHeight = metrics.minTouchTarget),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+            modifier = modifier.then(scaleMod),
         ) {
-            if (loading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(16.dp),
-                    strokeWidth = 2.dp,
-                    color = palette.textPrimary,
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-            }
-            Text(
+            ButtonInnerContent(
                 text = text,
-                style = MaterialTheme.typography.labelLarge,
-                color = if (interactive) palette.textPrimary else palette.textTertiary,
+                loading = loading,
+                leadingIcon = leadingIcon,
+                tint = if (interactive) palette.accent else palette.textTertiary,
             )
         }
         return
@@ -92,16 +91,26 @@ fun SubDebtButton(
     val (container: Color, content: Color) =
         when (variant) {
             SubDebtButtonVariant.PRIMARY -> palette.accent to palette.onAccent
-            SubDebtButtonVariant.GAVE -> palette.receivable to Color.White
-            SubDebtButtonVariant.GOT -> palette.payable to Color.White
-            SubDebtButtonVariant.DESTRUCTIVE -> palette.payable to Color.White
-            SubDebtButtonVariant.SECONDARY -> palette.surface to palette.textPrimary
+            SubDebtButtonVariant.SECONDARY -> palette.surfaceSubtle to palette.textPrimary
+            SubDebtButtonVariant.TONAL -> palette.accentSoft to palette.accent
+            SubDebtButtonVariant.GAVE -> palette.receivable to palette.onReceivable
+            SubDebtButtonVariant.GOT -> palette.payable to palette.onPayable
+            SubDebtButtonVariant.DESTRUCTIVE -> palette.payable to palette.onPayable
+            SubDebtButtonVariant.TEXT -> Color.Transparent to palette.accent
+        }
+    val border =
+        if (variant == SubDebtButtonVariant.SECONDARY) {
+            BorderStroke(0.75.dp, palette.glassBorder)
+        } else {
+            null
         }
 
     Button(
         onClick = onClick,
         enabled = interactive,
         shape = shape,
+        border = border,
+        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
         interactionSource = interactionSource,
         colors =
             ButtonDefaults.buttonColors(
@@ -111,25 +120,45 @@ fun SubDebtButton(
                 disabledContentColor = palette.textTertiary,
             ),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        modifier =
-            modifier
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                }.defaultMinSize(minHeight = metrics.minTouchTarget),
+        modifier = modifier.then(scaleMod),
     ) {
-        if (loading) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(16.dp),
-                strokeWidth = 2.dp,
-                color = content,
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-        }
-        Text(
+        ButtonInnerContent(
             text = text,
-            style = MaterialTheme.typography.labelLarge,
-            maxLines = 1,
+            loading = loading,
+            leadingIcon = leadingIcon,
+            tint = if (interactive) content else palette.textTertiary,
         )
     }
+}
+
+@Composable
+private fun ButtonInnerContent(
+    text: String,
+    loading: Boolean,
+    leadingIcon: ImageVector?,
+    tint: Color,
+) {
+    if (loading) {
+        CircularProgressIndicator(
+            modifier = Modifier.size(16.dp),
+            strokeWidth = 2.dp,
+            color = tint,
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+    } else if (leadingIcon != null) {
+        Icon(
+            imageVector = leadingIcon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+    }
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        color = tint,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
