@@ -77,6 +77,7 @@ class VisualScreenshotTest {
     @OptIn(ExperimentalTestApi::class)
     @Test
     fun captureEmptyAndOnboarding() {
+        if (arg("visual_capture", "false") != "true") return
         if (arg("phase", "empty") != "empty") return
         val profile = arg("profile", "standard")
         applyPrefs(AppearanceMode.LIGHT, AccentOption.TEAL, GlassRenderMode.AUTO, onboardingDone = false)
@@ -104,7 +105,8 @@ class VisualScreenshotTest {
     @OptIn(ExperimentalTestApi::class)
     @Test
     fun capturePopulatedMatrix() {
-        if (arg("phase", "empty") != "populated") return
+        if (arg("visual_capture", "false") != "true") return
+        if (arg("phase", "populated") != "populated") return
         val profile = arg("profile", "standard")
         runBlocking { VisualSeedHelper.seedIfNeeded(app().ledgerRepository) }
         applyPrefs(AppearanceMode.LIGHT, AccentOption.TEAL, GlassRenderMode.AUTO, onboardingDone = true)

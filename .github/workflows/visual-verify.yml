@@ -161,6 +161,7 @@ jobs:
             adb shell pm clear com.subdebt.app.phase1test
             adb shell am instrument -w -r \
               -e class com.subdebt.nativeapp.VisualScreenshotTest#captureEmptyAndOnboarding \
+              -e visual_capture true \
               -e profile "${{ matrix.id }}" \
               -e phase empty \
               com.subdebt.app.phase1test.test/androidx.test.runner.AndroidJUnitRunner | tee "visual-${{ matrix.id }}-empty.txt"
@@ -171,6 +172,7 @@ jobs:
             adb shell pm clear com.subdebt.app.phase1test
             adb shell am instrument -w -r \
               -e class com.subdebt.nativeapp.VisualScreenshotTest#capturePopulatedMatrix \
+              -e visual_capture true \
               -e profile "${{ matrix.id }}" \
               -e phase populated \
               com.subdebt.app.phase1test.test/androidx.test.runner.AndroidJUnitRunner | tee "visual-${{ matrix.id }}-populated.txt"
