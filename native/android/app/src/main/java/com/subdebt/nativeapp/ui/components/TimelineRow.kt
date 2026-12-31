@@ -39,6 +39,9 @@ fun TimelineRow(
     val metrics = SubDebtThemeDefaults.metrics
     val shape = RoundedCornerShape(metrics.radiusMedium)
     val inactive = item.isReversed || item.isVoided
+    val isUnpaidObligation =
+        !inactive && item.entityType == "obligation" && (item.remainingMinor == null || item.remainingMinor > 0L)
+    val showDueDate = isUnpaidObligation && !item.dueDate.isNullOrBlank()
 
     val kindLabel =
         when (item.kind) {
@@ -107,7 +110,19 @@ fun TimelineRow(
                 style = MaterialTheme.typography.labelMedium,
                 color = palette.textTertiary,
             )
-            if (!inactive && item.entityType == "obligation" && item.remainingMinor != null && item.remainingMinor < item.amountMinor) {
+            if (showDueDate) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "Due ${DisplayFormatters.formatIsoDate(item.dueDate)}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (item.isOverdue) palette.overdue else palette.textSecondary,
+                )
+            }
+            if (!inactive &&
+                item.entityType == "obligation" &&
+                item.remainingMinor != null &&
+                item.remainingMinor < item.amountMinor
+            ) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text =

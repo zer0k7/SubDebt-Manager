@@ -10,6 +10,18 @@ object DisplayFormatters {
     private val monthNameFormatter = DateTimeFormatter.ofPattern("MMMM", Locale.ENGLISH)
     private val monthYearFormatter = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
 
+    fun currencySymbol(currency: String): String {
+        val code = currency.trim().uppercase(Locale.US)
+        return when (code) {
+            "INR" -> "₹"
+            "USD" -> "$"
+            "EUR" -> "€"
+            "GBP" -> "£"
+            "JPY" -> "¥"
+            else -> "$code "
+        }
+    }
+
     fun formatMinorDisplay(
         amountMinor: Long,
         currency: String,
@@ -31,15 +43,7 @@ object DisplayFormatters {
         val whole = (amountMinor / divisor).toString().removePrefix("-")
         val frac = kotlin.math.abs(amountMinor % divisor)
         val grouped = if (code == "INR") groupIndian(whole) else groupInternational(whole)
-        val symbol =
-            when (code) {
-                "INR" -> "₹"
-                "USD" -> "$"
-                "EUR" -> "€"
-                "GBP" -> "£"
-                "JPY" -> "¥"
-                else -> "$code "
-            }
+        val symbol = currencySymbol(code)
         val sign = if (negative) "-" else ""
         return if (scale == 0 || frac == 0L) {
             "$sign$symbol$grouped"

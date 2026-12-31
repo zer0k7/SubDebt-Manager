@@ -22,6 +22,8 @@ pub struct StoredObligation {
     pub note: Option<String>,
     pub is_opening_balance: bool,
     pub is_voided: bool,
+    pub reminder_mode: String,
+    pub reminder_lead_days_csv: String,
     pub imported_closure_minor: i64,
     pub created_at_epoch_ms: i64,
     pub sort_order: i64,
@@ -144,6 +146,8 @@ pub fn build_obligation_views(
                 is_overdue,
                 is_settled,
                 is_voided: ob.is_voided,
+                reminder_mode: ob.reminder_mode,
+                reminder_lead_days_csv: ob.reminder_lead_days_csv,
                 created_at_epoch_ms: ob.created_at_epoch_ms,
                 sort_order: ob.sort_order,
             })

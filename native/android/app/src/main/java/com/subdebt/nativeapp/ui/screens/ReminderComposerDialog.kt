@@ -37,14 +37,21 @@ fun ReminderComposerSheet(
         Spacer(modifier = Modifier.height(10.dp))
         SubDebtTextField(draftText, onDraftChange, "Reminder message", singleLine = false)
         Spacer(modifier = Modifier.height(12.dp))
-        SubDebtButton("Share reminder", {
-            val send =
-                Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, draftText)
+        SubDebtButton(
+            text = "Share reminder",
+            onClick = {
+                val send =
+                    Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, draftText)
+                    }
+                runCatching {
+                    context.startActivity(Intent.createChooser(send, "Share payment reminder"))
                 }
-            context.startActivity(Intent.createChooser(send, "Share payment reminder"))
-        }, modifier = Modifier.fillMaxWidth())
+            },
+            enabled = draftText.isNotBlank(),
+            modifier = Modifier.fillMaxWidth(),
+        )
         Spacer(modifier = Modifier.height(8.dp))
         SubDebtButton("Close", onDismiss, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
     }

@@ -97,6 +97,18 @@ fn json_to_sql(val: &JsonValue) -> Result<SqlValue, LedgerError> {
     }
 }
 
+fn accepted_legacy_column_counts(table_name: &str) -> &'static [usize] {
+    match table_name {
+        "people" => &[5],
+        "obligations" => &[12],
+        _ => &[],
+    }
+}
+
+fn is_valid_column_count(spec: &TableSpec, count: usize) -> bool {
+    count == spec.columns.len() || accepted_legacy_column_counts(spec.name).contains(&count)
+}
+
 fn parse_and_validate_bundle(raw_json: &str) -> Result<(JsonValue, String), LedgerError> {
     if raw_json.len() > MAX_BUNDLE_BYTES {
         return Err(LedgerError::validation("backup_too_large"));
@@ -126,7 +138,7 @@ fn parse_and_validate_bundle(raw_json: &str) -> Result<(JsonValue, String), Ledg
                     let cells = row
                         .as_array()
                         .ok_or_else(|| LedgerError::validation("backup_row_shape"))?;
-                    if cells.len() != spec.columns.len() {
+                    if !is_valid_column_count(spec, cells.len()) {
                         return Err(LedgerError::validation("backup_col_mismatch"));
                     }
                     if spec.pk_col.is_some() {
@@ -173,8 +185,18 @@ fn insert_rows(
     rows: &[JsonValue],
     ignore_conflicts: bool,
 ) -> Result<(u32, u32), LedgerError> {
-    let cols_sql = spec.columns.join(", ");
-    let placeholders = (1..=spec.columns.len())
+    let Some(first) = rows.first() else {
+        return Ok((0, 0));
+    };
+    let row_len = first
+        .as_array()
+        .ok_or_else(|| LedgerError::validation("backup_row_shape"))?
+        .len();
+    if !is_valid_column_count(spec, row_len) {
+        return Err(LedgerError::validation("backup_col_mismatch"));
+    }
+    let cols_sql = spec.columns[..row_len].join(", ");
+    let placeholders = (1..=row_len)
         .map(|i| format!("?{i}"))
         .collect::<Vec<_>>()
         .join(", ");
@@ -196,6 +218,9 @@ fn insert_rows(
         let cells = row
             .as_array()
             .ok_or_else(|| LedgerError::validation("backup_row_shape"))?;
+        if cells.len() != row_len {
+            return Err(LedgerError::validation("backup_col_mismatch"));
+        }
         let mut params_vec = Vec::with_capacity(cells.len());
         for cell in cells {
             params_vec.push(json_to_sql(cell)?);

@@ -4,7 +4,8 @@ use crate::error::LedgerError;
 use crate::model::{
     CommandResult, CorrectObligationCommand, CreatePersonCommand, EntryDirection, PeopleQuery,
     PeopleSnapshot, PersonDetailQuery, PersonDetailSnapshot, RecordEntryCommand,
-    ReversePaymentCommand, SettlementMode, SettlementPreview, VoidObligationCommand,
+    ReversePaymentCommand, SetObligationReminderCommand, SetPersonArchivedCommand, SettlementMode,
+    SettlementPreview, UpdatePersonCommand, VoidObligationCommand,
 };
 use crate::store::LedgerStore;
 
@@ -73,6 +74,27 @@ pub(crate) fn void_obligation(
     command: VoidObligationCommand,
 ) -> Result<CommandResult, LedgerError> {
     lock_mut(store)?.void_obligation(&command)
+}
+
+pub(crate) fn update_person(
+    store: &Mutex<LedgerStore>,
+    command: UpdatePersonCommand,
+) -> Result<CommandResult, LedgerError> {
+    lock_mut(store)?.update_person(&command)
+}
+
+pub(crate) fn set_person_archived(
+    store: &Mutex<LedgerStore>,
+    command: SetPersonArchivedCommand,
+) -> Result<CommandResult, LedgerError> {
+    lock_mut(store)?.set_person_archived(&command)
+}
+
+pub(crate) fn set_obligation_reminder(
+    store: &Mutex<LedgerStore>,
+    command: SetObligationReminderCommand,
+) -> Result<CommandResult, LedgerError> {
+    lock_mut(store)?.set_obligation_reminder(&command)
 }
 
 pub(crate) fn query_people(

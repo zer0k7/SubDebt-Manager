@@ -180,13 +180,14 @@ internal fun AppSheetsHost(
         viewModel.plans::unlinkExpense,
         viewModel.plans::dismissPlanDetail,
     )
-    NewPersonSheet(state.newPersonForm, {
-        viewModel.people.onNewPersonChanged(name = it)
-    }, {
-        viewModel.people.onNewPersonChanged(
-            phone = it,
-        )
-    }, { viewModel.people.submitNewPerson(true) }, viewModel.people::dismissNewPersonSheet)
+    NewPersonSheet(
+        state.newPersonForm,
+        { viewModel.people.onNewPersonChanged(name = it) },
+        { viewModel.people.onNewPersonChanged(phone = it) },
+        { viewModel.people.submitNewPerson(true) },
+        viewModel.people::dismissNewPersonSheet,
+        existingPeople = state.people.people,
+    )
     val hasOpp =
         state.personDetail.detail?.openObligations?.any {
             !it.isVoided &&
@@ -219,7 +220,9 @@ internal fun AppSheetsHost(
         viewModel.people.onEntryChanged({
             it.copy(note = n)
         })
-    }, { c -> viewModel.people.submitEntry(c) }, viewModel.people::dismissEntrySheet)
+    }, { c -> viewModel.people.submitEntry(c) }, viewModel.people::dismissEntrySheet, onOpeningBalanceChange = { v ->
+        viewModel.people.onEntryChanged { it.copy(isOpeningBalance = v) }
+    })
     EntryDetailSheet(state.correctionForm, { v ->
         viewModel.people.onCorrectionChanged {
             it.copy(newAmountInput = v)

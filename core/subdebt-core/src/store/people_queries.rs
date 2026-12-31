@@ -294,7 +294,7 @@ pub(crate) fn ensure_person_exists(conn: &Connection, person_id: &str) -> Result
 
 pub(crate) fn load_person_by_id(conn: &Connection, id: &str) -> Result<PersonRecord, LedgerError> {
     conn.query_row(
-        "SELECT id, display_name, phone, created_at_epoch_ms, sort_order FROM people WHERE id = ?1",
+        "SELECT id, display_name, phone, created_at_epoch_ms, sort_order, is_archived FROM people WHERE id = ?1",
         params![id],
         |r| {
             Ok(PersonRecord {
@@ -303,6 +303,7 @@ pub(crate) fn load_person_by_id(conn: &Connection, id: &str) -> Result<PersonRec
                 phone: r.get(2)?,
                 created_at_epoch_ms: r.get(3)?,
                 sort_order: r.get(4)?,
+                is_archived: r.get::<_, i64>(5)? != 0,
             })
         },
     )
@@ -313,7 +314,7 @@ pub(crate) fn load_person_by_id(conn: &Connection, id: &str) -> Result<PersonRec
 
 pub(crate) fn load_all_people(conn: &Connection) -> Result<Vec<PersonRecord>, LedgerError> {
     let mut stmt = conn
-        .prepare("SELECT id, display_name, phone, created_at_epoch_ms, sort_order FROM people")
+        .prepare("SELECT id, display_name, phone, created_at_epoch_ms, sort_order, is_archived FROM people")
         .map_err(|_| LedgerError::storage("prepare_people_failed"))?;
     let rows = stmt
         .query_map([], |r| {
@@ -323,6 +324,7 @@ pub(crate) fn load_all_people(conn: &Connection) -> Result<Vec<PersonRecord>, Le
                 phone: r.get(2)?,
                 created_at_epoch_ms: r.get(3)?,
                 sort_order: r.get(4)?,
+                is_archived: r.get::<_, i64>(5)? != 0,
             })
         })
         .map_err(|_| LedgerError::storage("query_people_failed"))?;
@@ -343,6 +345,8 @@ fn map_ob(r: &rusqlite::Row<'_>) -> rusqlite::Result<StoredObligation> {
         note: r.get(7)?,
         is_opening_balance: r.get::<_, i64>(8)? != 0,
         is_voided: r.get::<_, i64>(9)? != 0,
+        reminder_mode: r.get(13)?,
+        reminder_lead_days_csv: r.get(14)?,
         imported_closure_minor: r.get(12)?,
         created_at_epoch_ms: r.get(10)?,
         sort_order: r.get(11)?,
@@ -369,7 +373,7 @@ pub(crate) fn load_obligation_by_id(
     conn: &Connection,
     id: &str,
 ) -> Result<StoredObligation, LedgerError> {
-    conn.query_row("SELECT id, person_id, direction, currency, amount_minor, effective_date, due_date, note, is_opening_balance, is_voided, created_at_epoch_ms, sort_order, COALESCE((SELECT json_extract(attributes_json,'$.closedMinor') FROM import_sources WHERE target_id=obligations.id AND (source_key LIKE 'debts:%' OR source_key LIKE 'credits:%') LIMIT 1),0) FROM obligations WHERE id = ?1", params![id], map_ob)
+    conn.query_row("SELECT id, person_id, direction, currency, amount_minor, effective_date, due_date, note, is_opening_balance, is_voided, created_at_epoch_ms, sort_order, COALESCE((SELECT json_extract(attributes_json,'$.closedMinor') FROM import_sources WHERE target_id=obligations.id AND (source_key LIKE 'debts:%' OR source_key LIKE 'credits:%') LIMIT 1),0), reminder_mode, reminder_lead_days_csv FROM obligations WHERE id = ?1", params![id], map_ob)
         .optional().map_err(|_| LedgerError::storage("load_obligation_failed"))?.ok_or_else(|| LedgerError::not_found("obligation"))
 }
 
@@ -384,7 +388,7 @@ pub(crate) fn load_payment_by_id(
 pub(crate) fn load_all_obligations(
     conn: &Connection,
 ) -> Result<Vec<StoredObligation>, LedgerError> {
-    let mut s = conn.prepare("SELECT id, person_id, direction, currency, amount_minor, effective_date, due_date, note, is_opening_balance, is_voided, created_at_epoch_ms, sort_order, COALESCE((SELECT json_extract(attributes_json,'$.closedMinor') FROM import_sources WHERE target_id=obligations.id AND (source_key LIKE 'debts:%' OR source_key LIKE 'credits:%') LIMIT 1),0) FROM obligations").map_err(|_| LedgerError::storage("prepare_obs_failed"))?;
+    let mut s = conn.prepare("SELECT id, person_id, direction, currency, amount_minor, effective_date, due_date, note, is_opening_balance, is_voided, created_at_epoch_ms, sort_order, COALESCE((SELECT json_extract(attributes_json,'$.closedMinor') FROM import_sources WHERE target_id=obligations.id AND (source_key LIKE 'debts:%' OR source_key LIKE 'credits:%') LIMIT 1),0), reminder_mode, reminder_lead_days_csv FROM obligations").map_err(|_| LedgerError::storage("prepare_obs_failed"))?;
     let r = s
         .query_map([], map_ob)
         .map_err(|_| LedgerError::storage("query_obs_failed"))?;
@@ -396,7 +400,7 @@ pub(crate) fn load_obligations_for_person(
     conn: &Connection,
     pid: &str,
 ) -> Result<Vec<StoredObligation>, LedgerError> {
-    let mut s = conn.prepare("SELECT id, person_id, direction, currency, amount_minor, effective_date, due_date, note, is_opening_balance, is_voided, created_at_epoch_ms, sort_order, COALESCE((SELECT json_extract(attributes_json,'$.closedMinor') FROM import_sources WHERE target_id=obligations.id AND (source_key LIKE 'debts:%' OR source_key LIKE 'credits:%') LIMIT 1),0) FROM obligations WHERE person_id = ?1").map_err(|_| LedgerError::storage("prepare_obp_failed"))?;
+    let mut s = conn.prepare("SELECT id, person_id, direction, currency, amount_minor, effective_date, due_date, note, is_opening_balance, is_voided, created_at_epoch_ms, sort_order, COALESCE((SELECT json_extract(attributes_json,'$.closedMinor') FROM import_sources WHERE target_id=obligations.id AND (source_key LIKE 'debts:%' OR source_key LIKE 'credits:%') LIMIT 1),0), reminder_mode, reminder_lead_days_csv FROM obligations WHERE person_id = ?1").map_err(|_| LedgerError::storage("prepare_obp_failed"))?;
     let r = s
         .query_map(params![pid], map_ob)
         .map_err(|_| LedgerError::storage("query_obp_failed"))?;

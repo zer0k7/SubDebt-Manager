@@ -297,7 +297,8 @@ internal fun com.subdebt.core.CurrencyTotal.toDomain(): DomainCurrencyTotal =
         openPayableCount.toInt(),
     )
 
-private fun com.subdebt.core.PersonRecord.toDomain(): DomainPerson = DomainPerson(id, displayName, phone, createdAtEpochMs, sortOrder)
+private fun com.subdebt.core.PersonRecord.toDomain(): DomainPerson =
+    DomainPerson(id, displayName, phone, createdAtEpochMs, sortOrder, isArchived)
 
 private fun com.subdebt.core.PersonCurrencyBalance.toDomain(): DomainPersonBalance =
     DomainPersonBalance(
@@ -336,4 +337,6 @@ private fun com.subdebt.core.ObligationView.toDomain(): DomainObligation =
         isVoided,
         createdAtEpochMs,
         sortOrder,
+        reminderMode,
+        reminderLeadDaysCsv,
     )

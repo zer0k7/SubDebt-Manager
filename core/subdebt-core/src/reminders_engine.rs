@@ -5,7 +5,7 @@ use chrono::{Duration, LocalResult, NaiveDate, NaiveDateTime, NaiveTime, TimeZon
 use chrono_tz::Tz;
 
 use crate::error::LedgerError;
-use crate::plans_engine::{add_days, parse_ymd};
+use crate::plans_engine::{add_days, parse_lead_days_csv, parse_ymd};
 use crate::plans_model::{ItemReminderMode, PlanKind};
 use crate::reminders_model::{
     GroupedAlarmSlot, PlannedReminder, ReminderChannel, ReminderPreferences,
@@ -44,8 +44,20 @@ pub fn resolve_lead_days(
     }
 }
 
-pub fn resolve_person_lead_days() -> Vec<u32> {
-    vec![0, 1]
+pub fn resolve_person_lead_days(mode: &str, lead_days_csv: &str) -> Vec<u32> {
+    match mode.trim() {
+        "off" => Vec::new(),
+        "custom" => {
+            let mut days: Vec<u32> = parse_lead_days_csv(lead_days_csv)
+                .into_iter()
+                .filter(|&d| d <= 365)
+                .collect();
+            days.sort_unstable();
+            days.dedup();
+            days
+        }
+        _ => vec![0, 1],
+    }
 }
 
 pub fn is_channel_enabled(prefs: &ReminderPreferences, channel: ReminderChannel) -> bool {

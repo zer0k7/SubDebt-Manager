@@ -28,6 +28,7 @@ import com.subdebt.nativeapp.data.DomainPersonListItem
 import com.subdebt.nativeapp.ui.theme.SubDebtThemeDefaults
 import com.subdebt.nativeapp.ui.theme.SubDebtType
 import com.subdebt.nativeapp.ui.util.DisplayFormatters
+import kotlin.math.abs
 
 @Composable
 fun PersonRow(
@@ -62,10 +63,16 @@ fun PersonRow(
             else -> "No entries yet"
         }
 
+    val hasOpenRatio =
+        primaryBalance != null &&
+            (primaryBalance.openReceivableMinor > 0L || primaryBalance.openPayableMinor > 0L)
+
     val a11yAmount =
         primaryBalance?.let {
-            DisplayFormatters.formatMinorDisplay(kotlin.math.abs(it.netMinor), it.currency)
+            DisplayFormatters.formatMinorDisplay(abs(it.netMinor), it.currency)
         } ?: ""
+
+    val overdueNote = if (item.hasOverdue) ", overdue" else ""
 
     Row(
         modifier =
@@ -77,7 +84,7 @@ fun PersonRow(
                 .border(BorderStroke(1.dp, palette.divider), shape)
                 .clickable(onClick = onClick)
                 .semantics {
-                    contentDescription = "${item.person.displayName}, $directionLabel $a11yAmount"
+                    contentDescription = "${item.person.displayName}, $directionLabel $a11yAmount$overdueNote"
                 }.padding(
                     horizontal = metrics.rowHorizontalPadding,
                     vertical = metrics.rowVerticalPadding,
@@ -85,6 +92,12 @@ fun PersonRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        PersonAvatar(
+            name = item.person.displayName,
+            seed = item.person.id,
+            size = 40.dp,
+        )
+
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = item.person.displayName,
@@ -109,8 +122,16 @@ fun PersonRow(
                     DirectionBadge(label = "Overdue", tone = BadgeTone.OVERDUE)
                 }
             }
+            if (hasOpenRatio && primaryBalance != null) {
+                Spacer(modifier = Modifier.height(6.dp))
+                SettlementRatioBar(
+                    receivableMinor = primaryBalance.openReceivableMinor,
+                    payableMinor = primaryBalance.openPayableMinor,
+                    height = 4.dp,
+                )
+            }
             if (item.balances.size > 1) {
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(3.dp))
                 Text(
                     text = "${item.balances.size} currencies",
                     style = MaterialTheme.typography.labelMedium,
@@ -122,7 +143,7 @@ fun PersonRow(
         Column(horizontalAlignment = Alignment.End) {
             if (primaryBalance != null && primaryBalance.netMinor != 0L) {
                 AmountText(
-                    amountMinor = kotlin.math.abs(primaryBalance.netMinor),
+                    amountMinor = abs(primaryBalance.netMinor),
                     currency = primaryBalance.currency,
                     style = SubDebtType.rowAmount,
                     color = amountColor,

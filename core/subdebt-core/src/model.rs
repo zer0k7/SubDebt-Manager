@@ -75,6 +75,7 @@ pub struct PersonRecord {
     pub phone: Option<String>,
     pub created_at_epoch_ms: i64,
     pub sort_order: i64,
+    pub is_archived: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
@@ -139,6 +140,8 @@ pub struct ObligationView {
     pub is_overdue: bool,
     pub is_settled: bool,
     pub is_voided: bool,
+    pub reminder_mode: String,
+    pub reminder_lead_days_csv: String,
     pub created_at_epoch_ms: i64,
     pub sort_order: i64,
 }
@@ -278,6 +281,32 @@ pub struct VoidObligationCommand {
     pub operation_id: String,
     pub obligation_id: String,
     pub reason: Option<String>,
+    pub created_at_epoch_ms: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
+pub struct UpdatePersonCommand {
+    pub operation_id: String,
+    pub person_id: String,
+    pub display_name: String,
+    pub phone: Option<String>,
+    pub created_at_epoch_ms: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
+pub struct SetPersonArchivedCommand {
+    pub operation_id: String,
+    pub person_id: String,
+    pub is_archived: bool,
+    pub created_at_epoch_ms: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
+pub struct SetObligationReminderCommand {
+    pub operation_id: String,
+    pub obligation_id: String,
+    pub reminder_mode: String,
+    pub reminder_lead_days_csv: String,
     pub created_at_epoch_ms: i64,
 }
 

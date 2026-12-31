@@ -333,69 +333,66 @@ impl LedgerStore {
         )?;
 
         if let Some(acc) = linked_acc {
-            let is_payment = allocated > 0;
-            let pay_ref = if is_payment {
-                primary_id.as_deref()
-            } else {
-                None
-            };
-            let ob_ref = if is_payment {
-                opp_id.as_deref()
-            } else {
-                primary_id.as_deref()
-            };
-            let (acc_delta, counter_delta) = match cmd.direction {
-                EntryDirection::Gave => (
-                    amount_minor
-                        .checked_neg()
-                        .ok_or(LedgerError::AmountOverflow)?,
-                    amount_minor,
-                ),
-                EntryDirection::Got => (
-                    amount_minor,
-                    amount_minor
-                        .checked_neg()
-                        .ok_or(LedgerError::AmountOverflow)?,
-                ),
-            };
-            let postings = vec![
-                PostingSpec {
-                    account_id: Some(acc.id.clone()),
-                    ledger_bucket: "asset",
-                    currency: currency.clone(),
-                    delta_minor: acc_delta,
-                },
-                PostingSpec {
-                    account_id: None,
-                    ledger_bucket: "receivable",
-                    currency: currency.clone(),
-                    delta_minor: counter_delta,
-                },
-            ];
             let label = match cmd.direction {
                 EntryDirection::Gave => "Khata out",
                 EntryDirection::Got => "Khata collection",
             };
-            let event_id = insert_event_with_postings(
-                &tx,
-                FinancialEventKind::PersonLink,
-                &currency,
-                amount_minor,
-                0,
-                &effective_date,
-                Some(label),
-                note.as_deref(),
-                None,
-                ob_ref,
-                pay_ref,
-                cmd.created_at_epoch_ms,
-                &postings,
-            )?;
-            let link_id = Uuid::new_v4().to_string();
-            tx.execute(
-                "INSERT INTO person_ledger_links (id, event_id, account_id, obligation_id, payment_id, created_at_epoch_ms) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                params![link_id, event_id, acc.id, ob_ref, pay_ref, cmd.created_at_epoch_ms],
-            ).map_err(|_| LedgerError::storage("insert_person_link_failed"))?;
+            if allocated > 0 && opp_id.is_some() {
+                insert_person_link_event(
+                    &tx,
+                    &acc.id,
+                    cmd.direction,
+                    &currency,
+                    allocated,
+                    &effective_date,
+                    label,
+                    note.as_deref(),
+                    None,
+                    primary_id.as_deref(),
+                    cmd.created_at_epoch_ms,
+                )?;
+                insert_person_link_event(
+                    &tx,
+                    &acc.id,
+                    cmd.direction,
+                    &currency,
+                    excess,
+                    &effective_date,
+                    label,
+                    note.as_deref(),
+                    opp_id.as_deref(),
+                    None,
+                    cmd.created_at_epoch_ms,
+                )?;
+            } else if allocated > 0 {
+                insert_person_link_event(
+                    &tx,
+                    &acc.id,
+                    cmd.direction,
+                    &currency,
+                    amount_minor,
+                    &effective_date,
+                    label,
+                    note.as_deref(),
+                    None,
+                    primary_id.as_deref(),
+                    cmd.created_at_epoch_ms,
+                )?;
+            } else {
+                insert_person_link_event(
+                    &tx,
+                    &acc.id,
+                    cmd.direction,
+                    &currency,
+                    amount_minor,
+                    &effective_date,
+                    label,
+                    note.as_deref(),
+                    primary_id.as_deref(),
+                    None,
+                    cmd.created_at_epoch_ms,
+                )?;
+            }
         }
 
         queue_reminder_refresh(&tx, "linked_person_entry", cmd.created_at_epoch_ms)?;
@@ -416,4 +413,70 @@ impl LedgerStore {
             .map_err(|_| LedgerError::storage("tx_commit_failed"))?;
         Ok(res)
     }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn insert_person_link_event(
+    tx: &rusqlite::Transaction<'_>,
+    account_id: &str,
+    direction: EntryDirection,
+    currency: &str,
+    amount_minor: i64,
+    effective_date: &str,
+    label: &str,
+    note: Option<&str>,
+    ob_ref: Option<&str>,
+    pay_ref: Option<&str>,
+    ts: i64,
+) -> Result<(), LedgerError> {
+    let (acc_delta, counter_delta) = match direction {
+        EntryDirection::Gave => (
+            amount_minor
+                .checked_neg()
+                .ok_or(LedgerError::AmountOverflow)?,
+            amount_minor,
+        ),
+        EntryDirection::Got => (
+            amount_minor,
+            amount_minor
+                .checked_neg()
+                .ok_or(LedgerError::AmountOverflow)?,
+        ),
+    };
+    let postings = vec![
+        PostingSpec {
+            account_id: Some(account_id.to_string()),
+            ledger_bucket: "asset",
+            currency: currency.to_string(),
+            delta_minor: acc_delta,
+        },
+        PostingSpec {
+            account_id: None,
+            ledger_bucket: "receivable",
+            currency: currency.to_string(),
+            delta_minor: counter_delta,
+        },
+    ];
+    let event_id = insert_event_with_postings(
+        tx,
+        FinancialEventKind::PersonLink,
+        currency,
+        amount_minor,
+        0,
+        effective_date,
+        Some(label),
+        note,
+        None,
+        ob_ref,
+        pay_ref,
+        ts,
+        &postings,
+    )?;
+    let link_id = Uuid::new_v4().to_string();
+    tx.execute(
+        "INSERT INTO person_ledger_links (id, event_id, account_id, obligation_id, payment_id, created_at_epoch_ms) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        params![link_id, event_id, account_id, ob_ref, pay_ref, ts],
+    )
+    .map_err(|_| LedgerError::storage("insert_person_link_failed"))?;
+    Ok(())
 }

@@ -10,6 +10,7 @@ pub(crate) mod journal_repo;
 pub(crate) mod money_queries;
 mod money_query_loaders;
 pub mod people_queries;
+mod people_manage_repo;
 mod people_repo;
 pub(crate) mod people_tx;
 mod portability_repo;

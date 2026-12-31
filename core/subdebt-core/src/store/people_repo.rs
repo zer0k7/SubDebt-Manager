@@ -11,6 +11,7 @@ use crate::money::{checked_sub, normalize_currency, parse_positive_minor, valida
 use super::people_queries::{ensure_person_exists, load_obligation_by_id, load_payment_by_id};
 pub(crate) use super::people_tx::{
     active_allocated_for_obligation, apply_person_entry_tx, normalize_due_date,
+    reverse_linked_obligation_events, sync_linked_obligation_event,
 };
 use super::{
     append_revision, check_idempotency, finish_command, hash_payload, next_sort_order,
@@ -198,6 +199,16 @@ impl LedgerStore {
             });
         }
 
+        sync_linked_obligation_event(
+            &tx,
+            &ob.id,
+            ob.direction,
+            ob.amount_minor,
+            new_amount_minor,
+            &new_effective_date,
+            new_note.as_deref(),
+        )?;
+
         tx.execute(
             "UPDATE obligations SET amount_minor = ?1, effective_date = ?2, due_date = ?3, note = ?4 WHERE id = ?5",
             params![new_amount_minor, new_effective_date, new_due_date, new_note, ob.id],
@@ -343,6 +354,7 @@ impl LedgerStore {
             params![ob.id],
         )
         .map_err(|_| LedgerError::storage("void_obligation_failed"))?;
+        reverse_linked_obligation_events(&tx, &ob.id, &op_id)?;
         let new_json = serde_json::json!({ "is_voided": true, "reason": reason }).to_string();
         append_revision(
             &tx,

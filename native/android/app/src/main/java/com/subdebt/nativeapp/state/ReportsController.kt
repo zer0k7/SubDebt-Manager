@@ -293,13 +293,27 @@ class ReportsController(
         refreshReportPreview()
     }
 
-    fun openPersonStatement(personId: String) {
+    fun openPersonStatement(
+        personId: String,
+        currency: String? = null,
+    ) {
         val ym = YearMonth.parse(todayProvider().take(7))
         val from = ym.atDay(1).toString()
         val to = ym.atEndOfMonth().toString()
+        val activeCurrency =
+            currency?.takeIf { it.isNotBlank() }
+                ?: uiState.value.personDetail.detail
+                    ?.takeIf { it.person.id == personId }
+                    ?.balances
+                    ?.firstOrNull()
+                    ?.currency
+                ?: uiState.value.people.people
+                    .firstOrNull { it.person.id == personId }
+                    ?.primaryCurrency
+                ?: DEFAULT_CURRENCY
         uiState.update { it.copy(reports = ReportsExportUiState(isOpen = true, dateFrom = from, dateTo = to)) }
         scope.launch {
-            repository.loadPersonStatement(personId, DEFAULT_CURRENCY, from, to).fold(
+            repository.loadPersonStatement(personId, activeCurrency, from, to).fold(
                 onSuccess = { st -> uiState.update { it.copy(reports = it.reports.copy(personStatement = st, errorMessage = null)) } },
                 onFailure = { err -> uiState.update { it.copy(reports = it.reports.copy(errorMessage = err.toUserMessage())) } },
             )

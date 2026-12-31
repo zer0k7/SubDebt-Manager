@@ -331,6 +331,8 @@ private fun PeopleDestinationHost(
             },
             viewModel.people::openEntryDetail,
             { viewModel.people.refreshPersonDetail(pid, append = true) },
+            onShareStatement = { viewModel.reports.openPersonStatement(pid) },
+            onOpenReminderSettings = viewModel.reminders::openRemindersSheet,
         )
     }
     if (useTwoPane) {

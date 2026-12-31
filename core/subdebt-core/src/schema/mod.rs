@@ -6,12 +6,13 @@ mod v5;
 mod v6;
 mod v7;
 mod v8;
+mod v9;
 
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::error::LedgerError;
 
-pub const CURRENT_SCHEMA_VERSION: i64 = 8;
+pub const CURRENT_SCHEMA_VERSION: i64 = 9;
 
 pub fn configure_connection(conn: &Connection) -> Result<(), LedgerError> {
     conn.execute_batch(
@@ -72,6 +73,9 @@ pub fn run_migrations(conn: &mut Connection) -> Result<(), LedgerError> {
     if applied_version < 8 {
         v8::apply(conn)?;
     }
+    if applied_version < 9 {
+        v9::apply(conn)?;
+    }
 
     Ok(())
 }
@@ -122,6 +126,54 @@ mod tests {
                 r.get(0)
             })
             .unwrap();
-        assert_eq!(version, 8);
+        assert_eq!(version, 9);
+    }
+
+    #[test]
+    fn upgrades_existing_v8_to_v9() {
+        let mut db = Connection::open_in_memory().unwrap();
+        configure_connection(&db).unwrap();
+        db.execute_batch("CREATE TABLE schema_migrations(version INTEGER PRIMARY KEY,applied_at_epoch_ms INTEGER NOT NULL);").unwrap();
+        for migration in [
+            v1::apply,
+            v2::apply,
+            v3::apply,
+            v4::apply,
+            v5::apply,
+            v6::apply,
+            v7::apply,
+            v8::apply,
+        ] {
+            migration(&mut db).unwrap();
+        }
+        db.execute_batch(
+            "INSERT INTO people(id,display_name,phone,created_at_epoch_ms,sort_order) VALUES('p1','Asha','999',1,1);
+             INSERT INTO obligations(id,person_id,direction,currency,amount_minor,effective_date,due_date,note,is_opening_balance,is_voided,created_at_epoch_ms,sort_order)
+             VALUES('o1','p1','gave','INR',50000,'2027-01-01','2027-01-10','Loan',0,0,2,2);",
+        )
+        .unwrap();
+        run_migrations(&mut db).unwrap();
+        run_migrations(&mut db).unwrap();
+        let archived: i64 = db
+            .query_row("SELECT is_archived FROM people WHERE id='p1'", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(archived, 0);
+        let (mode, csv): (String, String) = db
+            .query_row(
+                "SELECT reminder_mode, reminder_lead_days_csv FROM obligations WHERE id='o1'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(mode, "default");
+        assert_eq!(csv, "");
+        let version: i64 = db
+            .query_row("SELECT MAX(version) FROM schema_migrations", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(version, 9);
     }
 }

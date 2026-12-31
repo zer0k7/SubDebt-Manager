@@ -1,11 +1,12 @@
-use rusqlite::{params, Transaction};
+use rusqlite::{params, OptionalExtension, Transaction};
 use uuid::Uuid;
 
 use crate::engine::{build_obligation_views, compute_fifo_allocations};
 use crate::error::LedgerError;
 use crate::model::{EntryDirection, OverpaymentChoice, SettlementMode};
-use crate::money::validate_iso_date;
+use crate::money::{checked_sub, validate_iso_date};
 
+use super::accounts_repo::{ensure_can_debit, load_account_row};
 use super::people_queries::{
     load_allocations_for_person, load_obligations_for_person, load_payments_for_person,
 };
@@ -227,4 +228,110 @@ pub(crate) fn insert_payment(
         },
     )?;
     Ok(id)
+}
+
+pub(crate) fn reverse_linked_obligation_events(
+    tx: &Transaction<'_>,
+    obligation_id: &str,
+    op_id: &str,
+) -> Result<(), LedgerError> {
+    tx.execute(
+        "UPDATE financial_events
+         SET is_reversed = 1, reversed_by_operation_id = ?1
+         WHERE is_reversed = 0
+           AND (
+             person_obligation_id = ?2
+             OR id IN (SELECT event_id FROM person_ledger_links WHERE obligation_id = ?2)
+           )",
+        params![op_id, obligation_id],
+    )
+    .map_err(|_| LedgerError::storage("reverse_linked_event_failed"))?;
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn sync_linked_obligation_event(
+    tx: &Transaction<'_>,
+    obligation_id: &str,
+    direction: EntryDirection,
+    old_amount_minor: i64,
+    new_amount_minor: i64,
+    new_effective_date: &str,
+    new_note: Option<&str>,
+) -> Result<(), LedgerError> {
+    let mut stmt = tx
+        .prepare(
+            "SELECT id, currency FROM financial_events
+             WHERE is_reversed = 0
+               AND person_payment_id IS NULL
+               AND event_kind = 'person_link'
+               AND (
+                 person_obligation_id = ?1
+                 OR id IN (
+                   SELECT event_id FROM person_ledger_links
+                   WHERE obligation_id = ?1 AND payment_id IS NULL
+                 )
+               )",
+        )
+        .map_err(|_| LedgerError::storage("find_linked_event_failed"))?;
+    let events = stmt
+        .query_map(params![obligation_id], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+        })
+        .map_err(|_| LedgerError::storage("query_linked_event_failed"))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|_| LedgerError::storage("row_linked_event_failed"))?;
+    drop(stmt);
+
+    for (event_id, currency) in events {
+        if direction == EntryDirection::Gave && new_amount_minor > old_amount_minor {
+            let increase = checked_sub(new_amount_minor, old_amount_minor)?;
+            let account_id: Option<String> = tx
+                .query_row(
+                    "SELECT account_id FROM postings
+                     WHERE event_id = ?1 AND ledger_bucket = 'asset' AND account_id IS NOT NULL
+                     LIMIT 1",
+                    params![event_id],
+                    |r| r.get(0),
+                )
+                .optional()
+                .map_err(|_| LedgerError::storage("load_linked_account_failed"))?;
+            if let Some(aid) = account_id {
+                let acc = load_account_row(tx, &aid)?;
+                ensure_can_debit(tx, &acc, &currency, increase)?;
+            }
+        }
+        let (asset_delta, receivable_delta) = match direction {
+            EntryDirection::Gave => (
+                new_amount_minor
+                    .checked_neg()
+                    .ok_or(LedgerError::AmountOverflow)?,
+                new_amount_minor,
+            ),
+            EntryDirection::Got => (
+                new_amount_minor,
+                new_amount_minor
+                    .checked_neg()
+                    .ok_or(LedgerError::AmountOverflow)?,
+            ),
+        };
+        tx.execute(
+            "UPDATE financial_events
+             SET gross_amount_minor = ?1, effective_date = ?2, note = ?3
+             WHERE id = ?4",
+            params![new_amount_minor, new_effective_date, new_note, event_id],
+        )
+        .map_err(|_| LedgerError::storage("update_linked_event_failed"))?;
+        tx.execute(
+            "UPDATE postings SET delta_minor = ?1 WHERE event_id = ?2 AND ledger_bucket = 'asset'",
+            params![asset_delta, event_id],
+        )
+        .map_err(|_| LedgerError::storage("update_asset_posting_failed"))?;
+        tx.execute(
+            "UPDATE postings SET delta_minor = ?1 WHERE event_id = ?2 AND ledger_bucket = 'receivable'",
+            params![receivable_delta, event_id],
+        )
+        .map_err(|_| LedgerError::storage("update_receivable_posting_failed"))?;
+    }
+    Ok(())
 }

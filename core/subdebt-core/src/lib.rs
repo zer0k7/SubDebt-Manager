@@ -137,6 +137,24 @@ impl LedgerEngine {
     ) -> Result<CommandResult, LedgerError> {
         ffi_people::void_obligation(&self.store, command)
     }
+    pub fn update_person(
+        &self,
+        command: UpdatePersonCommand,
+    ) -> Result<CommandResult, LedgerError> {
+        ffi_people::update_person(&self.store, command)
+    }
+    pub fn set_person_archived(
+        &self,
+        command: SetPersonArchivedCommand,
+    ) -> Result<CommandResult, LedgerError> {
+        ffi_people::set_person_archived(&self.store, command)
+    }
+    pub fn set_obligation_reminder(
+        &self,
+        command: SetObligationReminderCommand,
+    ) -> Result<CommandResult, LedgerError> {
+        ffi_people::set_obligation_reminder(&self.store, command)
+    }
     pub fn query_people(&self, query: PeopleQuery) -> Result<PeopleSnapshot, LedgerError> {
         ffi_people::query_people(&self.store, query)
     }

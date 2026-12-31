@@ -24,6 +24,7 @@ data class DomainPerson(
     val phone: String?,
     val createdAtEpochMs: Long,
     val sortOrder: Long,
+    val isArchived: Boolean = false,
 )
 
 data class DomainCurrencyTotal(
@@ -85,6 +86,8 @@ data class DomainObligation(
     val isVoided: Boolean,
     val createdAtEpochMs: Long,
     val sortOrder: Long,
+    val reminderMode: String = "default",
+    val reminderLeadDaysCsv: String = "",
 )
 
 data class DomainAllocation(

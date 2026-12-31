@@ -37,10 +37,11 @@ fun RefundSheet(
     if (!form.isOpen || orig == null) return
     val palette = SubDebtThemeDefaults.palette
     val metrics = SubDebtThemeDefaults.metrics
+    val symbol = DisplayFormatters.currencySymbol(orig.currency)
 
     AdaptiveEditorScaffold(
         onDismissRequest = onDismiss,
-        tabletopHeader = "Refund · ₹${form.amountInput.ifBlank { "0" }}",
+        tabletopHeader = "Refund · $symbol${form.amountInput.ifBlank { "0" }}",
     ) {
         Text("Record refund", style = MaterialTheme.typography.titleLarge, color = palette.textPrimary)
         Text(
@@ -53,14 +54,18 @@ fun RefundSheet(
             value = form.amountInput,
             onValueChange = { v -> onChange { it.copy(amountInput = v) } },
             label = "Refund amount (max ${DisplayFormatters.formatMinorDisplay(orig.refundableMinor, orig.currency)})",
-            leadingText = "₹",
+            leadingText = symbol,
             error = form.errorMessage,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         )
 
         if (orig.refundableCategories.size > 1) {
             Spacer(modifier = Modifier.height(12.dp))
-            Text("Allocate refund by category", style = MaterialTheme.typography.labelLarge, color = palette.textSecondary)
+            Text(
+                text = "Allocate refund by category",
+                style = MaterialTheme.typography.labelLarge,
+                color = palette.textSecondary,
+            )
             Text(
                 "Leave blank to apply automatically within remaining category caps.",
                 style = MaterialTheme.typography.labelMedium,
@@ -73,8 +78,11 @@ fun RefundSheet(
                     onValueChange = { v ->
                         onChange { it.copy(categoryAllocations = it.categoryAllocations + (catBal.category to v)) }
                     },
-                    label = "${catBal.category} (left ${DisplayFormatters.formatMinorDisplay(catBal.refundableMinor, orig.currency)})",
-                    leadingText = "₹",
+                    label =
+                        "${catBal.category} (left ${
+                            DisplayFormatters.formatMinorDisplay(catBal.refundableMinor, orig.currency)
+                        })",
+                    leadingText = symbol,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 )
             }
@@ -82,7 +90,12 @@ fun RefundSheet(
 
         Spacer(modifier = Modifier.height(10.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(form.targetAccountId.isEmpty(), { onChange { it.copy(targetAccountId = "") } }, { Text("Unlinked cash") })
+            FilterChip(
+                selected = form.targetAccountId.isEmpty(),
+                onClick = { onChange { it.copy(targetAccountId = "") } },
+                label = { Text("Unlinked cash") },
+                modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget),
+            )
             accounts.filter { !it.isArchived && it.currency == orig.currency }.forEach { acc ->
                 FilterChip(
                     selected = form.targetAccountId == acc.id,

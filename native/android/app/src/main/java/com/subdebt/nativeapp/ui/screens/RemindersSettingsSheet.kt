@@ -21,6 +21,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.subdebt.nativeapp.data.DomainReminderPreferences
 import com.subdebt.nativeapp.state.RemindersUiState
@@ -28,6 +31,8 @@ import com.subdebt.nativeapp.ui.components.BottomSheetScaffold
 import com.subdebt.nativeapp.ui.components.SubDebtButton
 import com.subdebt.nativeapp.ui.components.SubDebtButtonVariant
 import com.subdebt.nativeapp.ui.theme.SubDebtThemeDefaults
+
+private const val MINUTE_STEP = 15
 
 @Composable
 fun RemindersSettingsSheet(
@@ -60,7 +65,11 @@ fun RemindersSettingsSheet(
         Spacer(modifier = Modifier.height(10.dp))
 
         if (!state.notificationsAllowed) {
-            Text("Notifications are blocked by phone settings.", style = MaterialTheme.typography.bodyMedium, color = palette.payable)
+            Text(
+                text = "Notifications are blocked by phone settings.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.payable,
+            )
             Spacer(modifier = Modifier.height(6.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -95,37 +104,61 @@ fun RemindersSettingsSheet(
         }
 
         ToggleRow("Master switch", p.masterEnabled) { en -> onUpdatePrefs { it.copy(masterEnabled = en) } }
-        ToggleRow("Bills & recharges", p.billsRechargesEnabled) { en -> onUpdatePrefs { it.copy(billsRechargesEnabled = en) } }
+        ToggleRow(
+            "Bills & recharges",
+            p.billsRechargesEnabled,
+        ) { en -> onUpdatePrefs { it.copy(billsRechargesEnabled = en) } }
         ToggleRow(
             "Subscriptions & trials",
             p.subscriptionsTrialsEnabled,
         ) { en -> onUpdatePrefs { it.copy(subscriptionsTrialsEnabled = en) } }
-        ToggleRow("Money I owe", p.debtsIOweEnabled) { en -> onUpdatePrefs { it.copy(debtsIOweEnabled = en) } }
-        ToggleRow("Money owed to me", p.creditsOwedToMeEnabled) { en -> onUpdatePrefs { it.copy(creditsOwedToMeEnabled = en) } }
-        ToggleRow("Monthly budget (80% / 100%)", p.monthlyBudgetEnabled) { en -> onUpdatePrefs { it.copy(monthlyBudgetEnabled = en) } }
-        ToggleRow("Category budgets (80% / 100%)", p.categoryBudgetEnabled) { en -> onUpdatePrefs { it.copy(categoryBudgetEnabled = en) } }
+        ToggleRow(
+            "Money I owe",
+            p.debtsIOweEnabled,
+        ) { en -> onUpdatePrefs { it.copy(debtsIOweEnabled = en) } }
+        ToggleRow(
+            "Money owed to me",
+            p.creditsOwedToMeEnabled,
+        ) { en -> onUpdatePrefs { it.copy(creditsOwedToMeEnabled = en) } }
+        ToggleRow(
+            "Monthly budget (80% / 100%)",
+            p.monthlyBudgetEnabled,
+        ) { en -> onUpdatePrefs { it.copy(monthlyBudgetEnabled = en) } }
+        ToggleRow(
+            "Category budgets (80% / 100%)",
+            p.categoryBudgetEnabled,
+        ) { en -> onUpdatePrefs { it.copy(categoryBudgetEnabled = en) } }
 
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
+        Spacer(modifier = Modifier.height(10.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                "Preferred time: ${p.preferredHour.toString().padStart(2, '0')}:${p.preferredMinute.toString().padStart(2, '0')}",
-                style = MaterialTheme.typography.bodyMedium,
+                text =
+                    "Preferred time: ${p.preferredHour.toString().padStart(2, '0')}:" +
+                        p.preferredMinute.toString().padStart(2, '0'),
+                style = MaterialTheme.typography.titleMedium,
                 color = palette.textPrimary,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SubDebtButton(
-                    "-",
-                    { onUpdatePrefs { it.copy(preferredHour = (it.preferredHour + 23) % 24) } },
-                    variant = SubDebtButtonVariant.SECONDARY,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                TimeStepControl(
+                    label = "Hour",
+                    valueText = p.preferredHour.toString().padStart(2, '0'),
+                    onDecrement = { onUpdatePrefs { it.copy(preferredHour = (it.preferredHour + 23) % 24) } },
+                    onIncrement = { onUpdatePrefs { it.copy(preferredHour = (it.preferredHour + 1) % 24) } },
+                    modifier = Modifier.weight(1f),
                 )
-                SubDebtButton(
-                    "+",
-                    { onUpdatePrefs { it.copy(preferredHour = (it.preferredHour + 1) % 24) } },
-                    variant = SubDebtButtonVariant.SECONDARY,
+                TimeStepControl(
+                    label = "Minute",
+                    valueText = p.preferredMinute.toString().padStart(2, '0'),
+                    onDecrement = {
+                        onUpdatePrefs { it.copy(preferredMinute = (it.preferredMinute + 60 - MINUTE_STEP) % 60) }
+                    },
+                    onIncrement = {
+                        onUpdatePrefs { it.copy(preferredMinute = (it.preferredMinute + MINUTE_STEP) % 60) }
+                    },
+                    modifier = Modifier.weight(1f),
                 )
             }
         }
@@ -133,13 +166,25 @@ fun RemindersSettingsSheet(
         Spacer(modifier = Modifier.height(10.dp))
         HorizontalDivider(color = palette.divider)
         Spacer(modifier = Modifier.height(8.dp))
-        Text("Upcoming planned (${state.upcoming.size})", style = MaterialTheme.typography.labelLarge, color = palette.textSecondary)
+        Text(
+            text = "Upcoming planned (${state.upcoming.size})",
+            style = MaterialTheme.typography.labelLarge,
+            color = palette.textSecondary,
+        )
         if (state.upcoming.isEmpty()) {
-            Text("No eligible upcoming reminders.", style = MaterialTheme.typography.labelMedium, color = palette.textTertiary)
+            Text(
+                text = "No eligible upcoming reminders.",
+                style = MaterialTheme.typography.labelMedium,
+                color = palette.textTertiary,
+            )
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 state.upcoming.take(5).forEach { item ->
-                    Text("${item.fireDate} · ${item.title}", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
+                    Text(
+                        text = "${item.fireDate} · ${item.title}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.textPrimary,
+                    )
                 }
             }
         }
@@ -149,11 +194,26 @@ fun RemindersSettingsSheet(
         }
         Spacer(modifier = Modifier.height(10.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SubDebtButton("Repair alarms", onRepair, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.weight(1f))
+            SubDebtButton(
+                text = "Repair alarms",
+                onClick = onRepair,
+                variant = SubDebtButtonVariant.SECONDARY,
+                modifier = Modifier.weight(1f),
+            )
             if (state.testReminderActive) {
-                SubDebtButton("Clear test", onCancelTest, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.weight(1f))
+                SubDebtButton(
+                    text = "Clear test",
+                    onClick = onCancelTest,
+                    variant = SubDebtButtonVariant.SECONDARY,
+                    modifier = Modifier.weight(1f),
+                )
             } else {
-                SubDebtButton("Test alert", onSendTest, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.weight(1f))
+                SubDebtButton(
+                    text = "Test alert",
+                    onClick = onSendTest,
+                    variant = SubDebtButtonVariant.SECONDARY,
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
         Text(
@@ -163,6 +223,48 @@ fun RemindersSettingsSheet(
         )
         Spacer(modifier = Modifier.height(12.dp))
         SubDebtButton("Done", onDismiss, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+private fun TimeStepControl(
+    label: String,
+    valueText: String,
+    onDecrement: () -> Unit,
+    onIncrement: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = SubDebtThemeDefaults.palette
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = palette.textSecondary)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            SubDebtButton(
+                text = "-",
+                onClick = onDecrement,
+                variant = SubDebtButtonVariant.SECONDARY,
+                modifier = Modifier.semantics { contentDescription = "Decrease $label" },
+            )
+            Text(
+                text = valueText,
+                style = MaterialTheme.typography.titleMedium,
+                color = palette.textPrimary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f),
+            )
+            SubDebtButton(
+                text = "+",
+                onClick = onIncrement,
+                variant = SubDebtButtonVariant.SECONDARY,
+                modifier = Modifier.semantics { contentDescription = "Increase $label" },
+            )
+        }
     }
 }
 

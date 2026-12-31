@@ -13,12 +13,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.subdebt.nativeapp.state.BudgetFormState
+import com.subdebt.nativeapp.state.DEFAULT_CURRENCY
 import com.subdebt.nativeapp.ui.components.AdaptiveEditorScaffold
 import com.subdebt.nativeapp.ui.components.SubDebtButton
 import com.subdebt.nativeapp.ui.components.SubDebtButtonVariant
 import com.subdebt.nativeapp.ui.components.SubDebtTextField
 import com.subdebt.nativeapp.ui.theme.SubDebtThemeDefaults
 import com.subdebt.nativeapp.ui.theme.SubDebtType
+import com.subdebt.nativeapp.ui.util.DisplayFormatters
 
 @Composable
 fun BudgetSheet(
@@ -33,10 +35,13 @@ fun BudgetSheet(
     if (!form.isOpen) return
     val palette = SubDebtThemeDefaults.palette
     val isCategory = form.category != null
+    val currency = DEFAULT_CURRENCY
+    val symbol = DisplayFormatters.currencySymbol(currency)
 
+    val headerLabel = if (isCategory) form.category else "Monthly"
     AdaptiveEditorScaffold(
         onDismissRequest = onDismiss,
-        tabletopHeader = "${if (isCategory) form.category else "Monthly"} cap · ₹${form.capInput.ifBlank { "0" }}",
+        tabletopHeader = "$headerLabel cap · $symbol${form.capInput.ifBlank { "0" }}",
     ) {
         Text(
             text = if (isCategory) "Category cap (${form.monthKey})" else "Monthly cap (${form.monthKey})",
@@ -44,7 +49,7 @@ fun BudgetSheet(
             color = palette.textPrimary,
         )
         Text(
-            text = "Leave removed to keep unconfigured, or enter 0 for a strict ₹0 cap.",
+            text = "Leave removed to keep unconfigured, or enter 0 for a strict ${symbol}0 cap.",
             style = MaterialTheme.typography.labelMedium,
             color = palette.textTertiary,
         )
@@ -61,8 +66,8 @@ fun BudgetSheet(
         SubDebtTextField(
             value = form.capInput,
             onValueChange = onCapChange,
-            label = "Cap amount (INR)",
-            leadingText = "₹",
+            label = "Cap amount ($currency)",
+            leadingText = symbol,
             textStyle = SubDebtType.inputAmount,
             error = form.errorMessage,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),

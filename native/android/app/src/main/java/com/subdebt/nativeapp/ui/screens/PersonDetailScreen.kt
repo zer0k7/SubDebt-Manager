@@ -1,57 +1,52 @@
 package com.subdebt.nativeapp.ui.screens
 
-import androidx.compose.foundation.BorderStroke
+import android.content.Intent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.subdebt.nativeapp.data.DomainBalanceStatus
 import com.subdebt.nativeapp.data.DomainDirection
 import com.subdebt.nativeapp.data.DomainObligation
 import com.subdebt.nativeapp.data.DomainTimelineItem
 import com.subdebt.nativeapp.state.PersonDetailUiState
 import com.subdebt.nativeapp.ui.adaptive.LocalAdaptiveSpec
-import com.subdebt.nativeapp.ui.components.AmountText
-import com.subdebt.nativeapp.ui.components.BadgeTone
-import com.subdebt.nativeapp.ui.components.DirectionBadge
 import com.subdebt.nativeapp.ui.components.EmptyStateView
+import com.subdebt.nativeapp.ui.components.PersonAvatar
 import com.subdebt.nativeapp.ui.components.SubDebtButton
 import com.subdebt.nativeapp.ui.components.SubDebtButtonVariant
 import com.subdebt.nativeapp.ui.components.TimelineRow
 import com.subdebt.nativeapp.ui.theme.SubDebtThemeDefaults
-import com.subdebt.nativeapp.ui.theme.SubDebtType
-import com.subdebt.nativeapp.ui.util.DisplayFormatters
+import java.time.LocalDate
+import java.time.YearMonth
 
 @Composable
 fun PersonDetailScreen(
@@ -64,15 +59,62 @@ fun PersonDetailScreen(
     onSettleObligation: (DomainObligation, String) -> Unit,
     onOpenTimelineItem: (DomainTimelineItem) -> Unit,
     onLoadMoreTimeline: () -> Unit,
+    onShareStatement: (() -> Unit)? = null,
+    onComposeReminder: (() -> Unit)? = null,
+    onOpenReminderSettings: (() -> Unit)? = null,
 ) {
     val palette = SubDebtThemeDefaults.palette
     val metrics = SubDebtThemeDefaults.metrics
     val spec = LocalAdaptiveSpec.current
+    val context = LocalContext.current
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val bottomPad = if (spec.useNavigationRail) navBottom + 24.dp else navBottom + metrics.bottomBarReserved
     val detail = state.detail
     val primaryBalance = detail?.balances?.firstOrNull()
     val activeCurrency = primaryBalance?.currency ?: "INR"
+
+    var directionFilter by rememberSaveable { mutableStateOf(TimelineDirectionFilter.ALL) }
+    var dateFilter by rememberSaveable { mutableStateOf(TimelineDateFilter.ALL) }
+    var showReminderSheet by remember { mutableStateOf(false) }
+    var reminderDraft by remember { mutableStateOf("") }
+
+    val filteredTimeline =
+        remember(detail?.timeline, directionFilter, dateFilter) {
+            val source = detail?.timeline.orEmpty()
+            val today = LocalDate.now()
+            val currentMonth = YearMonth.from(today)
+            val thirtyDaysAgo = today.minusDays(30)
+            source.filter { item ->
+                val dirMatch =
+                    when (directionFilter) {
+                        TimelineDirectionFilter.ALL -> true
+                        TimelineDirectionFilter.GAVE -> item.direction == DomainDirection.GAVE
+                        TimelineDirectionFilter.GOT -> item.direction == DomainDirection.GOT
+                    }
+                val dateMatch =
+                    when (dateFilter) {
+                        TimelineDateFilter.ALL -> true
+                        TimelineDateFilter.THIS_MONTH ->
+                            runCatching { YearMonth.from(LocalDate.parse(item.effectiveDate)) == currentMonth }
+                                .getOrDefault(true)
+                        TimelineDateFilter.LAST_30_DAYS ->
+                            runCatching { !LocalDate.parse(item.effectiveDate).isBefore(thirtyDaysAgo) }
+                                .getOrDefault(true)
+                    }
+                dirMatch && dateMatch
+            }
+        }
+    val hasActiveFilter =
+        directionFilter != TimelineDirectionFilter.ALL || dateFilter != TimelineDateFilter.ALL
+
+    if (showReminderSheet && detail != null) {
+        ReminderComposerSheet(
+            isOpen = true,
+            draftText = reminderDraft,
+            onDraftChange = { reminderDraft = it },
+            onDismiss = { showReminderSheet = false },
+        )
+    }
 
     LazyColumn(
         modifier =
@@ -92,6 +134,7 @@ fun PersonDetailScreen(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (showBack) {
                     IconButton(
@@ -108,6 +151,13 @@ fun PersonDetailScreen(
                             tint = palette.textPrimary,
                         )
                     }
+                }
+                if (detail != null) {
+                    PersonAvatar(
+                        name = detail.person.displayName,
+                        seed = detail.person.id,
+                        size = 40.dp,
+                    )
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -143,174 +193,108 @@ fun PersonDetailScreen(
             }
         } else if (detail != null) {
             item(key = "balance_header") {
-                val statusColor =
-                    when (primaryBalance?.status) {
-                        DomainBalanceStatus.YOU_WILL_GET -> palette.receivable
-                        DomainBalanceStatus.YOU_WILL_PAY -> palette.payable
-                        else -> palette.textPrimary
-                    }
-                val shape = RoundedCornerShape(metrics.radiusLarge)
-                Column(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .background(palette.surface, shape)
-                            .border(BorderStroke(1.dp, palette.divider), shape)
-                            .padding(metrics.cardPadding),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Text(
-                        text = primaryBalance?.statusLabel ?: "Settled",
-                        style = SubDebtType.displayAmount,
-                        color = statusColor,
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        SubDebtButton(
-                            text = "You gave",
-                            onClick = { onYouGave(detail.person.displayName, activeCurrency) },
-                            variant = SubDebtButtonVariant.GAVE,
-                            modifier = Modifier.weight(1f),
-                        )
-                        SubDebtButton(
-                            text = "You got",
-                            onClick = { onYouGot(detail.person.displayName, activeCurrency) },
-                            variant = SubDebtButtonVariant.GOT,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    if (detail.balances.size > 1) {
-                        HorizontalDivider(color = palette.divider)
-                        detail.balances.drop(1).forEach { bal ->
-                            Text(
-                                text = "${bal.currency}: ${bal.statusLabel}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = palette.textSecondary,
-                            )
-                        }
-                    }
-                    if (detail.openObligations.isNotEmpty()) {
-                        HorizontalDivider(color = palette.divider)
-                        Row(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .defaultMinSize(minHeight = metrics.minTouchTarget)
-                                    .clickable(onClick = onToggleOpenBreakdown),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(
-                                text = "Open entries (${detail.openObligations.size})",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = palette.textPrimary,
-                            )
-                            Icon(
-                                imageVector = if (state.showOpenBreakdown) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                                contentDescription = if (state.showOpenBreakdown) "Collapse open entries" else "Expand open entries",
-                                tint = palette.textSecondary,
-                            )
-                        }
-                        if (state.showOpenBreakdown) {
-                            detail.openObligations.forEach { ob ->
-                                val tone =
-                                    when {
-                                        ob.isOverdue -> BadgeTone.OVERDUE
-                                        ob.direction == DomainDirection.GAVE -> BadgeTone.RECEIVABLE
-                                        else -> BadgeTone.PAYABLE
-                                    }
-                                Row(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .defaultMinSize(minHeight = metrics.minTouchTarget)
-                                            .clickable { onSettleObligation(ob, detail.person.displayName) }
-                                            .padding(vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        ) {
-                                            DirectionBadge(
-                                                label = if (ob.direction == DomainDirection.GAVE) "Collect" else "Pay",
-                                                tone = tone,
-                                            )
-                                            if (ob.isOverdue) {
-                                                DirectionBadge(label = "Overdue", tone = BadgeTone.OVERDUE)
-                                            }
-                                        }
-                                        Spacer(modifier = Modifier.height(3.dp))
-                                        Text(
-                                            text = ob.note ?: DisplayFormatters.formatIsoDate(ob.effectiveDate),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = palette.textPrimary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        Text(
-                                            text = "Original ${DisplayFormatters.formatMinorDisplay(ob.principalMinor, ob.currency)}",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = palette.textTertiary,
-                                        )
-                                    }
-                                    Column(horizontalAlignment = Alignment.End) {
-                                        AmountText(
-                                            amountMinor = ob.remainingMinor,
-                                            currency = ob.currency,
-                                            style = SubDebtType.rowAmount,
-                                            color = if (ob.direction == DomainDirection.GAVE) palette.receivable else palette.payable,
-                                        )
-                                        Text(
-                                            text = "left · settle",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = palette.accent,
-                                        )
-                                    }
+                PersonBalanceCard(
+                    detail = detail,
+                    primaryBalance = primaryBalance,
+                    activeCurrency = activeCurrency,
+                    showOpenBreakdown = state.showOpenBreakdown,
+                    onToggleOpenBreakdown = onToggleOpenBreakdown,
+                    onYouGave = onYouGave,
+                    onYouGot = onYouGot,
+                    onSettleObligation = onSettleObligation,
+                    onShareStatement = {
+                        if (onShareStatement != null) {
+                            onShareStatement()
+                        } else {
+                            val statement = buildLocalPersonStatement(detail)
+                            val send =
+                                Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, statement)
                                 }
+                            runCatching {
+                                context.startActivity(Intent.createChooser(send, "Share statement"))
                             }
                         }
-                    }
-                }
-            }
-
-            item(key = "history_heading") {
-                Text(
-                    text = "History (${detail.totalTimelineCount})",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = palette.textPrimary,
-                    modifier = Modifier.padding(top = 6.dp),
+                    },
+                    onComposeReminder = {
+                        if (onComposeReminder != null) {
+                            onComposeReminder()
+                        } else {
+                            reminderDraft = buildReminderDraft(detail)
+                            showReminderSheet = true
+                        }
+                    },
+                    onOpenReminderSettings = onOpenReminderSettings,
                 )
             }
 
-            if (detail.timeline.isEmpty()) {
-                item(key = "empty_history") {
-                    EmptyStateView(
-                        title = "No entries yet",
-                        body = "Use You gave or You got above to start this person's khata.",
-                        actionLabel = "You gave",
-                        onAction = { onYouGave(detail.person.displayName, activeCurrency) },
+            item(key = "history_heading") {
+                Column(
+                    modifier = Modifier.padding(top = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text =
+                            if (hasActiveFilter) {
+                                "History (${filteredTimeline.size} of ${detail.totalTimelineCount})"
+                            } else {
+                                "History (${detail.totalTimelineCount})"
+                            },
+                        style = MaterialTheme.typography.titleMedium,
+                        color = palette.textPrimary,
                     )
-                }
-            } else {
-                items(detail.timeline, key = { it.id }) { item ->
-                    TimelineRow(
-                        item = item,
-                        onClick = { onOpenTimelineItem(item) },
-                    )
-                }
-                if (state.hasMoreTimeline) {
-                    item(key = "load_more_timeline") {
-                        SubDebtButton(
-                            text = "Load older entries",
-                            onClick = onLoadMoreTimeline,
-                            variant = SubDebtButtonVariant.SECONDARY,
-                            modifier = Modifier.fillMaxWidth(),
+                    if (detail.timeline.isNotEmpty()) {
+                        TimelineFilterStrip(
+                            directionFilter = directionFilter,
+                            dateFilter = dateFilter,
+                            onDirectionChange = { directionFilter = it },
+                            onDateChange = { dateFilter = it },
                         )
+                    }
+                }
+            }
+
+            when {
+                detail.timeline.isEmpty() -> {
+                    item(key = "empty_history") {
+                        EmptyStateView(
+                            title = "No entries yet",
+                            body = "Use You gave or You got above to start this person's khata.",
+                            actionLabel = "You gave",
+                            onAction = { onYouGave(detail.person.displayName, activeCurrency) },
+                        )
+                    }
+                }
+                filteredTimeline.isEmpty() -> {
+                    item(key = "filtered_empty") {
+                        EmptyStateView(
+                            title = "No matching entries",
+                            body = "Adjust direction or date filters to view more history.",
+                            actionLabel = "Clear filters",
+                            onAction = {
+                                directionFilter = TimelineDirectionFilter.ALL
+                                dateFilter = TimelineDateFilter.ALL
+                            },
+                        )
+                    }
+                }
+                else -> {
+                    items(filteredTimeline, key = { it.id }) { item ->
+                        TimelineRow(
+                            item = item,
+                            onClick = { onOpenTimelineItem(item) },
+                        )
+                    }
+                    if (state.hasMoreTimeline) {
+                        item(key = "load_more_timeline") {
+                            SubDebtButton(
+                                text = "Load older entries",
+                                onClick = onLoadMoreTimeline,
+                                variant = SubDebtButtonVariant.SECONDARY,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
                 }
             }

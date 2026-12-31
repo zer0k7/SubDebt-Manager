@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use rusqlite::{params, Connection, OptionalExtension};
 
-use crate::engine::{build_obligation_views, build_person_balances};
+use crate::engine::build_obligation_views;
 use crate::error::LedgerError;
 use crate::model::EntryDirection;
 use crate::money_model::MONTHLY_BUDGET_SENTINEL;
@@ -108,8 +108,7 @@ pub(crate) fn append_person_reminders(
     let allocs = load_all_allocations(conn)?;
     let views = build_obligation_views(&obs, &allocs, &pays, today)?;
     for person in people {
-        let balances = build_person_balances(&person.id, &views, today)?;
-        if balances.iter().all(|b| b.net_minor == 0) {
+        if person.is_archived {
             continue;
         }
         for ob in views
@@ -133,7 +132,11 @@ pub(crate) fn append_person_reminders(
             if !is_channel_enabled(prefs, channel) {
                 continue;
             }
-            for lead in resolve_person_lead_days() {
+            let leads = resolve_person_lead_days(&ob.reminder_mode, &ob.reminder_lead_days_csv);
+            if leads.is_empty() {
+                continue;
+            }
+            for lead in leads {
                 let fire_date = fire_date_for_lead(due_date, lead)?;
                 let fire_at = local_datetime_to_epoch_ms(
                     &fire_date,
