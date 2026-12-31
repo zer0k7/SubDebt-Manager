@@ -151,6 +151,9 @@ internal class JourneyCaptures(
             .onNode(hasTestTag("create_DESTINATION"))
             .performScrollTo()
             .assertIsDisplayed()
+        rule.waitForIdle()
+        rule
+            .onNode(hasTestTag("create_DESTINATION"))
             .performClick()
         await("New account")
         tap("Cash")
@@ -277,6 +280,8 @@ internal class JourneyCaptures(
                 .boundsInRoot.center.y
         val offset = markerCenter() - center
         scroll.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, offset) }
+        rule.waitForIdle()
+        android.os.SystemClock.sleep(250L)
         rule.waitForIdle()
         val position = axis().value()
         assertTrue(position > 0f && position < axis().maxValue())

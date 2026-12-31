@@ -47,7 +47,7 @@ internal fun TimelineFilterStrip(
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(
                 count = TimelineDirectionFilter.entries.size,
-                key = { TimelineDirectionFilter.entries[it].name },
+                key = { "dir_${TimelineDirectionFilter.entries[it].name}" },
             ) { idx ->
                 val option = TimelineDirectionFilter.entries[idx]
                 val selected = directionFilter == option
@@ -65,7 +65,7 @@ internal fun TimelineFilterStrip(
             }
             items(
                 count = TimelineDateFilter.entries.size,
-                key = { TimelineDateFilter.entries[it].name },
+                key = { "date_${TimelineDateFilter.entries[it].name}" },
             ) { idx ->
                 val option = TimelineDateFilter.entries[idx]
                 val selected = dateFilter == option

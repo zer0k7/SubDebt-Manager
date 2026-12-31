@@ -224,11 +224,26 @@ impl LedgerStore {
             .optional()
             .map_err(|_| LedgerError::storage("load_open_occ_failed"))?;
         if let Some(occ_id) = earliest_occ_id {
-            tx.execute(
-                "UPDATE plan_occurrences SET due_date = ?1, expected_amount_minor = ?2 WHERE id = ?3",
-                params![next_due, billed, occ_id],
-            )
-            .map_err(|_| LedgerError::storage("update_open_occ_failed"))?;
+            let clash: i64 = tx
+                .query_row(
+                    "SELECT COUNT(*) FROM plan_occurrences WHERE plan_id = ?1 AND due_date = ?2 AND id != ?3",
+                    params![cmd.plan_id, next_due, occ_id],
+                    |r| r.get(0),
+                )
+                .map_err(|_| LedgerError::storage("load_open_occ_failed"))?;
+            if clash == 0 {
+                tx.execute(
+                    "UPDATE plan_occurrences SET due_date = ?1, expected_amount_minor = ?2 WHERE id = ?3",
+                    params![next_due, billed, occ_id],
+                )
+                .map_err(|_| LedgerError::storage("update_open_occ_failed"))?;
+            } else {
+                tx.execute(
+                    "UPDATE plan_occurrences SET expected_amount_minor = ?1 WHERE id = ?2",
+                    params![billed, occ_id],
+                )
+                .map_err(|_| LedgerError::storage("update_open_occ_failed"))?;
+            }
         }
         record_plan_lifecycle(
             &tx,
