@@ -228,7 +228,7 @@ fun SpendScreen(
                                     .take(7)
                             },
                         selectedDate = diaryState.selectedDate,
-                        currency = rep?.currency ?: "INR",
+                        currency = rep?.currency ?: com.subdebt.nativeapp.data.DEFAULT_CURRENCY,
                         dailySeries = rep?.dailySeries.orEmpty(),
                         onShiftMonth = { delta ->
                             val ym =
@@ -327,7 +327,7 @@ fun SpendScreen(
                     }
                     item(
                         key = "fc_head",
-                    ) { Text("12-month anchored plan forecast", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary) }
+                    ) { Text("12-month plan forecast", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary) }
                     items(rep.forecast12m, key = { "fc_${it.monthKey}" }) { f ->
                         Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(f.monthKey, style = MaterialTheme.typography.bodyMedium, color = palette.textSecondary)

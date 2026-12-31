@@ -80,7 +80,9 @@ internal class ExpoMedia(
             val field = "${slot}ImageUri"
             val bytes = image(row, field, media)
             if (bytes == null) {
-                if (!row.isNull(field) && row.optString(field).isNotBlank())warnings.add("Wallet $src has no embedded $slot image.")
+                if (!row.isNull(field) && row.optString(field).isNotBlank()) {
+                    warnings.add("Wallet $src has no embedded $slot image.")
+                }
                 continue
             }
             val mime = type(bytes)
