@@ -249,7 +249,7 @@ fun BackupCenterSheet(
             Text(
                 "${prev.peopleCount} people, ${prev.accountsCount} accounts, ${prev.eventsCount} entries, " +
                     "${prev.plansCount} plans, ${prev.receiptsCount} receipts, " +
-                        "${prev.walletItemsCount} wallet items. " +
+                    "${prev.walletItemsCount} wallet items. " +
                     "Conflicts: ${prev.conflictCount}.",
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.textPrimary,
@@ -291,7 +291,7 @@ fun BackupCenterSheet(
             Text(
                 "${p.debtsCount} debts · ${p.creditsCount} credits · ${p.embeddedPaymentsCount} repayments · " +
                     "${p.subscriptionsCount} plans · ${p.walletItemsCount} wallet items · " +
-                        "${p.customCategoriesCount} categories",
+                    "${p.customCategoriesCount} categories",
                 color = palette.textSecondary,
             )
             p.warnings.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = palette.textSecondary) }

@@ -216,13 +216,13 @@ class DailyFolderBackupWorker(
             BackupSchedulePolicy
                 .selectRunsToPrune(updatedRuns, destId, prefs.folderRetentionCount, runId)
                 .forEach { oldRun ->
-                val oldUri = oldRun.remoteOrDocRef?.let { runCatching { Uri.parse(it) }.getOrNull() }
-                if (oldUri != null) {
-                    val doc = DocumentFile.fromSingleUri(applicationContext, oldUri)
-                    if (doc != null && doc.exists()) runCatching { doc.delete() }
+                    val oldUri = oldRun.remoteOrDocRef?.let { runCatching { Uri.parse(it) }.getOrNull() }
+                    if (oldUri != null) {
+                        val doc = DocumentFile.fromSingleUri(applicationContext, oldUri)
+                        if (doc != null && doc.exists()) runCatching { doc.delete() }
+                    }
+                    app.securityRepository.markAutoBackupPruned(oldRun.id)
                 }
-                app.securityRepository.markAutoBackupPruned(oldRun.id)
-            }
         }
 
         val statusLabel =

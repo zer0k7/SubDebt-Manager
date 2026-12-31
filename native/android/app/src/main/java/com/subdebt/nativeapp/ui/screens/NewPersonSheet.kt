@@ -268,8 +268,14 @@ private fun findPotentialDuplicate(
     val normPhone = rawPhone.filter { it.isDigit() }
     if (normName.isEmpty() && normPhone.length < 5) return null
     return existingPeople.firstOrNull { item ->
-        val existingName = item.person.displayName.trim().lowercase()
-        val existingPhone = item.person.phone.orEmpty().filter { it.isDigit() }
+        val existingName =
+            item.person.displayName
+                .trim()
+                .lowercase()
+        val existingPhone =
+            item.person.phone
+                .orEmpty()
+                .filter { it.isDigit() }
         val nameMatches = normName.isNotEmpty() && existingName == normName
         val phoneMatches =
             when {

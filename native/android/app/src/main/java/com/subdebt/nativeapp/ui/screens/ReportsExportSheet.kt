@@ -183,8 +183,9 @@ fun ReportsExportSheet(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "${DisplayFormatters.formatIsoDate(entry.effectiveDate)} · " +
-                                        timelineKindLabel(entry.kind),
+                                    text =
+                                        "${DisplayFormatters.formatIsoDate(entry.effectiveDate)} · " +
+                                            timelineKindLabel(entry.kind),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = palette.textTertiary,
                                 )

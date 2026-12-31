@@ -51,11 +51,7 @@ impl LedgerStore {
         let mut opening_balance = if has_content_filter {
             0i64
         } else {
-            crate::legacy_adapter::opening_offset(
-                &self.conn,
-                &currency,
-                req.account_id.as_deref(),
-            )?
+            crate::legacy_adapter::opening_offset(&self.conn, &currency, req.account_id.as_deref())?
         };
         let mut closing_balance = opening_balance;
         let mut gross_expense = 0i64;

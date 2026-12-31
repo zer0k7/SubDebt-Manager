@@ -265,7 +265,7 @@ internal fun AppSheetsHost(
             it.copy(note = n)
         })
     }, { c -> viewModel.people.submitEntry(c) }, viewModel.people::dismissEntrySheet, onOpeningBalanceChange = { v ->
-        viewModel.people.onEntryChanged { it.copy(isOpeningBalance = v) }
+        viewModel.people.onEntryChanged({ it.copy(isOpeningBalance = v) })
     })
     EntryDetailSheet(state.correctionForm, { v ->
         viewModel.people.onCorrectionChanged {

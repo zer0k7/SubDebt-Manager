@@ -88,7 +88,8 @@ fun SpendCalendarGrid(
         SubDebtButton("Jump to Today", onJumpToday, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
 
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val useGrid = maxWidth >= 248.dp && fontScale <= 1.4f
+            val gridWidth = maxWidth
+            val useGrid = gridWidth >= 248.dp && fontScale <= 1.4f
             if (!useGrid) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (dailySeries.isEmpty()) {
@@ -176,7 +177,7 @@ fun SpendCalendarGrid(
                                                 color = palette.textPrimary,
                                                 maxLines = 1,
                                             )
-                                            if (pt != null && maxWidth >= 360.dp && fontScale <= 1.1f && currency == "INR") {
+                                            if (pt != null && gridWidth >= 360.dp && fontScale <= 1.1f && currency == "INR") {
                                                 val short =
                                                     if (kotlin.math.abs(pt.netSpentMinor) >=
                                                         100_000L

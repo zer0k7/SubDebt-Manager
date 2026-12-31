@@ -76,10 +76,19 @@ fun PlansScreen(
 
     fun matchesSearch(p: DomainPlanRecord): Boolean {
         if (q.isEmpty()) return true
-        return p.name.lowercase().contains(q) ||
-            p.category.lowercase().contains(q) ||
-            p.note.orEmpty().lowercase().contains(q) ||
-            p.payerMode.lowercase().contains(q)
+        return p.name
+            .lowercase()
+            .contains(q) ||
+            p.category
+                .lowercase()
+                .contains(q) ||
+            p.note
+                .orEmpty()
+                .lowercase()
+                .contains(q) ||
+            p.payerMode
+                .lowercase()
+                .contains(q)
     }
 
     fun matchesFilter(p: DomainPlanRecord): Boolean =

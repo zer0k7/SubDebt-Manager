@@ -104,8 +104,7 @@ fun BrandLogoPickerSheet(
                                     if (active) palette.accent else palette.divider,
                                 ),
                                 shape,
-                            )
-                            .clickable {
+                            ).clickable {
                                 onSelect(entry)
                                 onDismiss()
                             }.padding(10.dp),

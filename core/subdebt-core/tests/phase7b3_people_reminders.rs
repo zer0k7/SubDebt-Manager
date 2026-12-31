@@ -253,14 +253,18 @@ fn update_person_and_archive_are_idempotent() {
         is_archived: true,
         created_at_epoch_ms: 2_100,
     };
-    assert!(!store
-        .set_person_archived(&archive_cmd)
-        .expect("arch 1")
-        .replayed);
-    assert!(store
-        .set_person_archived(&archive_cmd)
-        .expect("arch 2")
-        .replayed);
+    assert!(
+        !store
+            .set_person_archived(&archive_cmd)
+            .expect("arch 1")
+            .replayed
+    );
+    assert!(
+        store
+            .set_person_archived(&archive_cmd)
+            .expect("arch 2")
+            .replayed
+    );
 
     let snap = store
         .query_people(&PeopleQuery {

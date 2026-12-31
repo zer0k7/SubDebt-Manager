@@ -228,7 +228,7 @@ fun SpendScreen(
                                     .take(7)
                             },
                         selectedDate = diaryState.selectedDate,
-                        currency = rep?.currency ?: com.subdebt.nativeapp.data.DEFAULT_CURRENCY,
+                        currency = rep?.currency ?: com.subdebt.nativeapp.state.DEFAULT_CURRENCY,
                         dailySeries = rep?.dailySeries.orEmpty(),
                         onShiftMonth = { delta ->
                             val ym =

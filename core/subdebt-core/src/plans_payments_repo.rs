@@ -60,33 +60,36 @@ impl LedgerStore {
             return Err(LedgerError::validation("payment_exceeds_due"));
         }
 
-        let (created_entity_id, lifecycle_action, lifecycle_detail) =
-            if cmd.account_id.trim().is_empty() {
-                let det = match &note {
-                    Some(n) => format!("{} ({})", due_date, n),
-                    None => due_date.clone(),
-                };
-                (cmd.occurrence_id.clone(), "cash_payment", det)
-            } else {
-                let exp_note = note.unwrap_or_else(|| name.clone());
-                let event_id = insert_expense_tx(
-                    &tx,
-                    &op_id,
-                    &cmd.account_id,
-                    &currency,
-                    amount_minor,
-                    &effective_date,
-                    &category,
-                    Some(&exp_note),
-                    &[],
-                    cmd.created_at_epoch_ms,
-                )?;
-                tx.execute(
+        let (created_entity_id, lifecycle_action, lifecycle_detail) = if cmd
+            .account_id
+            .trim()
+            .is_empty()
+        {
+            let det = match &note {
+                Some(n) => format!("{} ({})", due_date, n),
+                None => due_date.clone(),
+            };
+            (cmd.occurrence_id.clone(), "cash_payment", det)
+        } else {
+            let exp_note = note.unwrap_or_else(|| name.clone());
+            let event_id = insert_expense_tx(
+                &tx,
+                &op_id,
+                &cmd.account_id,
+                &currency,
+                amount_minor,
+                &effective_date,
+                &category,
+                Some(&exp_note),
+                &[],
+                cmd.created_at_epoch_ms,
+            )?;
+            tx.execute(
                     "INSERT INTO plan_payment_links (id, occurrence_id, event_id, amount_minor, created_via_plan, is_active, created_at_epoch_ms) VALUES (?1, ?2, ?3, ?4, 1, 1, ?5)",
                     params![Uuid::new_v4().to_string(), cmd.occurrence_id, event_id, amount_minor, cmd.created_at_epoch_ms],
                 ).map_err(|_| LedgerError::storage("insert_plan_pay_link_failed"))?;
-                (event_id, "payment", due_date.clone())
-            };
+            (event_id, "payment", due_date.clone())
+        };
 
         let new_paid = checked_add(paid, amount_minor)?;
         let new_status = if new_paid >= expected {

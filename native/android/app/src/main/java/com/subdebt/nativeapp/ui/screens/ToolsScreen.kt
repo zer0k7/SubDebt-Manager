@@ -287,4 +287,3 @@ private fun formatScaledRate(rateScaled: Long): String =
         .movePointLeft(6)
         .stripTrailingZeros()
         .toPlainString()
-

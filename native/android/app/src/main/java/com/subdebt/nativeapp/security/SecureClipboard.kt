@@ -47,7 +47,11 @@ object SecureClipboard {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val current =
             runCatching {
-                cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
+                cm.primaryClip
+                    ?.takeIf { it.itemCount > 0 }
+                    ?.getItemAt(0)
+                    ?.coerceToText(context)
+                    ?.toString()
             }.getOrNull()
         if (current == secret) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {

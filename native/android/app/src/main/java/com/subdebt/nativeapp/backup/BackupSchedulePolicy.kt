@@ -15,8 +15,7 @@ object BackupSchedulePolicy {
 
     fun folderDestinationId(treeUriStr: String): String = "folder:${sha256Hex(treeUriStr.trim()).take(16)}"
 
-    fun driveDestinationId(accountEmail: String): String =
-        "drive:${sha256Hex(accountEmail.trim().lowercase()).take(16)}"
+    fun driveDestinationId(accountEmail: String): String = "drive:${sha256Hex(accountEmail.trim().lowercase()).take(16)}"
 
     fun formatLocalDay(
         epochMs: Long,

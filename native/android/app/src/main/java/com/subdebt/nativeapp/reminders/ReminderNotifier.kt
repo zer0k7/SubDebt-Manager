@@ -183,8 +183,8 @@ class AndroidReminderNotifier(
                 action = ReminderConstants.ACTION_NOTIFICATION_TAP
                 flags =
                     Intent.FLAG_ACTIVITY_NEW_TASK or
-                        Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                        Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP
                 putExtra(ReminderConstants.EXTRA_ROUTE_KIND, routeKind)
                 if (!itemId.isNullOrBlank()) {
                     putExtra(ReminderConstants.EXTRA_ITEM_ID, itemId)

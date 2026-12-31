@@ -25,8 +25,7 @@ data class DriveHttpResponse(
     val body: ByteArray,
     val headers: Map<String, String> = emptyMap(),
 ) {
-    fun headerIgnoreCase(name: String): String? =
-        headers.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
+    fun headerIgnoreCase(name: String): String? = headers.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
 }
 
 class UrlConnectionDriveTransport : DriveHttpTransport {
@@ -404,8 +403,7 @@ class GoogleDriveAppDataProvider(
         return (endInclusive + 1).coerceAtLeast(0)
     }
 
-    private suspend fun requireToken(): String =
-        tokenProvider() ?: throw DriveAuthRequiredException("Reconnect Google Drive to continue.")
+    private suspend fun requireToken(): String = tokenProvider() ?: throw DriveAuthRequiredException("Reconnect Google Drive to continue.")
 
     private fun ensureSuccess(resp: DriveHttpResponse) = DriveErrorParser.ensureSuccess(resp)
 

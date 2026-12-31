@@ -101,12 +101,8 @@ impl LedgerStore {
             params![plan_id, name, cmd.kind.as_str(), cmd.schedule_kind.as_str(), cmd.custom_interval_days.map(|v| v as i64), anchor_day, currency, amount_minor, my_share_minor, if cmd.is_shared { 1i64 } else { 0i64 }, cmd.payer_mode, if cmd.auto_renew_expected { 1i64 } else { 0i64 }, if cmd.is_trial { 1i64 } else { 0i64 }, trial_end, cmd.cutoff_local_time, effective_next_due, cmd.account_id, category, note, cmd.reminder_mode.as_str(), lead_csv, cmd.created_at_epoch_ms, sort_order],
         ).map_err(|_| LedgerError::storage("insert_plan_failed"))?;
 
-        let billed = billed_amount_minor(
-            cmd.is_shared,
-            &cmd.payer_mode,
-            amount_minor,
-            my_share_minor,
-        );
+        let billed =
+            billed_amount_minor(cmd.is_shared, &cmd.payer_mode, amount_minor, my_share_minor);
         ensure_occurrence(
             &tx,
             &plan_id,

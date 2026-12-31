@@ -263,7 +263,15 @@ fn forecast_isolates_currency_skips_inactive_and_advances_overdue_weekly() {
         PlanKind::Bill,
     );
     let paused = s
-        .create_plan(&make_plan_cmd("f1", "Paused", p, m, "INR", "1000", "2027-01-10"))
+        .create_plan(&make_plan_cmd(
+            "f1",
+            "Paused",
+            p,
+            m,
+            "INR",
+            "1000",
+            "2027-01-10",
+        ))
         .unwrap()
         .created_entity_id
         .unwrap();
@@ -275,9 +283,28 @@ fn forecast_isolates_currency_skips_inactive_and_advances_overdue_weekly() {
         created_at_epoch_ms: 1_700_000_000_100,
     })
     .unwrap();
-    s.create_plan(&make_plan_cmd("f2", "USD", p, m, "USD", "20", "2027-01-05")).unwrap();
-    s.create_plan(&make_plan_cmd("f3", "OldW", b, w, "INR", "100", "2025-01-01")).unwrap();
-    s.create_plan(&make_plan_cmd("f4", "OldM", p, m, "INR", "500", "2025-01-31")).unwrap();
+    s.create_plan(&make_plan_cmd("f2", "USD", p, m, "USD", "20", "2027-01-05"))
+        .unwrap();
+    s.create_plan(&make_plan_cmd(
+        "f3",
+        "OldW",
+        b,
+        w,
+        "INR",
+        "100",
+        "2025-01-01",
+    ))
+    .unwrap();
+    s.create_plan(&make_plan_cmd(
+        "f4",
+        "OldM",
+        p,
+        m,
+        "INR",
+        "500",
+        "2025-01-31",
+    ))
+    .unwrap();
 
     let snap = s.query_plans("2027-01-01").unwrap();
     let mut all = snap.overdue;

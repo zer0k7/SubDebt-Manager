@@ -369,11 +369,12 @@ class SecurityController(
                             if (mediaDir == null) {
                                 emptyMap()
                             } else {
-                                mediaRecords.mapNotNull { rec ->
-                                    PortableWalletExporter.openMediaBytes(mediaDir, item.id, rec)?.let {
-                                        rec.id to it
-                                    }
-                                }.toMap()
+                                mediaRecords
+                                    .mapNotNull { rec ->
+                                        PortableWalletExporter.openMediaBytes(mediaDir, item.id, rec)?.let {
+                                            rec.id to it
+                                        }
+                                    }.toMap()
                             }
                         plain to decodedMedia
                     }
