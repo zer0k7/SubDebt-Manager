@@ -39,7 +39,7 @@ fn run_rec(
 
 #[test]
 fn schema_v7_isolates_destinations_and_preserves_manual_vs_auto_slots() {
-    assert_eq!(CURRENT_SCHEMA_VERSION, 7);
+    assert_eq!(CURRENT_SCHEMA_VERSION, 8);
     let mut store = LedgerStore::open_in_memory().expect("open");
 
     store

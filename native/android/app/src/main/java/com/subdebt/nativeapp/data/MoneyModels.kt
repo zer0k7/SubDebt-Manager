@@ -64,6 +64,8 @@ data class DomainAccountsSnapshot(
     val revision: Long,
     val accounts: List<DomainAccountSummary>,
     val totalsByCurrency: List<DomainAccountCurrencyTotal>,
+    val importedCategories: List<String> = emptyList(),
+    val importedPreferences: String? = null,
 )
 
 data class DomainCategorySplitInput(
@@ -123,6 +125,9 @@ data class DomainFinancialEvent(
     val isReversed: Boolean,
     val createdAtEpochMs: Long,
     val sortOrder: Long,
+    val merchant: String? = null,
+    val paymentMethod: String? = null,
+    val localTime: String? = null,
 )
 
 data class DomainAccountPassbook(
@@ -233,6 +238,12 @@ data class RecordExpenseRequest(
     val note: String?,
     val splits: List<DomainCategorySplitInput>,
     val createdAtEpochMs: Long,
+    val merchant: String? = null,
+    val paymentMethod: String? = null,
+    val localTime: String? = null,
+    val unlinked: Boolean = false,
+    val editingId: String? = null,
+    val receipt: com.subdebt.nativeapp.export.StoredReceiptFile? = null,
 )
 
 data class RecordTransferRequest(

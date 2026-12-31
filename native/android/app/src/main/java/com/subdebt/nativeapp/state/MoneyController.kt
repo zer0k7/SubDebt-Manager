@@ -12,9 +12,11 @@ import com.subdebt.nativeapp.data.RecordIncomeRequest
 import com.subdebt.nativeapp.data.RecordSharedBillRequest
 import com.subdebt.nativeapp.data.RecordTransferRequest
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.ZoneId
 
 class MoneyController(
     private val repository: LedgerRepository,
@@ -25,39 +27,68 @@ class MoneyController(
     private val onDataChanged: () -> Unit,
     private val onRemindersChanged: () -> Unit,
 ) {
+    private var activityJob: Job? = null
+    private var overviewJob: Job? = null
+
     fun refreshOverview() {
         val today = todayProvider()
-        scope.launch {
-            repository.loadOverview(DEFAULT_CURRENCY, today.take(7), today).fold(
-                onSuccess = { snap ->
-                    uiState.update { it.copy(overview = it.overview.copy(isLoading = false, snapshot = snap, errorMessage = null)) }
-                },
-                onFailure = { err ->
-                    uiState.update { it.copy(overview = it.overview.copy(isLoading = false, errorMessage = err.toUserMessage())) }
-                },
-            )
-        }
+        overviewJob?.cancel()
+        overviewJob =
+            scope.launch {
+                repository.loadOverview(DEFAULT_CURRENCY, today.take(7), today).fold(
+                    onSuccess = { snap ->
+                        val diary =
+                            uiState.value.spendDiary.dailyDiary?.takeIf {
+                                it.date == today && it.currency == snap.currency && it.revision == snap.revision
+                            } ?: repository.loadDailyDiary(snap.currency, today, ZoneId.systemDefault().id).getOrNull()
+                        uiState.update {
+                            it.copy(
+                                overview =
+                                    OverviewUiState(
+                                        isLoading = false,
+                                        snapshot = snap,
+                                        todaySpentMinor = diary?.netSpentMinor,
+                                        todayExpenseCount = diary?.expenseCount,
+                                    ),
+                            )
+                        }
+                    },
+                    onFailure = { err ->
+                        uiState.update { it.copy(overview = it.overview.copy(isLoading = false, errorMessage = err.toUserMessage())) }
+                    },
+                )
+            }
     }
 
     fun refreshActivity(append: Boolean = false) {
         val current = uiState.value.activity
         val filter = if (current.filter.monthKey.isBlank()) current.filter.copy(monthKey = todayProvider().take(7)) else current.filter
         val offset = if (append && current.snapshot != null) current.snapshot.events.size else 0
-        scope.launch {
-            repository.loadActivity(filter, offset = offset).fold(
-                onSuccess = { snap ->
-                    val merged = if (append && current.snapshot != null) snap.copy(events = current.snapshot.events + snap.events) else snap
-                    uiState.update {
-                        it.copy(
-                            activity = it.activity.copy(isLoading = false, filter = filter, snapshot = merged, errorMessage = null),
-                        )
-                    }
-                },
-                onFailure = { err ->
-                    uiState.update { it.copy(activity = it.activity.copy(isLoading = false, errorMessage = err.toUserMessage())) }
-                },
-            )
-        }
+        activityJob?.cancel()
+        activityJob =
+            scope.launch {
+                repository.loadActivity(filter, offset = offset).fold(
+                    onSuccess = { snap ->
+                        if (uiState.value.activity.filter != current.filter) return@launch
+                        val merged =
+                            if (append &&
+                                current.snapshot != null
+                            ) {
+                                snap.copy(events = current.snapshot.events + snap.events)
+                            } else {
+                                snap
+                            }
+                        uiState.update {
+                            it.copy(
+                                activity = it.activity.copy(isLoading = false, filter = filter, snapshot = merged, errorMessage = null),
+                            )
+                        }
+                    },
+                    onFailure = { err ->
+                        uiState.update { it.copy(activity = it.activity.copy(isLoading = false, errorMessage = err.toUserMessage())) }
+                    },
+                )
+            }
     }
 
     fun updateActivityFilter(transform: (ActivityFilter) -> ActivityFilter) {
@@ -96,8 +127,11 @@ class MoneyController(
         val active =
             uiState.value.accounts.accounts
                 .filter { !it.isArchived }
-        val first = presetAccountId ?: active.firstOrNull()?.id.orEmpty()
-        val second = active.firstOrNull { it.id != first }?.id.orEmpty()
+        val source =
+            active.firstOrNull { it.id == presetAccountId } ?: active.firstOrNull()?.takeUnless { initialTab == MoneyEntryTab.EXPENSE }
+        val first = source?.id.orEmpty()
+        val currency = source?.currency ?: DEFAULT_CURRENCY
+        val second = active.firstOrNull { it.id != first && it.currency == currency }?.id.orEmpty()
         uiState.update {
             it.copy(
                 showQuickAddChooser = false,
@@ -106,6 +140,8 @@ class MoneyController(
                         isOpen = true,
                         activeTab = initialTab,
                         accountId = first,
+                        unlinked = first.isEmpty(),
+                        currency = currency,
                         toAccountId = second,
                         category = if (initialTab == MoneyEntryTab.INCOME) "Salary" else "General",
                         effectiveDate = todayProvider(),
@@ -115,12 +151,54 @@ class MoneyController(
         }
     }
 
+    fun editExpense(event: DomainFinancialEvent) {
+        if (event.isReversed ||
+            event.refundedMinor > 0 ||
+            event.splits.size > 2 ||
+            event.kind != com.subdebt.nativeapp.data.DomainEventKind.EXPENSE
+        ) {
+            return
+        }
+        val second = event.splits.getOrNull(1)
+        uiState.update {
+            if (it.eventDetail.isSubmitting) return@update it
+            it.copy(
+                eventDetail = EventDetailSheetState(),
+                moneyEventForm =
+                    MoneyEventFormState(
+                        isOpen = true,
+                        editingId = event.id,
+                        unlinked = event.accountDeltaMinor == null,
+                        currency = event.currency,
+                        accountId = event.primaryAccountId.orEmpty(),
+                        effectiveDate = event.effectiveDate,
+                        amountInput = formatEditableAmount(event.grossAmountMinor, event.currency),
+                        merchant = event.merchant.orEmpty(),
+                        paymentMethod = event.paymentMethod,
+                        localTime = event.localTime,
+                        note = event.note.orEmpty(),
+                        category = event.splits.firstOrNull()?.category ?: event.category.orEmpty(),
+                        enableCategorySplit = second != null,
+                        secondSplitCategory = second?.category.orEmpty(),
+                        firstSplitAmount =
+                            event.splits
+                                .firstOrNull()
+                                ?.let { split ->
+                                    formatEditableAmount(split.amountMinor, event.currency)
+                                }.orEmpty(),
+                        secondSplitAmount = second?.let { split -> formatEditableAmount(split.amountMinor, event.currency) }.orEmpty(),
+                    ),
+            )
+        }
+    }
+
     fun dismissMoneyEventSheet() {
-        uiState.update { it.copy(moneyEventForm = MoneyEventFormState()) }
+        uiState.update { if (it.moneyEventForm.isSubmitting) it else it.copy(moneyEventForm = MoneyEventFormState()) }
     }
 
     fun onMoneyEventFormChanged(transform: (MoneyEventFormState) -> MoneyEventFormState) {
         uiState.update {
+            if (it.moneyEventForm.isSubmitting) return@update it
             it.copy(
                 moneyEventForm = transform(it.moneyEventForm).copy(errorMessage = null, operationId = OperationIds.generate()),
             )
@@ -130,18 +208,19 @@ class MoneyController(
     fun previewEvenSplit() {
         val form = uiState.value.moneyEventForm
         val count = form.selectedParticipantIds.size + 1
-        if (form.amountInput.isBlank() || count < 2) return
+        if (!form.isOpen || form.isSubmitting || form.amountInput.isBlank() || count < 2) return
         scope.launch {
             repository
-                .previewSplit(form.amountInput, DEFAULT_CURRENCY, count)
+                .previewSplit(form.amountInput, form.currency, count)
                 .onSuccess { preview ->
-                    val userShare = formatEditableAmount(preview.sharesMinor.first(), DEFAULT_CURRENCY)
+                    val userShare = formatEditableAmount(preview.sharesMinor.first(), form.currency)
                     val partMap = mutableMapOf<String, String>()
                     form.selectedParticipantIds.forEachIndexed { idx, pid ->
                         partMap[pid] =
-                            formatEditableAmount(preview.sharesMinor.getOrElse(idx + 1) { preview.sharesMinor.last() }, DEFAULT_CURRENCY)
+                            formatEditableAmount(preview.sharesMinor.getOrElse(idx + 1) { preview.sharesMinor.last() }, form.currency)
                     }
                     uiState.update {
+                        if (it.moneyEventForm != form) return@update it
                         it.copy(
                             moneyEventForm =
                                 it.moneyEventForm.copy(
@@ -154,13 +233,16 @@ class MoneyController(
                         )
                     }
                 }.onFailure { err ->
-                    uiState.update { it.copy(moneyEventForm = it.moneyEventForm.copy(errorMessage = err.toUserMessage())) }
+                    uiState.update {
+                        if (it.moneyEventForm != form) it else it.copy(moneyEventForm = form.copy(errorMessage = err.toUserMessage()))
+                    }
                 }
         }
     }
 
     fun toggleSharedBillParticipant(personId: String) {
         uiState.update {
+            if (!it.moneyEventForm.isOpen || it.moneyEventForm.isSubmitting) return@update it
             val cur = it.moneyEventForm.selectedParticipantIds
             it.copy(
                 moneyEventForm =
@@ -182,16 +264,19 @@ class MoneyController(
     }
 
     fun submitMoneyEvent() {
-        val form = uiState.value.moneyEventForm
-        if (form.isSubmitting) return
-        if (form.accountId.isBlank()) {
-            uiState.update { it.copy(moneyEventForm = it.moneyEventForm.copy(errorMessage = "Create or select an account first.")) }
+        val state = uiState.value
+        val form = state.moneyEventForm
+        if (!form.isOpen || form.isSubmitting || state.accountForm.isOpen) return
+        val issue = form.accountIssue(state.accounts.accounts)
+        if (issue != null) {
+            uiState.update { it.copy(moneyEventForm = it.moneyEventForm.copy(errorMessage = issue)) }
             return
         }
+        val saving = state.copy(moneyEventForm = form.copy(isSubmitting = true, errorMessage = null))
+        if (!uiState.compareAndSet(state, saving)) return
         val date = form.effectiveDate.ifBlank { todayProvider() }
         val ts = nowProvider()
         scope.launch {
-            uiState.update { it.copy(moneyEventForm = it.moneyEventForm.copy(isSubmitting = true, errorMessage = null)) }
             val result =
                 when (form.activeTab) {
                     MoneyEntryTab.INCOME ->
@@ -200,7 +285,7 @@ class MoneyController(
                                 RecordIncomeRequest(
                                     form.operationId,
                                     form.accountId,
-                                    DEFAULT_CURRENCY,
+                                    form.currency,
                                     form.amountInput,
                                     date,
                                     form.category,
@@ -226,7 +311,7 @@ class MoneyController(
                                 RecordExpenseRequest(
                                     form.operationId,
                                     form.accountId,
-                                    DEFAULT_CURRENCY,
+                                    form.currency,
                                     form.amountInput,
                                     date,
                                     form.category,
@@ -236,6 +321,12 @@ class MoneyController(
                                         },
                                     splits,
                                     ts,
+                                    form.merchant.trim().ifBlank { null },
+                                    form.paymentMethod,
+                                    form.localTime,
+                                    form.unlinked,
+                                    form.editingId,
+                                    form.receipt,
                                 ),
                             )
                     }
@@ -246,7 +337,7 @@ class MoneyController(
                                     form.operationId,
                                     form.accountId,
                                     form.toAccountId,
-                                    DEFAULT_CURRENCY,
+                                    form.currency,
                                     form.amountInput,
                                     form.feeInput
                                         .takeIf {
@@ -263,7 +354,7 @@ class MoneyController(
                                 RecordAdjustmentRequest(
                                     form.operationId,
                                     form.accountId,
-                                    DEFAULT_CURRENCY,
+                                    form.currency,
                                     form.adjustmentDirection,
                                     form.amountInput,
                                     date,
@@ -279,7 +370,7 @@ class MoneyController(
                             RecordSharedBillRequest(
                                 form.operationId,
                                 form.accountId,
-                                DEFAULT_CURRENCY,
+                                form.currency,
                                 form.amountInput,
                                 form.userShareInput.ifBlank { "0" },
                                 date,

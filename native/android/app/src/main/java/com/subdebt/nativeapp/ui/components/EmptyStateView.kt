@@ -20,8 +20,8 @@ import com.subdebt.nativeapp.ui.theme.SubDebtThemeDefaults
 fun EmptyStateView(
     title: String,
     body: String,
-    actionLabel: String,
-    onAction: () -> Unit,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     secondaryActionLabel: String? = null,
     onSecondaryAction: (() -> Unit)? = null,
@@ -51,11 +51,10 @@ fun EmptyStateView(
             color = palette.textSecondary,
             textAlign = TextAlign.Center,
         )
-        Spacer(modifier = Modifier.height(20.dp))
-        SubDebtButton(
-            text = actionLabel,
-            onClick = onAction,
-        )
+        if (actionLabel != null && onAction != null) {
+            Spacer(modifier = Modifier.height(20.dp))
+            SubDebtButton(text = actionLabel, onClick = onAction)
+        }
         if (secondaryActionLabel != null && onSecondaryAction != null) {
             Spacer(modifier = Modifier.height(6.dp))
             SubDebtButton(

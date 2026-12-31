@@ -12,7 +12,7 @@ use crate::money_model::{
 pub(crate) fn load_all_account_summaries(
     conn: &Connection,
 ) -> Result<Vec<AccountSummary>, LedgerError> {
-    let mut s = conn.prepare("SELECT id, name, account_type, currency, masked_identifier, opening_balance_minor, is_archived, allow_overdraft, created_at_epoch_ms, sort_order FROM accounts ORDER BY is_archived ASC, sort_order ASC").map_err(|_| LedgerError::storage("prepare_accs_failed"))?;
+    let mut s = conn.prepare("SELECT id, name, account_type, currency, masked_identifier, COALESCE((SELECT amount_minor FROM undated_openings WHERE account_id=accounts.id), (SELECT p.delta_minor FROM postings p JOIN financial_events f ON f.id=p.event_id WHERE p.account_id=accounts.id AND f.event_kind='opening_balance' LIMIT 1),opening_balance_minor), is_archived, allow_overdraft, created_at_epoch_ms, sort_order, COALESCE((SELECT amount_minor FROM undated_openings WHERE account_id=accounts.id),0) FROM accounts ORDER BY is_archived ASC, sort_order ASC").map_err(|_| LedgerError::storage("prepare_accs_failed"))?;
     let rows = s
         .query_map([], |r| {
             let t: String = r.get(2)?;
@@ -27,6 +27,7 @@ pub(crate) fn load_all_account_summaries(
                 r.get::<_, i64>(7)? != 0,
                 r.get::<_, i64>(8)?,
                 r.get::<_, i64>(9)?,
+                r.get::<_, i64>(10)?,
             ))
         })
         .map_err(|_| LedgerError::storage("query_accs_failed"))?;
@@ -65,6 +66,7 @@ pub(crate) fn load_all_account_summaries(
             allow_overdraft,
             created_at_epoch_ms,
             sort_order,
+            undated,
         ) = res.map_err(|_| LedgerError::storage("row_accs_failed"))?;
         let (bal, inflow, outflow) = stats.get(&id).copied().unwrap_or((0, 0, 0));
         Ok(AccountSummary {
@@ -74,7 +76,7 @@ pub(crate) fn load_all_account_summaries(
             currency,
             masked_identifier,
             opening_balance_minor,
-            current_balance_minor: bal,
+            current_balance_minor: checked_add(bal, undated)?,
             total_inflow_minor: inflow,
             total_outflow_minor: outflow,
             is_archived,
@@ -94,6 +96,22 @@ pub(crate) fn load_events_internal(
 ) -> Result<Vec<FinancialEventView>, LedgerError> {
     let (refunded_map, refund_by_cat, mut splits_map, mut part_map, acc_postings) =
         load_event_maps(conn)?;
+    let mut details = conn.prepare("SELECT event_id,source_account_id,merchant,payment_method,local_time FROM spend_details").map_err(|_|LedgerError::storage("expense_details_query"))?;
+    let mut details = details
+        .query_map([], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                (
+                    r.get::<_, Option<String>>(1)?,
+                    r.get::<_, Option<String>>(2)?,
+                    r.get::<_, Option<String>>(3)?,
+                    r.get::<_, Option<String>>(4)?,
+                ),
+            ))
+        })
+        .map_err(|_| LedgerError::storage("expense_details_read"))?
+        .collect::<Result<HashMap<_, _>, _>>()
+        .map_err(|_| LedgerError::storage("expense_details_decode"))?;
     let sql = if account_filter.is_some() {
         "SELECT DISTINCT e.id, e.event_kind, e.currency, e.gross_amount_minor, e.fee_minor, e.effective_date, e.category, e.note, e.related_event_id, e.person_obligation_id, e.person_payment_id, e.is_reversed, e.created_at_epoch_ms, e.sort_order FROM financial_events e INNER JOIN postings p ON p.event_id = e.id WHERE p.account_id = ?1 ORDER BY e.effective_date ASC, e.created_at_epoch_ms ASC, e.sort_order ASC, e.id ASC"
     } else {
@@ -210,7 +228,13 @@ pub(crate) fn load_events_internal(
         } else {
             Vec::new()
         };
+        let (source, merchant, payment_method, local_time) =
+            details.remove(&id).unwrap_or_default();
+        let primary_id = primary_id.or(source);
         out.push(FinancialEventView {
+            merchant,
+            payment_method,
+            local_time,
             id,
             kind,
             currency: cur,

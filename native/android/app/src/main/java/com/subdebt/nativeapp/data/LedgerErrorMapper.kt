@@ -135,7 +135,24 @@ private fun mapValidationCode(code: String): String =
         "target_obligation_required" -> "Select an open entry to apply this payment."
         "target_direction_mismatch" -> "Select an open entry in the opposite direction."
         "field_too_long" -> "This field is too long."
-        else -> "Check your input and try again."
+        "unsupported_legacy_format", "invalid_schema" -> "Use a supported Expo JSON export or the original encrypted backup."
+        "invalid_legacy_json" -> "Invalid JSON. Select an intact export."
+        "ledger_changed_preview_again" -> "Your ledger changed. Review the backup again before restoring."
+        "empty_replace_blocked" -> "This file has no financial records. Use Merge to keep existing records."
+        "previous_partial_import_use_replace_after_review" -> "An earlier import overlaps this file. Check the snapshot before replacing."
+        "passbook_missing_account_restore_full_backup", "missing_transfer_destination" -> "Missing account. Choose a complete export."
+        "repayments_exceed_principal" -> "A repayment exceeds the original balance. Check the payments in the export."
+        "missing_activity_date", "missing_payment_date", "missing_plan_expiry", "invalid_export_date" -> "Check the dates in the export."
+        else ->
+            when {
+                code.startsWith("balance_mismatch_account_") ->
+                    "Passbook balance mismatch for ${code.removePrefix("balance_mismatch_account_")}. Check the export."
+                code.startsWith("changed_record_") ->
+                    "Conflicting record ${code.removePrefix("changed_record_").removeSuffix("_merge_blocked")}. Review before replacing."
+                code.startsWith("duplicate_") || code.startsWith("missing_") || code.startsWith("incomplete_") ->
+                    "Check the export for ${code.replace('_',' ')}."
+                else -> "Check your input and try again."
+            }
     }
 
 private fun mapAmountCode(code: String): String =

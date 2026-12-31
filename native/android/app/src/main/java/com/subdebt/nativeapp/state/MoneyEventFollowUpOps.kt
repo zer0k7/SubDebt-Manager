@@ -84,9 +84,10 @@ internal class MoneyEventFollowUpOps(
 
     fun openRefundSheet(event: DomainFinancialEvent) {
         val defaultAcc =
-            event.primaryAccountId ?: uiState.value.accounts.accounts
-                .firstOrNull { !it.isArchived }
-                ?.id
+            uiState.value.accounts.accounts
+                .firstOrNull {
+                    event.accountDeltaMinor != null && it.id == event.primaryAccountId && !it.isArchived && it.currency == event.currency
+                }?.id
                 .orEmpty()
         val initialCats = event.refundableCategories.associate { it.category to "" }
         uiState.update {
@@ -115,15 +116,16 @@ internal class MoneyEventFollowUpOps(
     }
 
     fun submitRefund() {
-        val form = uiState.value.refundForm
+        val state = uiState.value
+        val form = state.refundForm
         val orig = form.originalEvent ?: return
         if (form.isSubmitting) return
         val catAllocs =
             form.categoryAllocations.entries
                 .filter { it.value.isNotBlank() && it.value.trim() != "0" }
                 .map { DomainCategorySplitInput(it.key, it.value.trim()) }
+        if (!uiState.compareAndSet(state, state.copy(refundForm=form.copy(isSubmitting=true, errorMessage=null)))) return
         scope.launch {
-            uiState.update { it.copy(refundForm = it.refundForm.copy(isSubmitting = true, errorMessage = null)) }
             repository
                 .recordRefund(
                     RecordRefundRequest(

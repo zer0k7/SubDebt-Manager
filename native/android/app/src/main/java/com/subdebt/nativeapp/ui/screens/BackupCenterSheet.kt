@@ -7,16 +7,24 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.subdebt.nativeapp.backup.ExpoVault
 import com.subdebt.nativeapp.data.DriveAutoFrequency
 import com.subdebt.nativeapp.state.BackupCenterState
 import com.subdebt.nativeapp.ui.components.AdaptiveEditorScaffold
@@ -24,6 +32,9 @@ import com.subdebt.nativeapp.ui.components.SubDebtButton
 import com.subdebt.nativeapp.ui.components.SubDebtButtonVariant
 import com.subdebt.nativeapp.ui.components.SubDebtTextField
 import com.subdebt.nativeapp.ui.theme.SubDebtThemeDefaults
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun BackupCenterSheet(
@@ -50,23 +61,48 @@ fun BackupCenterSheet(
     onDecryptRestore: () -> Unit,
     onCommitRestore: (String) -> Unit,
     onClearRestore: () -> Unit,
-    onCommitLegacyMerge: () -> Unit,
+    onCommitExpo: (Boolean) -> Unit,
+    onSnapshotPreview: (String, String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     if (!isOpen) return
     val palette = SubDebtThemeDefaults.palette
     val context = LocalContext.current
 
+    val scope = rememberCoroutineScope()
+    var importingError by remember { mutableStateOf<String?>(null) }
+    var replace by remember { mutableStateOf<Boolean?>(null) }
     val restorePicker =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) {
-                runCatching {
-                    context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                }.getOrNull()?.let { onStageRestoreBytes(it) }
+                onClearRestore()
+                replace = null
+                importingError = null
+                scope.launch {
+                    runCatching {
+                        withContext(Dispatchers.IO) {
+                            requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
+                                val out = java.io.ByteArrayOutputStream()
+                                val buf = ByteArray(32768)
+                                while (true) {
+                                    val n = input.read(buf)
+                                    if (n < 0) break
+                                    require(out.size() + n <= ExpoVault.MAX_BYTES)
+                                    out.write(buf, 0, n)
+                                }
+                                out.toByteArray()
+                            }
+                        }
+                    }.onSuccess(
+                        onStageRestoreBytes,
+                    ).onFailure { importingError = "Could not read backup. Select a readable file up to 64 MB." }
+                }
             }
         }
 
-    AdaptiveEditorScaffold(onDismissRequest = onDismiss, tabletopHeader = "Backups & restore") {
+    AdaptiveEditorScaffold(isPrivate = true, onDismissRequest = {
+        if (!state.importingExpo) onDismiss()
+    }, tabletopHeader = "Backups & restore") {
         Text("Backups & restore", style = MaterialTheme.typography.titleLarge, color = palette.textPrimary)
         Text(
             "One portable SDAR v2 recovery path across Drive, daily folder backups, and manual exports.",
@@ -135,14 +171,19 @@ fun BackupCenterSheet(
         Text("Restore or import legacy backup", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
         SubDebtButton("Choose backup file (.sdbk / .json)", {
             restorePicker.launch(arrayOf("*/*"))
-        }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
+        }, enabled = !state.importingExpo, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
 
+        state.snapshots.filter { it.targetKind == "device" && it.id.startsWith("pre-expo-") }.take(5).forEach { snapshot ->
+            TextButton(onClick = { onSnapshotPreview(snapshot.id, snapshot.manifestSha256) }, enabled = !state.importingExpo) {
+                Text("Preview pre-import snapshot · revision ${snapshot.dbRevision}")
+            }
+        }
         if (state.needsRestorePassphrase) {
             Spacer(modifier = Modifier.height(6.dp))
             SubDebtTextField(
                 state.restorePassphrase,
                 onUpdateRestorePassphrase,
-                "Enter recovery passphrase",
+                if (state.restoreCandidateFormat == ExpoVault.TYPE) "Original Expo backup password" else "Enter recovery passphrase",
                 visualTransformation = PasswordVisualTransformation(),
             )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -188,17 +229,65 @@ fun BackupCenterSheet(
             SubDebtButton("Cancel restore", onClearRestore, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
         }
 
+        importingError?.let { Text(it, color = palette.payable) }
         state.legacyPreview?.let { p ->
-            Spacer(modifier = Modifier.height(6.dp))
             Text(
-                "Legacy Expo v${p.sourceVersion}: ${p.accountsCount} accounts, ${p.expensesCount} expenses, ${p.debtsCount} debts, ${p.creditsCount} credits, ${p.subscriptionsCount} plans, ${p.walletItemsCount} wallet.",
-                style = MaterialTheme.typography.bodySmall,
+                "Expo ${p.sourceVersion} · Schema ${p.sourceSchemaVersion}",
+                style = MaterialTheme.typography.titleMedium,
                 color = palette.textPrimary,
             )
-            p.warnings.forEach { w -> Text("• $w", style = MaterialTheme.typography.labelSmall, color = palette.payable) }
-            SubDebtButton("Merge legacy backup", onCommitLegacyMerge, modifier = Modifier.fillMaxWidth())
+            Text(
+                "${p.accountsCount} accounts · ${p.passbookCount} passbook movements · " +
+                    " ${p.expensesCount} expenses · ${p.incomesCount} income records",
+                color = palette.textPrimary,
+            )
+            Text(
+                "${p.debtsCount} debts · ${p.creditsCount} credits · ${p.embeddedPaymentsCount} repayments · " +
+                    " ${p.subscriptionsCount} plans · ${p.walletItemsCount} wallet items · ${p.customCategoriesCount} categories",
+                color = palette.textSecondary,
+            )
+            p.warnings.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = palette.textSecondary) }
+            Text(
+                "A verified encrypted snapshot is saved first. Wallet and device security are kept.",
+                color = palette.textSecondary,
+            )
+            SubDebtButton("Merge with my ledger", { replace = false }, Modifier.fillMaxWidth(), enabled = !state.importingExpo)
+            SubDebtButton("Replace ledger…", {
+                replace = true
+            }, Modifier.fillMaxWidth(), SubDebtButtonVariant.DESTRUCTIVE, enabled = !state.importingExpo)
+            SubDebtButton("Cancel", onClearRestore, variant = SubDebtButtonVariant.TEXT, enabled = !state.importingExpo)
+            replace?.let { destructive ->
+                AlertDialog(
+                    onDismissRequest = { replace = null },
+                    title = { Text(if (destructive) "Replace the current ledger?" else "Merge this export?") },
+                    text = {
+                        Text(
+                            if (destructive) {
+                                "This replaces accounts, spending, plans, people, budgets and history. " +
+                                    "Missing sections will be empty."
+                            } else {
+                                "Keep existing entries. Matching imports are skipped. " +
+                                    "Changed records stop the import for review."
+                            },
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            replace = null
+                            onCommitExpo(destructive)
+                        }) { Text(if (destructive) "Replace ledger" else "Merge") }
+                    },
+                    dismissButton = { TextButton(onClick = { replace = null }) { Text("Cancel") } },
+                )
+            }
         }
-
+        state.legacyResult?.let { r ->
+            Text(
+                "Wallet items requiring original device keys: ${r.unreadableWalletCount}. Attachments restored: ${r.installedFiles.size}.",
+                color = palette.textPrimary,
+            )
+            r.warnings.forEach { Text(it, color = palette.textSecondary) }
+        }
         state.overallStatus?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = palette.accent) }
         state.errorMessage?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = palette.payable) }
         Spacer(modifier = Modifier.height(10.dp))

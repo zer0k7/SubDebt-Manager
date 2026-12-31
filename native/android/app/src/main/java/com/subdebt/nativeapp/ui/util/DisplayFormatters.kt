@@ -28,9 +28,8 @@ object DisplayFormatters {
                 else -> 100L
             }
         val negative = amountMinor < 0
-        val abs = if (amountMinor == Long.MIN_VALUE) Long.MAX_VALUE else kotlin.math.abs(amountMinor)
-        val whole = abs / divisor
-        val frac = abs % divisor
+        val whole = (amountMinor / divisor).toString().removePrefix("-")
+        val frac = kotlin.math.abs(amountMinor % divisor)
         val grouped = if (code == "INR") groupIndian(whole) else groupInternational(whole)
         val symbol =
             when (code) {
@@ -67,8 +66,7 @@ object DisplayFormatters {
         }.getOrDefault(monthKey)
     }
 
-    private fun groupIndian(value: Long): String {
-        val s = value.toString()
+    private fun groupIndian(s: String): String {
         if (s.length <= 3) return s
         val lastThree = s.takeLast(3)
         var rest = s.dropLast(3)
@@ -82,8 +80,7 @@ object DisplayFormatters {
         return "${parts.joinToString(",")},$lastThree"
     }
 
-    private fun groupInternational(value: Long): String {
-        val s = value.toString()
+    private fun groupInternational(s: String): String {
         if (s.length <= 3) return s
         var rest = s
         val parts = mutableListOf<String>()

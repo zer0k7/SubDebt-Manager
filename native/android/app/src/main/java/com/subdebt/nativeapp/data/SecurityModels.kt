@@ -96,6 +96,7 @@ data class DomainLegacyImportResult(
     val flaggedForReviewCount: Int,
     val unreadableWalletCount: Int,
     val warnings: List<String>,
+    val installedFiles: List<String> = emptyList(),
 )
 
 data class DomainAutoBackupRun(

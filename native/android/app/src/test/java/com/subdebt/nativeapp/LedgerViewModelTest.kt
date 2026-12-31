@@ -87,6 +87,7 @@ import com.subdebt.nativeapp.data.VoidObligationRequest
 import com.subdebt.nativeapp.state.AppDestination
 import com.subdebt.nativeapp.state.AppPhase
 import com.subdebt.nativeapp.state.AppShellViewModel
+import com.subdebt.nativeapp.state.EntryAccountSlot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -220,12 +221,112 @@ class LedgerViewModelTest {
             assertEquals(DomainPeopleFilter.ALL, vm.uiState.value.people.filter)
         }
 
+    @Test
+    fun inlineCreationRetainsDraftAndIgnoresRepeatedSaves() =
+        runTest {
+            val fake = FakeLedgerPort()
+            val accounts = mutableListOf<DomainAccountSummary>()
+            val expenses = mutableListOf<RecordExpenseRequest>()
+            val port =
+                object : LedgerEnginePort by fake {
+                    override fun createAccount(request: CreateAccountRequest): DomainCommandResult {
+                        val result = fake.createAccount(request)
+                        accounts +=
+                            DomainAccountSummary(
+                                result.createdEntityId!!,
+                                request.name,
+                                request.accountType,
+                                request.currency,
+                                request.maskedIdentifier,
+                                1_000_000L,
+                                1_000_000L,
+                                0L,
+                                0L,
+                                false,
+                                false,
+                                1L,
+                                1L,
+                            )
+                        return result
+                    }
+
+                    override fun queryAccounts() = DomainAccountsSnapshot(fake.currentRevision(), accounts.toList(), emptyList())
+
+                    override fun recordExpense(request: RecordExpenseRequest): DomainCommandResult {
+                        expenses += request
+                        return fake.recordExpense(request)
+                    }
+
+                    override fun queryDailyDiary(
+                        currency: String,
+                        date: String,
+                        tzId: String,
+                    ): DomainDailyDiarySnapshot {
+                        val diary = fake.queryDailyDiary(currency, date, tzId)
+                        return if (date == "2026-12-28" &&
+                            expenses.isNotEmpty()
+                        ) {
+                            diary.copy(netSpentMinor = 25_000L, expenseCount = 1)
+                        } else {
+                            diary
+                        }
+                    }
+                }
+            val repo = LedgerRepository({ port }, testDispatcher)
+            val prefs = FakePreferencesRepo(AppPreferences(onboardingDone = true))
+            val vm = AppShellViewModel(repo, prefs, { "2026-12-28" }, { 100L })
+            advanceUntilIdle()
+            vm.money.openMoneyEventSheet()
+            vm.money.onMoneyEventFormChanged { it.copy(amountInput = "250", note = "Lunch") }
+            val draft = vm.uiState.value.moneyEventForm
+            vm.accounts.createForEntry(EntryAccountSlot.SOURCE)
+            vm.accounts.dismissAccountForm()
+            assertEquals(draft, vm.uiState.value.moneyEventForm)
+            assertTrue(accounts.isEmpty())
+
+            vm.accounts.createForEntry(EntryAccountSlot.SOURCE)
+            vm.accounts.chooseBrand("bank_sbi")
+            vm.accounts.onAccountFormChanged(name = "Household", openingBalance = "10000")
+            repeat(2) { vm.accounts.submitAccountForm() }
+            advanceUntilIdle()
+            val id = accounts.single().id
+            assertEquals("bank_sbi", prefs.current.accountBrands[id])
+            assertEquals(id, vm.uiState.value.moneyEventForm.accountId)
+            repeat(2) { vm.money.submitMoneyEvent() }
+            advanceUntilIdle()
+            assertEquals(id, expenses.single().accountId)
+            assertEquals("250", expenses.single().amountInput)
+            assertEquals("Lunch", expenses.single().note)
+            vm.money.openMoneyEventSheet()
+            vm.money.dismissMoneyEventSheet()
+            vm.money.submitMoneyEvent()
+            vm.reports.selectDiaryDate("2026-12-27")
+            advanceUntilIdle()
+            vm.money.refreshOverview()
+            advanceUntilIdle()
+            assertEquals(1, expenses.size)
+            assertEquals(
+                0L,
+                vm.uiState.value.spendDiary.dailyDiary
+                    ?.netSpentMinor,
+            )
+            assertEquals(25_000L, vm.uiState.value.overview.todaySpentMinor)
+        }
+
     private class FakePreferencesRepo(
         initial: AppPreferences = AppPreferences(),
     ) : PreferencesRepository {
         private val flow = MutableStateFlow(initial)
         val current: AppPreferences get() = flow.value
         override val preferencesFlow: Flow<AppPreferences> = flow
+
+        override suspend fun setAccountBrand(
+            accountId: String,
+            brandId: String?,
+        ) {
+            val brands = current.accountBrands
+            flow.value = current.copy(accountBrands = if (brandId == null) brands - accountId else brands + (accountId to brandId))
+        }
 
         override suspend fun setAppearanceMode(mode: AppearanceMode) {
             flow.value = flow.value.copy(appearanceMode = mode)

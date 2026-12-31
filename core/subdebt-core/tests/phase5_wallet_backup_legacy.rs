@@ -121,6 +121,7 @@ fn synthetic_legacy_expo_schema7_preview_merge_and_idempotency() {
     let bundle_1 = store.build_backup_bundle(false, "2026-12-28").unwrap();
     let rep_1 = store
         .query_report(&subdebt_core::reports_model::ReportRequest {
+            kind_filter: None,
             currency: "INR".into(),
             date_from: "2026-12-01".into(),
             date_to: "2026-12-31".into(),
@@ -142,6 +143,7 @@ fn synthetic_legacy_expo_schema7_preview_merge_and_idempotency() {
     let bundle_2 = store.build_backup_bundle(false, "2026-12-28").unwrap();
     let rep_2 = store
         .query_report(&subdebt_core::reports_model::ReportRequest {
+            kind_filter: None,
             currency: "INR".into(),
             date_from: "2026-12-01".into(),
             date_to: "2026-12-31".into(),

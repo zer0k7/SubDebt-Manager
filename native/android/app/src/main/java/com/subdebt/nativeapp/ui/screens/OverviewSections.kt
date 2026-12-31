@@ -37,7 +37,6 @@ import com.subdebt.nativeapp.ui.components.SectionHeader
 import com.subdebt.nativeapp.ui.theme.SubDebtThemeDefaults
 import com.subdebt.nativeapp.ui.theme.SubDebtType
 import com.subdebt.nativeapp.ui.util.DisplayFormatters
-import kotlin.math.abs
 
 @Composable
 internal fun HomeQuickAction(
@@ -262,7 +261,7 @@ private fun CompactActivityRow(
                 if (privacyMasked) {
                     Text("••••", style = SubDebtType.rowAmount, color = amtColor)
                 } else {
-                    val formatted = DisplayFormatters.formatMinorDisplay(abs(delta), event.currency)
+                    val formatted = DisplayFormatters.formatMinorDisplay(delta, event.currency).removePrefix("-")
                     val prefix =
                         if (isPositive) {
                             "+"

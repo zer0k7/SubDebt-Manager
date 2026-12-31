@@ -10,6 +10,7 @@ data class DomainReportRequest(
     val search: String? = null,
     val timezoneId: String = "Asia/Kolkata",
     val includeReversed: Boolean = false,
+    val kindFilter: DomainEventKind? = null,
 )
 
 data class DomainCategoryBreakdownRow(

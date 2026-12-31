@@ -51,6 +51,21 @@ fun SpendCalendarGrid(
     val palette = SubDebtThemeDefaults.palette
     val metrics = SubDebtThemeDefaults.metrics
     val ym = runCatching { YearMonth.parse(monthKey) }.getOrElse { YearMonth.now() }
+    val peak = (dailySeries.maxOfOrNull { it.netSpentMinor } ?: 0L).coerceAtLeast(1L)
+
+    fun heat(amount: Long) =
+        when {
+            amount < 0 ->
+                androidx.compose.ui.graphics
+                    .lerp(palette.surface, palette.receivable, 0.16f)
+            amount == 0L -> palette.surface
+            else ->
+                androidx.compose.ui.graphics.lerp(
+                    palette.surface,
+                    palette.payable,
+                    0.08f + 0.32f * kotlin.math.sqrt(amount.toFloat() / peak),
+                )
+        }
     val seriesByDate = dailySeries.associateBy { it.date }
     val fontScale = LocalDensity.current.fontScale
 
@@ -73,7 +88,7 @@ fun SpendCalendarGrid(
         SubDebtButton("Jump to Today", onJumpToday, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
 
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val useGrid = maxWidth >= 360.dp && fontScale <= 1.4f
+            val useGrid = maxWidth >= 248.dp && fontScale <= 1.4f
             if (!useGrid) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (dailySeries.isEmpty()) {
@@ -86,7 +101,7 @@ fun SpendCalendarGrid(
                                     Modifier
                                         .fillMaxWidth()
                                         .defaultMinSize(minHeight = metrics.minTouchTarget)
-                                        .background(if (pt.date == selectedDate) palette.accentSoft else palette.surface, shape)
+                                        .background(heat(pt.netSpentMinor), shape)
                                         .border(BorderStroke(1.dp, if (pt.date == selectedDate) palette.accent else palette.divider), shape)
                                         .clickable { onSelectDate(pt.date) }
                                         .padding(metrics.cardPadding),
@@ -147,7 +162,7 @@ fun SpendCalendarGrid(
                                                 .weight(1f)
                                                 .height(48.dp)
                                                 .clip(shape)
-                                                .background(if (isSel) palette.accentSoft else palette.surface, shape)
+                                                .background(heat(pt?.netSpentMinor ?: 0L), shape)
                                                 .border(BorderStroke(1.dp, if (isSel) palette.accent else palette.divider), shape)
                                                 .clickable { onSelectDate(iso) }
                                                 .semantics { contentDescription = "$iso, $spokenAmt" }
@@ -161,7 +176,7 @@ fun SpendCalendarGrid(
                                                 color = palette.textPrimary,
                                                 maxLines = 1,
                                             )
-                                            if (pt != null) {
+                                            if (pt != null && maxWidth >= 360.dp && fontScale <= 1.1f && currency == "INR") {
                                                 val short =
                                                     if (kotlin.math.abs(pt.netSpentMinor) >=
                                                         100_000L

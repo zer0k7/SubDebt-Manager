@@ -188,7 +188,10 @@ impl LedgerStore {
             return Err(LedgerError::invalid_state("obligation_voided"));
         }
         let new_amount_minor = parse_positive_minor(&cmd.new_amount_input, &ob.currency)?;
-        let allocated = active_allocated_for_obligation(&tx, &ob.id)?;
+        let allocated = crate::money::checked_add(
+            active_allocated_for_obligation(&tx, &ob.id)?,
+            ob.imported_closure_minor,
+        )?;
         if new_amount_minor < allocated {
             return Err(LedgerError::ReallocationRequired {
                 allocated_minor: allocated,

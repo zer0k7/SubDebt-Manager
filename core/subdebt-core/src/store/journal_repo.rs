@@ -8,8 +8,8 @@ use crate::money::{
 };
 use crate::money_engine::PostingSpec;
 use crate::money_model::{
-    FinancialEventKind, RecordExpenseCommand, RecordIncomeCommand, RecordTransferCommand,
-    ReverseFinancialEventCommand,
+    ExpenseDetails, FinancialEventKind, RecordExpenseCommand, RecordIncomeCommand,
+    RecordTransferCommand, ReverseFinancialEventCommand,
 };
 
 use super::accounts_repo::{ensure_can_debit, load_account_row};
@@ -129,6 +129,20 @@ impl LedgerStore {
         &mut self,
         cmd: &RecordExpenseCommand,
     ) -> Result<CommandResult, LedgerError> {
+        self.save_expense(cmd, &ExpenseDetails::default())
+    }
+    pub fn save_expense(
+        &mut self,
+        cmd: &RecordExpenseCommand,
+        details: &ExpenseDetails,
+    ) -> Result<CommandResult, LedgerError> {
+        if cmd.account_id.is_empty() != details.unlinked {
+            return Err(LedgerError::validation("choose_payment_source"));
+        }
+        if let Some(time) = &details.local_time {
+            chrono::NaiveTime::parse_from_str(time, "%H:%M")
+                .map_err(|_| LedgerError::validation("invalid_time"))?;
+        }
         let op_id = validate_operation_id(&cmd.operation_id)?;
         let currency = normalize_currency(&cmd.currency)?;
         let amount_minor = parse_positive_minor(&cmd.amount_input, &currency)?;
@@ -149,6 +163,11 @@ impl LedgerStore {
             ),
         );
 
+        let hash = if details == &ExpenseDetails::default() {
+            hash
+        } else {
+            hash_payload("expense_details", &(hash, details))
+        };
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)
@@ -159,6 +178,19 @@ impl LedgerStore {
             return Ok(existing);
         }
 
+        if let Some(old) = details.editing_id.as_deref() {
+            let editable:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM financial_events WHERE id=?1 AND event_kind='expense' AND is_reversed=0)",[old],|r|r.get(0)).map_err(|_|LedgerError::storage("edit_lookup"))?;
+            if !editable {
+                return Err(LedgerError::validation("not_editable_expense"));
+            }
+            reverse_event_tx(
+                &tx,
+                &op_id,
+                old,
+                Some("Expense correction"),
+                cmd.created_at_epoch_ms,
+            )?;
+        }
         let event_id = insert_expense_tx(
             &tx,
             &op_id,
@@ -171,6 +203,7 @@ impl LedgerStore {
             &parsed_splits,
             cmd.created_at_epoch_ms,
         )?;
+        super::expense_details::attach(&tx, &event_id, details, cmd.created_at_epoch_ms)?;
         queue_reminder_refresh(&tx, "expense_recorded", cmd.created_at_epoch_ms)?;
         let res = finish_command(
             &tx,

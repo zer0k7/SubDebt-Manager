@@ -25,7 +25,7 @@ object ReceiptStorageHelper {
             val resolver = context.contentResolver
             val mime = resolver.getType(uri) ?: "image/jpeg"
             require(mime.startsWith("image/") || mime == "application/pdf") { "Unsupported file type." }
-            val dir = File(context.noBackupFilesDir, RECEIPTS_DIR).apply { mkdirs() }
+            File(context.noBackupFilesDir, RECEIPTS_DIR).apply { mkdirs() }
             val ext =
                 when {
                     mime == "application/pdf" -> "pdf"
@@ -59,7 +59,9 @@ object ReceiptStorageHelper {
         context: Context,
         relativePath: String,
     ): File? {
-        val file = File(context.noBackupFilesDir, relativePath)
+        val dir = File(context.noBackupFilesDir, RECEIPTS_DIR).canonicalFile
+        val file = File(context.noBackupFilesDir, relativePath).canonicalFile
+        if (file.parentFile != dir) return null
         return file.takeIf { it.exists() && it.isFile }
     }
 
@@ -67,6 +69,33 @@ object ReceiptStorageHelper {
         context: Context,
         relativePath: String,
     ) {
-        File(context.noBackupFilesDir, relativePath).delete()
+        resolveFile(context, relativePath)?.delete()
+    }
+
+    fun share(
+        context: Context,
+        relativePath: String,
+        mime: String,
+    ) {
+        runCatching {
+            val source = requireNotNull(resolveFile(context, relativePath))
+            val dir = File(context.cacheDir, "receipt_share").apply { mkdirs() }
+            dir.listFiles()?.filter { it.lastModified() < System.currentTimeMillis() - 86_400_000L }?.forEach { it.delete() }
+            val copy = source.copyTo(File(dir, "${UUID.randomUUID()}.${source.extension}"))
+            val uri =
+                androidx.core.content.FileProvider
+                    .getUriForFile(context, "${context.packageName}.receipts", copy)
+            val send =
+                android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type = mime
+                    putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+            context.startActivity(android.content.Intent.createChooser(send, "Share receipt"))
+        }.onFailure {
+            android.widget.Toast
+                .makeText(context, "Could not share receipt.", android.widget.Toast.LENGTH_SHORT)
+                .show()
+        }
     }
 }

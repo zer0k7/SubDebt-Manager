@@ -48,7 +48,7 @@ data class BackupCenterState(
     val needsRestorePassphrase: Boolean = false,
     val legacySdabBytes: ByteArray? = null,
     val legacyPreview: DomainLegacyImportPreview? = null,
-    val legacyRawJson: String? = null,
+    val importingExpo: Boolean = false,
     val legacyResult: DomainLegacyImportResult? = null,
 )
 
@@ -385,5 +385,10 @@ class BackupController(
 
     fun inspectLegacyJson(rawJson: String) = archiveOps.inspectLegacyJson(rawJson)
 
-    fun commitLegacyMerge() = archiveOps.commitLegacyMerge()
+    fun commitExpo(
+        replace: Boolean,
+        snapshots: File,
+        receipts: File,
+        wallet: File,
+    ) = archiveOps.expo.commit(replace, snapshots, receipts, wallet)
 }

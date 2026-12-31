@@ -265,6 +265,14 @@ interface SecurityEnginePort {
         ts: Long,
     ): DomainLegacyImportResult
 
+    fun restoreExpo(
+        rawJson: String,
+        ts: Long,
+        replace: Boolean,
+        revision: Long,
+        media: String,
+    ): DomainLegacyImportResult = error("Expo restore is unavailable.")
+
     fun previewNativeBackupBundle(rawJson: String): DomainNativeBackupPreview
 
     fun restoreNativeBackupBundle(

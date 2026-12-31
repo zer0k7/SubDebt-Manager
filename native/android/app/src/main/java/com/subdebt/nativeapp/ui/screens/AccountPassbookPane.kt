@@ -1,9 +1,8 @@
 package com.subdebt.nativeapp.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,24 +15,35 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.subdebt.nativeapp.data.DomainAccountPassbook
 import com.subdebt.nativeapp.data.DomainFinancialEvent
 import com.subdebt.nativeapp.ui.adaptive.LocalAdaptiveSpec
-import com.subdebt.nativeapp.ui.components.AmountText
+import com.subdebt.nativeapp.ui.components.AccountRow
+import com.subdebt.nativeapp.ui.components.AdaptiveGroup
+import com.subdebt.nativeapp.ui.components.AdaptiveValueRow
+import com.subdebt.nativeapp.ui.components.GroupedSection
+import com.subdebt.nativeapp.ui.components.LocalBalanceMask
 import com.subdebt.nativeapp.ui.components.SubDebtButton
 import com.subdebt.nativeapp.ui.components.SubDebtButtonVariant
 import com.subdebt.nativeapp.ui.components.SubDebtTextField
@@ -52,6 +62,8 @@ fun AccountPassbookPane(
     onToggleArchive: () -> Unit,
     onOpenEvent: (DomainFinancialEvent) -> Unit,
     onLoadMore: () -> Unit,
+    onTransfer: () -> Unit,
+    onExpense: () -> Unit,
 ) {
     val palette = SubDebtThemeDefaults.palette
     val metrics = SubDebtThemeDefaults.metrics
@@ -63,6 +75,7 @@ fun AccountPassbookPane(
     LazyColumn(
         modifier =
             Modifier
+                .testTag("passbook_list")
                 .fillMaxSize()
                 .background(palette.background),
         contentPadding =
@@ -84,73 +97,53 @@ fun AccountPassbookPane(
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to accounts", tint = palette.textPrimary)
                     }
                 }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        acc.name,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = palette.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(acc.accountType.label, style = MaterialTheme.typography.labelMedium, color = palette.textSecondary)
-                }
-                IconButton(
-                    onClick = onEdit,
-                    modifier = Modifier.defaultMinSize(minWidth = metrics.minTouchTarget, minHeight = metrics.minTouchTarget),
+                Text("Passbook", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, color = palette.textPrimary)
+                AccountMenu(acc.isArchived, onEdit, onToggleArchive)
+            }
+        }
+        item(key = "summary") {
+            val masked = LocalBalanceMask.current
+            GroupedSection {
+                AccountRow(acc, showBalance = false)
+                Column(
+                    Modifier.padding(horizontal = metrics.cardPadding).padding(bottom = metrics.cardPadding),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Icon(Icons.Outlined.Edit, contentDescription = "Edit account", tint = palette.textPrimary)
+                    Text("Current balance", style = MaterialTheme.typography.labelMedium, color = palette.textSecondary)
+                    Text(
+                        if (masked) "••••" else DisplayFormatters.formatMinorDisplay(acc.currentBalanceMinor, acc.currency),
+                        modifier = Modifier.testTag("passbook_balance"),
+                        style = SubDebtType.displayAmount,
+                        color = if (!masked && acc.currentBalanceMinor < 0) palette.payable else palette.textPrimary,
+                    )
+                    HorizontalDivider(color = palette.divider)
+                    listOf("Opening" to acc.openingBalanceMinor, "Inflow" to acc.totalInflowMinor, "Outflow" to acc.totalOutflowMinor)
+                        .forEach { (title, value) ->
+                            AdaptiveValueRow(
+                                label = { Text(title, style = MaterialTheme.typography.bodyMedium, color = palette.textSecondary) },
+                                value = {
+                                    Text(
+                                        if (masked) "••••" else DisplayFormatters.formatMinorDisplay(value, acc.currency),
+                                        style = SubDebtType.rowAmount,
+                                        color = palette.textPrimary,
+                                    )
+                                },
+                            )
+                        }
                 }
             }
         }
-
-        item(key = "summary") {
-            val shape = RoundedCornerShape(metrics.radiusLarge)
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .background(palette.surface, shape)
-                        .border(BorderStroke(1.dp, palette.divider), shape)
-                        .padding(metrics.cardPadding),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                AmountText(
-                    amountMinor = acc.currentBalanceMinor,
-                    currency = acc.currency,
-                    style = SubDebtType.displayAmount,
-                    color = if (acc.currentBalanceMinor < 0L) palette.payable else palette.textPrimary,
-                )
-                HorizontalDivider(color = palette.divider)
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Opening", style = MaterialTheme.typography.labelMedium, color = palette.textTertiary)
-                    Text(
-                        DisplayFormatters.formatMinorDisplay(acc.openingBalanceMinor, acc.currency),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = palette.textSecondary,
+        if (!acc.isArchived) {
+            item(key = "actions") {
+                AdaptiveGroup(columns = 2, minCell = 126.dp) {
+                    SubDebtButton("Expense", onExpense, Modifier.weight(1f).testTag("account_expense"))
+                    SubDebtButton(
+                        "Transfer",
+                        onTransfer,
+                        Modifier.weight(1f).testTag("account_transfer"),
+                        variant = SubDebtButtonVariant.TONAL,
                     )
                 }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Inflow", style = MaterialTheme.typography.labelMedium, color = palette.textTertiary)
-                    Text(
-                        DisplayFormatters.formatMinorDisplay(acc.totalInflowMinor, acc.currency),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = palette.receivable,
-                    )
-                }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Outflow", style = MaterialTheme.typography.labelMedium, color = palette.textTertiary)
-                    Text(
-                        DisplayFormatters.formatMinorDisplay(acc.totalOutflowMinor, acc.currency),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = palette.payable,
-                    )
-                }
-                SubDebtButton(
-                    text = if (acc.isArchived) "Reopen account" else "Archive account",
-                    onClick = onToggleArchive,
-                    variant = SubDebtButtonVariant.SECONDARY,
-                    modifier = Modifier.fillMaxWidth(),
-                )
             }
         }
 
@@ -158,8 +151,11 @@ fun AccountPassbookPane(
             SubDebtTextField(search, onSearchChange, "Search passbook", placeholder = "Category or note")
         }
 
+        if (passbook.events.isEmpty()) {
+            item { Text(if (search.isBlank()) "No entries yet" else "No matches", color = palette.textSecondary) }
+        }
         items(passbook.events, key = { it.id }) { ev ->
-            FinancialEventRow(event = ev, onClick = { onOpenEvent(ev) })
+            FinancialEventRow(event = ev, onClick = { onOpenEvent(ev) }, modifier = Modifier.testTag("passbook_${ev.id}"))
         }
 
         if (passbook.hasMore) {
@@ -172,5 +168,54 @@ fun AccountPassbookPane(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun AccountMenu(
+    archived: Boolean,
+    onEdit: () -> Unit,
+    onArchive: () -> Unit,
+) {
+    val palette = SubDebtThemeDefaults.palette
+    var open by remember { mutableStateOf(false) }
+    var confirming by remember { mutableStateOf(false) }
+    val action = if (archived) "Reopen account" else "Archive account"
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(Icons.Outlined.MoreVert, "Manage account", tint = palette.textPrimary)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(text = { Text("Edit account") }, onClick = {
+                open = false
+                onEdit()
+            })
+            DropdownMenuItem(text = { Text(action) }, onClick = {
+                open = false
+                confirming = true
+            })
+        }
+    }
+    if (confirming) {
+        AlertDialog(
+            onDismissRequest = { confirming = false },
+            title = { Text("$action?") },
+            text = {
+                Text(
+                    if (archived) {
+                        "Include this balance in active accounts again."
+                    } else {
+                        "Keep the history and exclude this account from active balances."
+                    },
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirming = false
+                    onArchive()
+                }) { Text(action) }
+            },
+            dismissButton = { TextButton(onClick = { confirming = false }) { Text("Cancel") } },
+        )
     }
 }

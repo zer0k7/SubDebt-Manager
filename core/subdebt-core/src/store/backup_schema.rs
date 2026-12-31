@@ -259,6 +259,33 @@ pub(crate) const PORTABLE_ALLOWLIST: &[TableSpec] = &[
         pk_col: Some("id"),
     },
     TableSpec {
+        name: "import_sources",
+        columns: &[
+            "id",
+            "source_key",
+            "fingerprint",
+            "target_id",
+            "attributes_json",
+        ],
+        pk_col: Some("id"),
+    },
+    TableSpec {
+        name: "undated_openings",
+        columns: &["account_id", "amount_minor"],
+        pk_col: Some("account_id"),
+    },
+    TableSpec {
+        name: "spend_details",
+        columns: &[
+            "event_id",
+            "source_account_id",
+            "merchant",
+            "local_time",
+            "payment_method",
+        ],
+        pk_col: Some("event_id"),
+    },
+    TableSpec {
         name: "operations",
         columns: &[
             "operation_id",
@@ -273,6 +300,9 @@ pub(crate) const PORTABLE_ALLOWLIST: &[TableSpec] = &[
 ];
 
 pub(crate) const CLEAR_ORDER: &[&str] = &[
+    "import_sources",
+    "spend_details",
+    "undated_openings",
     "receipt_attachments",
     "plan_lifecycle_events",
     "plan_payment_links",

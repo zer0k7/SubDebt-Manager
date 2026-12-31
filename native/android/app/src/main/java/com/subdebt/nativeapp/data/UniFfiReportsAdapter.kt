@@ -288,7 +288,7 @@ internal class UniFfiReportsAdapter(
 }
 
 private fun DomainReportRequest.toCore(): ReportRequest =
-    ReportRequest(currency, dateFrom, dateTo, accountId, category, personId, search, timezoneId, includeReversed)
+    ReportRequest(currency, dateFrom, dateTo, accountId, category, personId, search, timezoneId, includeReversed, kindFilter?.toCore())
 
 private fun com.subdebt.core.ReceiptAttachmentRecord.toDomain(): DomainReceiptAttachment =
     DomainReceiptAttachment(id, eventId, relativePath, mimeType, byteSize.toLong(), displayName, createdAtEpochMs)
@@ -321,4 +321,7 @@ private fun com.subdebt.core.FinancialEventView.toDomainEvent(): DomainFinancial
         isReversed,
         createdAtEpochMs,
         sortOrder,
+        merchant,
+        paymentMethod,
+        localTime,
     )

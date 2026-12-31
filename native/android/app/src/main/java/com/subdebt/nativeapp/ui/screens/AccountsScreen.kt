@@ -1,49 +1,39 @@
 package com.subdebt.nativeapp.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import com.subdebt.nativeapp.brands.BrandResolver
 import com.subdebt.nativeapp.data.DomainAccountSummary
-import com.subdebt.nativeapp.data.DomainAccountType
 import com.subdebt.nativeapp.data.DomainFinancialEvent
 import com.subdebt.nativeapp.state.AccountsUiState
 import com.subdebt.nativeapp.ui.adaptive.LocalAdaptiveSpec
 import com.subdebt.nativeapp.ui.adaptive.SplitContent
-import com.subdebt.nativeapp.ui.components.AmountText
-import com.subdebt.nativeapp.ui.components.BadgeTone
-import com.subdebt.nativeapp.ui.components.BrandArtwork
-import com.subdebt.nativeapp.ui.components.DirectionBadge
+import com.subdebt.nativeapp.ui.components.AccountRow
+import com.subdebt.nativeapp.ui.components.AdaptiveGroup
 import com.subdebt.nativeapp.ui.components.EmptyStateView
+import com.subdebt.nativeapp.ui.components.GroupedInfoCard
+import com.subdebt.nativeapp.ui.components.LocalBalanceMask
+import com.subdebt.nativeapp.ui.components.SectionHeader
 import com.subdebt.nativeapp.ui.components.SubDebtButton
 import com.subdebt.nativeapp.ui.components.SubDebtButtonVariant
 import com.subdebt.nativeapp.ui.theme.SubDebtThemeDefaults
 import com.subdebt.nativeapp.ui.theme.SubDebtType
+import com.subdebt.nativeapp.ui.util.DisplayFormatters
 
 @Composable
 fun AccountsScreen(
@@ -54,37 +44,40 @@ fun AccountsScreen(
     onPassbookSearchChange: (String) -> Unit,
     onEditAccount: (DomainAccountSummary) -> Unit,
     onToggleArchive: (DomainAccountSummary) -> Unit,
-    onAddTransfer: () -> Unit,
+    onAddTransfer: (String?) -> Unit,
+    onExpense: (String) -> Unit,
     onOpenEvent: (DomainFinancialEvent) -> Unit,
     onLoadMorePassbook: (String) -> Unit,
 ) {
     val spec = LocalAdaptiveSpec.current
-    val palette = SubDebtThemeDefaults.palette
-
-    if (spec.useTwoPane) {
-        SplitContent(primary = {
-            AccountsListPane(state, onAddAccount, onSelectAccount, onAddTransfer)
-        }, secondary = {
-            val pb = state.passbook
-            if (pb == null) {
-                EmptyStateView(
-                    "Select an account",
-                    "Choose a bank, cash, wallet, or savings account to inspect its passbook.",
-                    "Add account",
-                    onAddAccount,
-                )
-            } else {
-                AccountPassbookPane(pb, state.passbookSearch, false, onBackFromPassbook, onPassbookSearchChange, {
-                    onEditAccount(pb.account)
-                }, { onToggleArchive(pb.account) }, onOpenEvent, { onLoadMorePassbook(pb.account.id) })
-            }
-        })
-    } else if (state.selectedAccountId != null && state.passbook != null) {
-        AccountPassbookPane(state.passbook, state.passbookSearch, true, onBackFromPassbook, onPassbookSearchChange, {
-            onEditAccount(state.passbook.account)
-        }, { onToggleArchive(state.passbook.account) }, onOpenEvent, { onLoadMorePassbook(state.passbook.account.id) })
-    } else {
-        AccountsListPane(state, onAddAccount, onSelectAccount, onAddTransfer)
+    val book = state.passbook?.takeIf { it.account.id == state.selectedAccountId }
+    val list: @Composable () -> Unit = {
+        AccountsListPane(state, onAddAccount, onSelectAccount) { onAddTransfer(null) }
+    }
+    val detail: @Composable () -> Unit = {
+        if (book == null) {
+            EmptyStateView("Select an account", "Choose an account to see its balance and recent entries.")
+        } else {
+            val account = book.account
+            AccountPassbookPane(
+                book,
+                state.passbookSearch,
+                !spec.useTwoPane,
+                onBackFromPassbook,
+                onPassbookSearchChange,
+                { onEditAccount(account) },
+                { onToggleArchive(account) },
+                onOpenEvent,
+                { onLoadMorePassbook(account.id) },
+                { onAddTransfer(account.id) },
+                { onExpense(account.id) },
+            )
+        }
+    }
+    when {
+        spec.useTwoPane -> SplitContent(list, detail)
+        book != null -> detail()
+        else -> list()
     }
 }
 
@@ -102,7 +95,7 @@ private fun AccountsListPane(
     val bottomPad = if (spec.useNavigationRail) navBottom + 24.dp else navBottom + metrics.bottomBarReserved
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().background(palette.background),
+        modifier = Modifier.testTag("account_list").fillMaxSize().background(palette.background),
         contentPadding =
             PaddingValues(
                 start = metrics.screenHorizontal,
@@ -114,86 +107,49 @@ private fun AccountsListPane(
         verticalArrangement = Arrangement.spacedBy(metrics.rowGap),
     ) {
         item(key = "header") {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Accounts", style = MaterialTheme.typography.headlineMedium, color = palette.textPrimary)
-                if (state.accounts.count { !it.isArchived } >= 2) {
-                    SubDebtButton("Transfer", onAddTransfer, variant = SubDebtButtonVariant.SECONDARY)
-                }
-            }
+            Text("Accounts", style = MaterialTheme.typography.headlineMedium, color = palette.textPrimary)
         }
-        if (state.accounts.isEmpty()) {
+        state.errorMessage?.let { error ->
+            item { Text(error, color = palette.payable) }
+        }
+        if (state.accounts.isEmpty() && !state.isLoading) {
             item(key = "empty_accounts") {
-                EmptyStateView(
-                    "No accounts yet",
-                    "Add a bank, cash, digital wallet, or savings account to start tracking balances.",
-                    "Add account",
-                    onAddAccount,
-                )
+                EmptyStateView("No accounts yet", "Start with a bank, cash, wallet or savings account.", "Add account", onAddAccount)
             }
         } else {
-            items(state.accounts, key = { it.id }) { acc ->
-                val selected = state.selectedAccountId == acc.id
-                val shape = RoundedCornerShape(metrics.radiusMedium)
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = metrics.minTouchTarget)
-                            .clip(shape)
-                            .background(if (selected) palette.accentSoft else palette.surface, shape)
-                            .border(BorderStroke(1.dp, if (selected) palette.accent else palette.divider), shape)
-                            .clickable { onSelectAccount(acc.id) }
-                            .padding(metrics.cardPadding),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    val accBrand =
-                        BrandResolver.resolve(
-                            displayName = acc.name,
-                            fallbackGenericId =
-                                when (acc.accountType) {
-                                    DomainAccountType.CASH -> "generic_cash"
-                                    DomainAccountType.WALLET -> "generic_wallet"
-                                    else -> "generic_bank"
-                                },
-                        )
-                    BrandArtwork(brand = accBrand, size = 36.dp)
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                acc.name,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = palette.textPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            if (acc.isArchived) DirectionBadge("Archived", BadgeTone.NEUTRAL)
-                        }
-                        Text(
-                            text =
-                                buildString {
-                                    append(acc.accountType.label)
-                                    if (!acc.maskedIdentifier.isNullOrBlank()) append(" · ${acc.maskedIdentifier}")
-                                },
-                            style = MaterialTheme.typography.labelMedium,
-                            color = palette.textSecondary,
-                        )
-                    }
-                    AmountText(
-                        amountMinor = acc.currentBalanceMinor,
-                        currency = acc.currency,
-                        style = SubDebtType.rowAmount,
-                        color = if (acc.currentBalanceMinor < 0L) palette.payable else palette.textPrimary,
+            items(state.totals.filter { it.activeAccountsCount > 0 }, key = { "total_${it.currency}" }) { total ->
+                GroupedInfoCard {
+                    Text("Active balance · ${total.currency}", style = MaterialTheme.typography.labelLarge, color = palette.textSecondary)
+                    val mask = LocalBalanceMask.current
+                    Text(
+                        if (mask) "••••" else DisplayFormatters.formatMinorDisplay(total.totalBalanceMinor, total.currency),
+                        style = SubDebtType.summaryAmount,
+                        color = if (!mask && total.totalBalanceMinor < 0) palette.payable else palette.textPrimary,
                     )
                 }
             }
-            item(key = "add_more") {
-                Spacer(modifier = Modifier.height(4.dp))
-                SubDebtButton("Add account", onAddAccount, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
+            item(key = "actions") {
+                AdaptiveGroup(columns = 2, minCell = 144.dp) {
+                    SubDebtButton("Add account", onAddAccount, modifier = Modifier.weight(1f))
+                    if (state.accounts.any { !it.isArchived }) {
+                        SubDebtButton("Transfer", onAddTransfer, variant = SubDebtButtonVariant.TONAL, modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+            for (archived in listOf(false, true)) {
+                val rows = state.accounts.filter { it.isArchived == archived }
+                if (rows.isEmpty()) continue
+                item { SectionHeader(if (archived) "Archived" else "Active accounts") }
+                items(rows, key = { "account_${it.id}" }) { account ->
+                    AccountRow(
+                        account,
+                        modifier =
+                            Modifier.testTag("account_${account.id}").clip(RoundedCornerShape(metrics.radiusMedium)).clickable {
+                                onSelectAccount(account.id)
+                            },
+                        selected = state.selectedAccountId == account.id,
+                    )
+                }
             }
         }
     }

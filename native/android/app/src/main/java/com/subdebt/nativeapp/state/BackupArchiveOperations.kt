@@ -97,7 +97,9 @@ internal class BackupArchiveOperations(
     ) {
         scope.launch {
             runCatching {
-                LocalSnapshotStore.readEncryptedSnapshot(snapshotsDir, snapshotId, expectedSha256).toString(Charsets.UTF_8)
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    LocalSnapshotStore.readEncryptedSnapshot(snapshotsDir, snapshotId, expectedSha256).toString(Charsets.UTF_8)
+                }
             }.fold(
                 onSuccess = { json -> previewRestoreJson(json, null) },
                 onFailure = { err ->
@@ -208,6 +210,8 @@ internal class BackupArchiveOperations(
     }
 
     fun stageRestoreArchiveBytes(bytes: ByteArray) {
+        if (state.value.importingExpo) return
+        clearRestoreDraft()
         when {
             PortableRecoveryArchive.isSdarV2Archive(bytes) ->
                 state.update {
@@ -257,20 +261,17 @@ internal class BackupArchiveOperations(
                 )
             }
             else -> {
-                val asText = runCatching { bytes.toString(Charsets.UTF_8) }.getOrDefault("")
-                if (asText.trimStart().startsWith("{")) {
-                    inspectLegacyJson(asText)
-                } else {
-                    state.update {
-                        it.copy(errorMessage = "Unsupported backup file format.")
-                    }
-                }
+                expo.stage(bytes)
             }
         }
     }
 
     fun decryptAndPreviewPortable() {
         val bytes = state.value.restoreCandidateBytes ?: return
+        if (state.value.restoreCandidateFormat == com.subdebt.nativeapp.backup.ExpoVault.TYPE) {
+            expo.stage(bytes, state.value.restorePassphrase)
+            return
+        }
         val pass = state.value.restorePassphrase
         if (pass.length < 8) {
             state.update { it.copy(errorMessage = "Enter the recovery passphrase (8+ chars).") }
@@ -405,8 +406,12 @@ internal class BackupArchiveOperations(
     }
 
     fun clearRestoreDraft() {
+        expo.clear()
         state.update {
             it.copy(
+                legacyPreview = null,
+                legacyResult = null,
+                errorMessage = null,
                 restoreCandidateBytes = null,
                 restoreCandidateFormat = null,
                 restorePassphrase = "",
@@ -420,34 +425,7 @@ internal class BackupArchiveOperations(
         }
     }
 
-    fun inspectLegacyJson(rawJson: String) {
-        scope.launch {
-            securityRepo.previewLegacyExpo(rawJson).fold(
-                onSuccess = { p ->
-                    state.update { it.copy(legacyPreview = p, legacyRawJson = rawJson, legacyResult = null, errorMessage = null) }
-                },
-                onFailure = { err -> state.update { it.copy(errorMessage = err.message ?: "Unsupported or invalid legacy JSON.") } },
-            )
-        }
-    }
+    val expo = ExpoRestoreOperations(securityRepo, lockManager, state, scope, todayProvider, nowProvider, onDataRestored, onRefreshAll)
 
-    fun commitLegacyMerge() {
-        val raw = state.value.legacyRawJson ?: return
-        scope.launch {
-            securityRepo.importLegacyExpoMerge(raw, nowProvider()).fold(
-                onSuccess = { r ->
-                    state.update {
-                        it.copy(
-                            legacyResult = r,
-                            legacyPreview = null,
-                            legacyRawJson = null,
-                            overallStatus = "Imported ${r.importedCount}, skipped ${r.skippedCount}, flagged ${r.flaggedForReviewCount}.",
-                        )
-                    }
-                    onDataRestored()
-                },
-                onFailure = { err -> state.update { it.copy(errorMessage = err.message ?: "Legacy import failed.") } },
-            )
-        }
-    }
+    fun inspectLegacyJson(rawJson: String) = expo.stage(rawJson.toByteArray())
 }

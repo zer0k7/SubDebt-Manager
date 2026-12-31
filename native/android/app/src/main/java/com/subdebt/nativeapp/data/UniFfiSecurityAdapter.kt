@@ -201,6 +201,26 @@ internal class UniFfiSecurityAdapter(
             }
         }
 
+    override fun restoreExpo(
+        rawJson: String,
+        ts: Long,
+        replace: Boolean,
+        revision: Long,
+        media: String,
+    ): DomainLegacyImportResult =
+        runCoreSafe {
+            engine.restoreExpo(rawJson, ts, replace, revision.toULong(), media).let {
+                DomainLegacyImportResult(
+                    it.importedCount.toInt(),
+                    it.skippedCount.toInt(),
+                    it.flaggedForReviewCount.toInt(),
+                    it.unreadableWalletCount.toInt(),
+                    it.warnings,
+                    it.installedFiles,
+                )
+            }
+        }
+
     override fun previewNativeBackupBundle(rawJson: String): DomainNativeBackupPreview =
         runCoreSafe {
             engine.previewNativeBackupBundle(rawJson).let {

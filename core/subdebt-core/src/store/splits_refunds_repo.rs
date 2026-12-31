@@ -156,14 +156,18 @@ impl LedgerStore {
         }
 
         let refund_minor = parse_positive_minor(&cmd.amount_input, &currency)?;
-        let target_acc = load_account_row(&tx, &cmd.target_account_id)?;
-        if target_acc.is_archived {
-            return Err(LedgerError::AccountArchived);
-        }
-        if target_acc.currency != currency {
-            return Err(LedgerError::CurrencyMismatch);
-        }
-
+        let target = if cmd.target_account_id.is_empty() {
+            None
+        } else {
+            let acc = load_account_row(&tx, &cmd.target_account_id)?;
+            if acc.is_archived {
+                return Err(LedgerError::AccountArchived);
+            }
+            if acc.currency != currency {
+                return Err(LedgerError::CurrencyMismatch);
+            }
+            Some(acc.id)
+        };
         let orig_share: i64 = tx.query_row("SELECT COALESCE(SUM(delta_minor), 0) FROM postings WHERE event_id = ?1 AND ledger_bucket = 'expense'", params![cmd.original_event_id], |r| r.get(0))
             .map_err(|_| LedgerError::storage("query_expense_share_failed"))?;
         let already: i64 = tx.query_row("SELECT COALESCE(SUM(gross_amount_minor), 0) FROM financial_events WHERE related_event_id = ?1 AND event_kind = 'refund' AND is_reversed = 0", params![cmd.original_event_id], |r| r.get(0))
@@ -188,8 +192,12 @@ impl LedgerStore {
             .ok_or(LedgerError::AmountOverflow)?;
         let postings = vec![
             PostingSpec {
-                account_id: Some(target_acc.id.clone()),
-                ledger_bucket: "asset",
+                ledger_bucket: if target.is_some() {
+                    "asset"
+                } else {
+                    "adjustment"
+                },
+                account_id: target,
                 currency: currency.clone(),
                 delta_minor: refund_minor,
             },

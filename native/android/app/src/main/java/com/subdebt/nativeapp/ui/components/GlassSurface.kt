@@ -50,7 +50,7 @@ fun GlassSurface(
             hasBackdropSource = backdrop != null,
             legacyReducedEffects = SubDebtThemeDefaults.reducedEffects,
         )
-    val resolved = treatmentOverride ?: decision.treatment
+    val resolved = if (role == GlassSurfaceRole.PRIVATE_SURFACE) decision.treatment else treatmentOverride ?: decision.treatment
     val rimBrush =
         remember(palette.glassHighlightStart, palette.glassHighlightMid, palette.glassHighlightEnd) {
             Brush.linearGradient(

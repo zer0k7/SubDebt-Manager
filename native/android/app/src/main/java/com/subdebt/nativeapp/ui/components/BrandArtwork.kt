@@ -13,12 +13,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.subdebt.nativeapp.brands.BrandEntry
+import com.subdebt.nativeapp.brands.BrandReviewStatus
+import com.subdebt.nativeapp.ui.theme.ContrastUtils
 import com.subdebt.nativeapp.ui.theme.SubDebtThemeDefaults
 
 @Composable
@@ -29,7 +34,7 @@ fun BrandArtwork(
 ) {
     val palette = SubDebtThemeDefaults.palette
     val shape = RoundedCornerShape((size.value * 0.26f).dp)
-    if (brand.drawableRes != null) {
+    if (brand.drawableRes != null && brand.reviewStatus == BrandReviewStatus.VERIFIED_OFFICIAL) {
         Box(
             modifier =
                 modifier
@@ -64,8 +69,9 @@ fun BrandArtwork(
         ) {
             Text(
                 text = brand.monogram,
-                color = Color(brand.badgeFgHex),
-                fontSize = fontSize,
+                color = ContrastUtils.bestForegroundOn(Color(brand.badgeBgHex)),
+                modifier = Modifier.clearAndSetSemantics { contentDescription = brand.displayName },
+                fontSize = fontSize / LocalDensity.current.fontScale.coerceAtLeast(1f),
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
             )

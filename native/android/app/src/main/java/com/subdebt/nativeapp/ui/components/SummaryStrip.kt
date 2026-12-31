@@ -45,7 +45,7 @@ fun SummaryStrip(
                 AdaptiveGroup(columns = 2, minCell = 134.dp, gap = 12.dp) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "You will get",
+                            text = "Owed to you",
                             style = MaterialTheme.typography.labelMedium,
                             color = palette.textSecondary,
                         )
@@ -65,7 +65,7 @@ fun SummaryStrip(
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "You will give",
+                            text = "You owe",
                             style = MaterialTheme.typography.labelMedium,
                             color = palette.textSecondary,
                         )
@@ -88,16 +88,19 @@ fun SummaryStrip(
                     total.personNetToCollectMinor != total.grossToCollectMinor ||
                         total.personNetToPayMinor != total.grossToPayMinor
                 if (byPersonDiffers) {
+                    val collect = DisplayFormatters.formatMinorDisplay(total.personNetToCollectMinor, total.currency)
+                    val pay = DisplayFormatters.formatMinorDisplay(total.personNetToPayMinor, total.currency)
                     Text(
-                        text =
-                            "Net by person: ${DisplayFormatters.formatMinorDisplay(
-                                total.personNetToCollectMinor,
-                                total.currency,
-                            )} in · ${DisplayFormatters.formatMinorDisplay(total.personNetToPayMinor, total.currency)} out",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = palette.textTertiary,
+                        "After offsetting what you and each person owe each other, collect $collect and pay $pay.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.textSecondary,
                     )
                 }
+                Text(
+                    "Net balance  ${DisplayFormatters.formatMinorDisplay(total.netMinor, total.currency)}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = palette.textPrimary,
+                )
             }
         }
     }

@@ -50,6 +50,23 @@ fun ReportsExportSheet(
             SubDebtTextField(state.dateTo, { v -> onChange { it.copy(dateTo = v) } }, "To (YYYY-MM-DD)", modifier = Modifier.weight(1f))
         }
         Spacer(modifier = Modifier.height(6.dp))
+        state.filters?.let { filter ->
+            Text(
+                listOfNotNull(
+                    filter.kindFilter?.label,
+                    filter.category,
+                    filter.search,
+                    if (filter.accountId !=
+                        null
+                    ) {
+                        "Selected account"
+                    } else {
+                        null
+                    },
+                ).joinToString(" · "),
+                color = palette.textSecondary,
+            )
+        }
         SubDebtButton("Refresh preview", onRefreshPreview, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.fillMaxWidth())
 
         Row(

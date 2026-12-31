@@ -1,15 +1,17 @@
 package com.subdebt.nativeapp.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.FilterChip
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -17,18 +19,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.subdebt.nativeapp.R
-import com.subdebt.nativeapp.brands.BrandResolver
+import com.subdebt.nativeapp.brands.AccountIdentity
 import com.subdebt.nativeapp.data.DomainAccountType
 import com.subdebt.nativeapp.state.AccountFormState
-import com.subdebt.nativeapp.ui.components.BottomSheetScaffold
+import com.subdebt.nativeapp.ui.components.AdaptiveGroup
 import com.subdebt.nativeapp.ui.components.BrandArtwork
+import com.subdebt.nativeapp.ui.components.EditorWindow
+import com.subdebt.nativeapp.ui.components.GroupedSection
 import com.subdebt.nativeapp.ui.components.SubDebtButton
 import com.subdebt.nativeapp.ui.components.SubDebtButtonVariant
 import com.subdebt.nativeapp.ui.components.SubDebtTextField
@@ -43,108 +48,120 @@ fun AccountFormSheet(
     onMaskedIdChange: (String) -> Unit,
     onOpeningChange: (String) -> Unit,
     onOverdraftChange: (Boolean) -> Unit,
+    onBrandChange: (String?) -> Unit,
     onSubmit: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     if (!form.isOpen) return
     val palette = SubDebtThemeDefaults.palette
     val metrics = SubDebtThemeDefaults.metrics
-    var showLogoPicker by remember { mutableStateOf(false) }
-    var selectedBrandOverride by remember { mutableStateOf<String?>(null) }
-    val resolvedBrand =
-        remember(form.name, form.accountType, selectedBrandOverride) {
-            val fallback =
-                when (form.accountType) {
-                    DomainAccountType.CASH -> "generic_cash"
-                    DomainAccountType.WALLET -> "generic_wallet"
-                    else -> "generic_bank"
-                }
-            BrandResolver.resolve(overrideBrandId = selectedBrandOverride, displayName = form.name, fallbackGenericId = fallback)
+    var picking by rememberSaveable { mutableStateOf(false) }
+    var advanced by rememberSaveable { mutableStateOf(false) }
+    val create = form.editingAccountId == null
+    val brand =
+        remember(form.name, form.accountType, form.brandId) {
+            AccountIdentity.resolve(form.accountType, form.name, form.brandId)
         }
-
-    BottomSheetScaffold(onDismissRequest = onDismiss) {
-        Text(
-            text = if (form.editingAccountId == null) "New account" else "Edit account",
-            style = MaterialTheme.typography.titleLarge,
-            color = palette.textPrimary,
-        )
-        Spacer(modifier = Modifier.height(10.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            BrandArtwork(brand = resolvedBrand, size = 40.dp)
+    if (picking) {
+        AccountProviderPicker(form.accountType, form.brandId, {
+            onBrandChange(it)
+            picking = false
+        }, { picking = false })
+        return
+    }
+    EditorWindow(
+        onDismissRequest = onDismiss,
+        isPrivate = false,
+        compactActions = true,
+        actions = {
+            AdaptiveGroup(columns = 2, minCell = 120.dp) {
+                SubDebtButton("Cancel", onDismiss, Modifier.weight(1f), SubDebtButtonVariant.SECONDARY, enabled = !form.isSubmitting)
+                SubDebtButton("Save account", onSubmit, Modifier.weight(1.5f), loading = form.isSubmitting)
+            }
+        },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(
-                resolvedBrand.displayName,
-                style = MaterialTheme.typography.bodyMedium,
-                color = palette.textSecondary,
-                modifier = Modifier.weight(1f),
+                if (create) "New account" else "Edit account",
+                style = MaterialTheme.typography.headlineMedium,
+                color = palette.textPrimary,
             )
-            SubDebtButton(stringResource(R.string.brand_change_logo), { showLogoPicker = true }, variant = SubDebtButtonVariant.SECONDARY)
-        }
-        Spacer(modifier = Modifier.height(10.dp))
-        SubDebtTextField(
-            value = form.name,
-            onValueChange = onNameChange,
-            label = "Account name",
-            placeholder = "Bank, Cash, or Wallet",
-            error = form.errorMessage,
-        )
-        if (form.editingAccountId == null) {
-            Spacer(modifier = Modifier.height(10.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(DomainAccountType.entries, key = { it.name }) { type ->
-                    FilterChip(
-                        selected = form.accountType == type,
-                        onClick = { onTypeChange(type) },
-                        label = { Text(type.label) },
-                        modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget),
-                    )
+            if (create) {
+                Text("Account type", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
+                AdaptiveGroup(columns = 2, minCell = 116.dp, modifier = Modifier.selectableGroup()) {
+                    DomainAccountType.entries.forEach { type ->
+                        val active = form.accountType == type
+                        SubDebtButton(
+                            type.label,
+                            { onTypeChange(type) },
+                            Modifier.weight(1f).semantics { selected = active },
+                            if (active) SubDebtButtonVariant.PRIMARY else SubDebtButtonVariant.SECONDARY,
+                        )
+                    }
                 }
             }
-            Spacer(modifier = Modifier.height(10.dp))
+            GroupedSection {
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable { picking = true }.padding(metrics.cardPadding),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    BrandArtwork(brand, size = 40.dp)
+                    Column(Modifier.weight(1f)) {
+                        Text("Provider and logo", style = MaterialTheme.typography.labelMedium, color = palette.textSecondary)
+                        Text(AccountIdentity.description(brand), style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
+                    }
+                    Icon(Icons.Outlined.ChevronRight, null, tint = palette.textSecondary)
+                }
+            }
             SubDebtTextField(
-                value = form.openingBalanceInput,
-                onValueChange = onOpeningChange,
-                label = "Opening balance (INR)",
-                leadingText = "₹",
-                textStyle = SubDebtType.inputAmount,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                form.name,
+                onNameChange,
+                "Account name",
+                placeholder = if (form.accountType == DomainAccountType.CASH) "Cash on hand" else "My account",
+                error = form.errorMessage,
             )
-            Text(
-                text = "Opening money is neither income nor spending.",
-                style = MaterialTheme.typography.labelMedium,
-                color = palette.textTertiary,
+            if (create) {
+                SubDebtTextField(
+                    value = form.openingBalanceInput,
+                    onValueChange = onOpeningChange,
+                    label = "Opening balance (${form.currency})",
+                    placeholder = "0",
+                    leadingText = currencyPrefix(form.currency),
+                    textStyle = SubDebtType.inputAmount,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                )
+                Text(
+                    "Opening balances do not count as income or spending.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.textSecondary,
+                )
+            }
+            SubDebtButton(
+                if (advanced) "Hide optional details" else "Optional details",
+                { advanced = !advanced },
+                variant = SubDebtButtonVariant.TEXT,
             )
-        }
-        Spacer(modifier = Modifier.height(10.dp))
-        SubDebtTextField(
-            value = form.maskedIdentifier,
-            onValueChange = onMaskedIdChange,
-            label = "Masked identifier (optional)",
-            placeholder = "Last 4 digits only",
-        )
-        Spacer(modifier = Modifier.height(10.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = metrics.minTouchTarget),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text("Allow negative balance", style = MaterialTheme.typography.bodyLarge, color = palette.textPrimary)
-            Switch(checked = form.allowOverdraft, onCheckedChange = onOverdraftChange)
-        }
-        Spacer(modifier = Modifier.height(16.dp))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SubDebtButton("Cancel", onDismiss, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.weight(1f))
-            SubDebtButton("Save account", onSubmit, loading = form.isSubmitting, modifier = Modifier.weight(1.4f))
+            if (advanced) {
+                SubDebtTextField(
+                    AccountIdentity.mask(form.maskedIdentifier),
+                    onMaskedIdChange,
+                    "Last 4 digits",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                )
+                Row(
+                    Modifier.fillMaxWidth().defaultMinSize(minHeight = metrics.minTouchTarget),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "Allow negative balance",
+                        Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = palette.textPrimary,
+                    )
+                    Switch(checked = form.allowOverdraft, onCheckedChange = onOverdraftChange)
+                }
+            }
         }
     }
-
-    BrandLogoPickerSheet(
-        isOpen = showLogoPicker,
-        selectedBrandId = selectedBrandOverride ?: resolvedBrand.id,
-        onSelect = { entry -> selectedBrandOverride = entry?.id },
-        onDismiss = { showLogoPicker = false },
-    )
 }

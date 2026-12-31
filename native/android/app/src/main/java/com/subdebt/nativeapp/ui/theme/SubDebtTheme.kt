@@ -27,6 +27,8 @@ import com.subdebt.nativeapp.data.AccentOption
 import com.subdebt.nativeapp.data.AppPreferences
 import com.subdebt.nativeapp.data.AppearanceMode
 import com.subdebt.nativeapp.data.GlassRenderMode
+import com.subdebt.nativeapp.ui.components.LocalAccountBrands
+import com.subdebt.nativeapp.ui.components.LocalBalanceMask
 import com.subdebt.nativeapp.ui.motion.LocalMotionConfig
 import com.subdebt.nativeapp.ui.motion.SubDebtMotionConfig
 
@@ -168,6 +170,8 @@ fun SubDebtTheme(
 
     CompositionLocalProvider(
         LocalSubDebtPalette provides palette,
+        LocalAccountBrands provides preferences.accountBrands,
+        LocalBalanceMask provides preferences.privacyMaskEnabled,
         LocalSubDebtMetrics provides metrics,
         LocalGlassRenderMode provides preferences.glassRenderMode,
         LocalIsLowRamDevice provides isLowRam,

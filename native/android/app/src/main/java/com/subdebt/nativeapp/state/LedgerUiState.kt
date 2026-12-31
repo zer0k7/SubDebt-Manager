@@ -1,6 +1,7 @@
 package com.subdebt.nativeapp.state
 
 import com.subdebt.nativeapp.data.ActivityFilter
+import com.subdebt.nativeapp.data.DomainAccountCurrencyTotal
 import com.subdebt.nativeapp.data.DomainAccountPassbook
 import com.subdebt.nativeapp.data.DomainAccountSummary
 import com.subdebt.nativeapp.data.DomainAccountType
@@ -53,16 +54,20 @@ enum class MoneyEntryTab(
 data class OverviewUiState(
     val isLoading: Boolean = true,
     val snapshot: DomainOverviewSnapshot? = null,
+    val todaySpentMinor: Long? = null,
+    val todayExpenseCount: Int? = null,
     val errorMessage: String? = null,
 )
 
 data class AccountsUiState(
     val isLoading: Boolean = true,
     val accounts: List<DomainAccountSummary> = emptyList(),
+    val totals: List<DomainAccountCurrencyTotal> = emptyList(),
     val selectedAccountId: String? = null,
     val passbook: DomainAccountPassbook? = null,
     val passbookSearch: String = "",
     val errorMessage: String? = null,
+    val importedCategories: List<String> = emptyList(),
 )
 
 data class ActivityUiState(
@@ -83,13 +88,18 @@ data class PeopleUiState(
     val errorMessage: String? = null,
 )
 
+enum class EntryAccountSlot { SOURCE, DESTINATION }
+
 data class AccountFormState(
+    val brandId: String? = null,
+    val returnTo: EntryAccountSlot? = null,
+    val currency: String = DEFAULT_CURRENCY,
     val isOpen: Boolean = false,
     val editingAccountId: String? = null,
     val name: String = "",
     val accountType: DomainAccountType = DomainAccountType.BANK,
     val maskedIdentifier: String = "",
-    val openingBalanceInput: String = "0",
+    val openingBalanceInput: String = "",
     val allowOverdraft: Boolean = false,
     val operationId: String = OperationIds.generate(),
     val isSubmitting: Boolean = false,
@@ -97,6 +107,7 @@ data class AccountFormState(
 )
 
 data class MoneyEventFormState(
+    val currency: String = DEFAULT_CURRENCY,
     val isOpen: Boolean = false,
     val activeTab: MoneyEntryTab = MoneyEntryTab.EXPENSE,
     val amountInput: String = "",
@@ -118,6 +129,12 @@ data class MoneyEventFormState(
     val operationId: String = OperationIds.generate(),
     val isSubmitting: Boolean = false,
     val errorMessage: String? = null,
+    val merchant: String = "",
+    val paymentMethod: String? = null,
+    val localTime: String? = null,
+    val unlinked: Boolean = false,
+    val editingId: String? = null,
+    val receipt: com.subdebt.nativeapp.export.StoredReceiptFile? = null,
 )
 
 data class RefundFormState(

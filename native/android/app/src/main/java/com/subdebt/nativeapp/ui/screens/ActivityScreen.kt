@@ -63,6 +63,8 @@ fun ActivityScreen(
     onAddExpense: () -> Unit,
     onOpenEvent: (DomainFinancialEvent) -> Unit,
     onLoadMore: () -> Unit,
+    onExport: (() -> Unit)? = null,
+    accounts: List<com.subdebt.nativeapp.data.DomainAccountSummary> = emptyList(),
 ) {
     val palette = SubDebtThemeDefaults.palette
     val metrics = SubDebtThemeDefaults.metrics
@@ -112,7 +114,9 @@ fun ActivityScreen(
                     onFilterChange {
                         it.copy(search = q)
                     }
-                }, "Search activity", placeholder = "Note, category, or account")
+                }, "Search activity", placeholder = "Merchant, note, category, payment or account")
+                CombinedFilters(state.filter, accounts, onFilterChange, onResetFilters)
+                if (onExport != null) androidx.compose.material3.TextButton(onClick = onExport) { Text("Export matching entries") }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(kindFilters, key = { it.second }) { (kind, label) ->
                         FilterChip(state.filter.kindFilter == kind, {
@@ -132,7 +136,10 @@ fun ActivityScreen(
 
         if (snap == null || snap.events.isEmpty()) {
             val hasFilters =
-                !state.filter.search.isNullOrBlank() ||
+                state.filter.accountId != null ||
+                    state.filter.dateFrom != null ||
+                    state.filter.dateTo != null ||
+                    !state.filter.search.isNullOrBlank() ||
                     state.filter.kindFilter != null ||
                     state.filter.includeReversed ||
                     !state.filter.category.isNullOrBlank()

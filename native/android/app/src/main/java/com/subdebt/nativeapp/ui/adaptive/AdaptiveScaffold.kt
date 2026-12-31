@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,8 +52,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -76,6 +79,7 @@ fun AdaptiveAppScaffold(
     onOpenCustomize: () -> Unit,
     showGlobalAdd: Boolean = true,
     isAddSheetOpen: Boolean = false,
+    privateDock: Boolean = false,
     foldPostureOverride: FoldPosture? = null,
     content: @Composable (AdaptiveLayoutSpec) -> Unit,
 ) {
@@ -112,12 +116,9 @@ fun AdaptiveAppScaffold(
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
     ) {
         val spec = AdaptiveLayoutSpec.fromBounds(maxWidth, maxHeight, posture, density.fontScale)
-        val live =
-            !spec.useNavigationRail &&
-                SubDebtThemeDefaults.resolveGlassTreatment(
-                    GlassSurfaceRole.FLOATING_CONTROL,
-                    hasBackdropSource = true,
-                ) == EffectiveGlassTreatment.LIVE_GLASS
+        val role = if (privateDock) GlassSurfaceRole.PRIVATE_SURFACE else GlassSurfaceRole.FLOATING_CONTROL
+        val treatment = SubDebtThemeDefaults.resolveGlassTreatment(role, hasBackdropSource = !spec.useNavigationRail)
+        val live = treatment == EffectiveGlassTreatment.LIVE_GLASS
         val backdrop = if (live) rememberLayerBackdrop { drawContent() } else null
         val narrowFallback = spec.useCompactMoreDock
 
@@ -230,9 +231,14 @@ fun AdaptiveAppScaffold(
                         ) {
                             GlassSurface(
                                 backdrop = backdrop,
+                                role = role,
                                 shape = RoundedCornerShape(32.dp),
                                 shadowElevation = 8.dp,
-                                modifier = Modifier.weight(1f).height(66.dp),
+                                modifier =
+                                    Modifier.weight(1f).height(66.dp).testTag("navigation_dock").semantics {
+                                        stateDescription =
+                                            treatment.label
+                                    },
                             ) {
                                 FloatingDockContent(
                                     activeDestination = activeDestination,
@@ -251,7 +257,7 @@ fun AdaptiveAppScaffold(
                                 Box(
                                     modifier =
                                         Modifier
-                                            .size(if (spec.widthDp < 300.dp) 54.dp else 60.dp)
+                                            .size(if (spec.widthDp < 300.dp) 54.dp else 62.dp)
                                             .then(
                                                 if (!palette.isAmoled) {
                                                     Modifier.shadow(
@@ -265,6 +271,7 @@ fun AdaptiveAppScaffold(
                                                 },
                                             ).clip(CircleShape)
                                             .background(palette.accent)
+                                            .border(1.dp, palette.glassHighlightStart, CircleShape)
                                             .clickable(onClick = add)
                                             .semantics {
                                                 contentDescription = if (isAddSheetOpen) "Close add menu" else "Add entry"

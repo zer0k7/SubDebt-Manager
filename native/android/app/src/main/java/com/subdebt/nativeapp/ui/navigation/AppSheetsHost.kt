@@ -119,20 +119,24 @@ internal fun AppSheetsHost(
         viewModel.accounts.onAccountFormChanged(openingBalance = it)
     }, {
         viewModel.accounts.onAccountFormChanged(allowOverdraft = it)
-    }, viewModel.accounts::submitAccountForm, viewModel.accounts::dismissAccountForm)
-    MoneyEventSheet(
-        state.moneyEventForm,
-        state.accounts.accounts,
-        state.people.people,
-        viewModel.money::onMoneyEventFormChanged,
-        viewModel.money::toggleSharedBillParticipant,
-        viewModel.money::previewEvenSplit,
-        viewModel.money::submitMoneyEvent,
-        viewModel.money::dismissMoneyEventSheet,
-    )
+    }, viewModel.accounts::chooseBrand, viewModel.accounts::submitAccountForm, viewModel.accounts::dismissAccountForm)
+    if (!state.accountForm.isOpen) {
+        MoneyEventSheet(
+            state.moneyEventForm,
+            state.accounts.accounts,
+            state.people.people,
+            viewModel.money::onMoneyEventFormChanged,
+            viewModel.money::toggleSharedBillParticipant,
+            viewModel.money::previewEvenSplit,
+            viewModel.accounts::createForEntry,
+            viewModel.money::submitMoneyEvent,
+            viewModel.money::dismissMoneyEventSheet,
+            state.accounts.importedCategories,
+        )
+    }
     EventDetailSheet(
         state.eventDetail,
-        state.receipts.attachments,
+        state.receipts.attachments.filter { it.eventId == state.eventDetail.event?.id },
         viewModel.reports::attachReceiptMetadata,
         viewModel.reports::removeReceipt,
         {
@@ -142,6 +146,7 @@ internal fun AppSheetsHost(
         viewModel.money::requestConfirmEventReverse,
         viewModel.money::confirmReverseFinancialEvent,
         viewModel.money::dismissEventDetail,
+        viewModel.money::editExpense,
     )
     RefundSheet(
         state.refundForm,

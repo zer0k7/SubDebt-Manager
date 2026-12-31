@@ -135,7 +135,6 @@ private fun AppContent(
                 onContinue = { viewModel.finishOnboarding(false, true) },
                 onSkip = { viewModel.finishOnboarding(true) },
                 onRestoreBackup = {
-                    viewModel.finishOnboarding(skip = true)
                     viewModel.security?.setBackupSheetOpen(true)
                 },
             )
@@ -177,6 +176,7 @@ private fun AppContent(
                 onOpenCustomize = { viewModel.setCustomizeSheetOpen(true) },
                 showGlobalAdd = !hideGlobalAddOnPersonDetail,
                 isAddSheetOpen = state.showQuickAddChooser,
+                privateDock = preferences.privacyMaskEnabled,
                 foldPostureOverride = LocalAdaptiveSpec.current.foldPosture,
             ) { spec ->
                 Box(
@@ -191,8 +191,6 @@ private fun AppContent(
                             AppDestination.OVERVIEW ->
                                 OverviewScreen(
                                     state = state.overview,
-                                    todaySpentMinor = state.spendDiary.dailyDiary?.netSpentMinor ?: 0L,
-                                    todayExpenseCount = state.spendDiary.dailyDiary?.expenseCount ?: 0,
                                     attentionPlans = attentionPlans,
                                     privacyMasked = preferences.privacyMaskEnabled,
                                     hiddenSections = preferences.hiddenHomeSections,
@@ -205,6 +203,9 @@ private fun AppContent(
                                         viewModel.navigateTo(AppDestination.ACTIVITY)
                                     },
                                     onOpenAllActivity = viewModel::openSpendAllTransactions,
+                                    onOpenAllPlans = { viewModel.navigateTo(AppDestination.PLANS) },
+                                    onTransfer = { viewModel.money.openMoneyEventSheet(MoneyEntryTab.TRANSFER) },
+                                    onRecordPayment = { viewModel.money.openMoneyEventSheet(MoneyEntryTab.EXPENSE) },
                                     onOpenPeople = { viewModel.navigateTo(AppDestination.PEOPLE) },
                                     onOpenPlan = { pid ->
                                         viewModel.navigateTo(AppDestination.PLANS)
@@ -226,9 +227,10 @@ private fun AppContent(
                                     viewModel.accounts::openAccount,
                                     viewModel.accounts::closeAccountPassbook,
                                     viewModel.accounts::onPassbookSearchChanged,
-                                    viewModel.accounts::openEditAccountSheet,
+                                    { account -> viewModel.accounts.openEditAccountSheet(account, preferences.accountBrands[account.id]) },
                                     viewModel.accounts::toggleAccountArchived,
-                                    { viewModel.money.openMoneyEventSheet(MoneyEntryTab.TRANSFER) },
+                                    { id -> viewModel.money.openMoneyEventSheet(MoneyEntryTab.TRANSFER, id) },
+                                    { id -> viewModel.money.openMoneyEventSheet(MoneyEntryTab.EXPENSE, id) },
                                     viewModel.money::openEventDetail,
                                     { id -> viewModel.accounts.refreshAccountPassbook(id, append = true) },
                                 )
@@ -249,7 +251,11 @@ private fun AppContent(
                                     onAddCategoryBudget = { viewModel.money.openBudgetSheet("", null) },
                                     onDrillDownCategory = { cat -> viewModel.money.drillDownBudgetCategory(cat) },
                                     onLoadMoreAll = { viewModel.money.refreshActivity(append = true) },
-                                    onExportFiltered = { viewModel.reports.openReportsSheet(maskDefault = preferences.privacyMaskEnabled) },
+                                    onExportFiltered = {
+                                        viewModel.reports.exportSpend(preferences.privacyMaskEnabled)
+                                    },
+                                    onRange = viewModel.reports::selectRange,
+                                    accounts = state.accounts.accounts,
                                 )
                             AppDestination.PEOPLE ->
                                 PeopleDestinationHost(
@@ -349,8 +355,6 @@ private fun PeopleDestinationHost(
                 EmptyStateView(
                     "Select a person",
                     "Choose a contact to inspect their khata balance and repayment history.",
-                    "Add person",
-                    viewModel.people::openNewPersonSheet,
                 )
             } else {
                 openDetail(pid, false)

@@ -403,7 +403,7 @@ pub(crate) fn current_account_balance(
     account_id: &str,
 ) -> Result<i64, LedgerError> {
     conn.query_row(
-        "SELECT COALESCE(SUM(p.delta_minor), 0)
+        "SELECT COALESCE(SUM(p.delta_minor), 0) + COALESCE((SELECT amount_minor FROM undated_openings WHERE account_id = ?1),0)
          FROM postings p INNER JOIN financial_events e ON e.id = p.event_id
          WHERE p.account_id = ?1 AND e.is_reversed = 0",
         params![account_id],

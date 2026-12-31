@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ActivityScenario
@@ -106,7 +108,18 @@ class VisualScreenshotTest {
                 applyPrefs(appearance = AppearanceMode.LIGHT)
             }
 
-            composeRule.onNodeWithText("Skip").assertIsDisplayed().performClick()
+            composeRule.onNodeWithText("Restore a backup").performScrollTo().assertIsDisplayed()
+            saveFullWindow("${profile}_onboarding_end")
+            it.onActivity { activity -> activity.window.decorView.requestFocusFromTouch() }
+            composeRule
+                .onNodeWithText("Restore a backup")
+                .performSemanticsAction(SemanticsActions.RequestFocus)
+                .assertIsFocused()
+            composeRule
+                .onNodeWithText("Skip")
+                .performScrollTo()
+                .assertIsDisplayed()
+                .performClick()
             composeRule.waitUntilAtLeastOneExists(hasText("Start your ledger"), 10_000L)
             saveFullWindow("${profile}_03_home_empty_light", 800L)
 
@@ -114,6 +127,7 @@ class VisualScreenshotTest {
                 applyPrefs(appearance = AppearanceMode.DARK)
                 saveFullWindow("${profile}_04_home_empty_dark", 800L)
             }
+            journey(profile).empty(app().ledgerRepository)
         }
     }
 
@@ -123,11 +137,27 @@ class VisualScreenshotTest {
         if (arg("visual_capture", "false") != "true") return
         if (arg("phase", "populated") != "populated") return
         val profile = arg("profile", "standard")
-        runBlocking { VisualSeedHelper.seedIfNeeded(app().ledgerRepository) }
+        val (bank, cash) =
+            runBlocking {
+                val repo = app().ledgerRepository
+                VisualSeedHelper.seedIfNeeded(repo)
+                val accounts = repo.loadAccounts().getOrThrow().accounts
+                val id = accounts.single { it.name == "Main Bank" }.id
+                app().preferencesStore.setAccountBrand(id, "bank_sbi")
+                id to accounts.single { it.name == "Cash Wallet" }.id
+            }
         applyPrefs(AppearanceMode.LIGHT, AccentOption.TEAL, GlassRenderMode.AUTO, onboardingDone = true)
 
         ActivityScenario.launch(MainActivity::class.java).use {
             composeRule.waitUntilAtLeastOneExists(hasText("Total balance"), 15_000L)
+            val captures = journey(profile)
+            captures.populated(bank, cash)
+            if (profile == "compact" || profile == "standard") {
+                it.onActivity { activity ->
+                    captures.hardwareAccelerated = activity.window.decorView.isHardwareAccelerated
+                }
+                captures.compareDock { mode -> applyPrefs(glass = mode) }
+            }
             when (profile) {
                 "standard" -> runStandardCaptures()
                 "compact" -> runCompactCaptures()
@@ -136,6 +166,8 @@ class VisualScreenshotTest {
             }
         }
     }
+
+    private fun journey(profile: String) = JourneyCaptures(composeRule, profile) { saveFullWindow("${profile}_$it") }
 
     @OptIn(ExperimentalTestApi::class)
     private fun runStandardCaptures() {
@@ -263,6 +295,8 @@ class VisualScreenshotTest {
         composeRule.onNodeWithContentDescription("More destinations").assertIsDisplayed().performClick()
         composeRule.waitUntilAtLeastOneExists(hasText("Protected Wallet"), 5_000L)
         saveFullWindow("compact_more_sheet_light", 700L)
+        composeRule.onNodeWithText("Settings & privacy").performScrollTo().assertIsDisplayed()
+        saveFullWindow("compact_more_end")
         dismissSheetOrBack()
         SystemClock.sleep(450L)
 
@@ -270,6 +304,8 @@ class VisualScreenshotTest {
         composeRule.onNodeWithContentDescription("Add entry").assertIsDisplayed().performClick()
         composeRule.waitUntilAtLeastOneExists(hasText("Add to ledger"), 5_000L)
         saveFullWindow("compact_quick_add_dark", 700L)
+        composeRule.onNodeWithText("Add account").performScrollTo().assertIsDisplayed()
+        saveFullWindow("compact_quick_add_end")
 
         composeRule
             .onNodeWithText("Expense")

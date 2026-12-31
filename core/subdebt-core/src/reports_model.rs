@@ -14,6 +14,7 @@ pub struct ReportRequest {
     pub search: Option<String>,
     pub timezone_id: String,
     pub include_reversed: bool,
+    pub kind_filter: Option<crate::money_model::FinancialEventKind>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]

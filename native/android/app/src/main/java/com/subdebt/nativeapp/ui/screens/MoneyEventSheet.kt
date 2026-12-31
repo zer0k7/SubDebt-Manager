@@ -1,6 +1,8 @@
 package com.subdebt.nativeapp.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -14,6 +16,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
@@ -21,16 +28,18 @@ import androidx.compose.ui.unit.dp
 import com.subdebt.nativeapp.data.DomainAccountSummary
 import com.subdebt.nativeapp.data.DomainAdjustmentDirection
 import com.subdebt.nativeapp.data.DomainPersonListItem
+import com.subdebt.nativeapp.state.EntryAccountSlot
 import com.subdebt.nativeapp.state.MoneyEntryTab
 import com.subdebt.nativeapp.state.MoneyEventFormState
-import com.subdebt.nativeapp.ui.components.AdaptiveEditorScaffold
+import com.subdebt.nativeapp.state.accountIssue
+import com.subdebt.nativeapp.state.selectAccount
 import com.subdebt.nativeapp.ui.components.AdaptiveGroup
+import com.subdebt.nativeapp.ui.components.EditorWindow
 import com.subdebt.nativeapp.ui.components.SubDebtButton
 import com.subdebt.nativeapp.ui.components.SubDebtButtonVariant
 import com.subdebt.nativeapp.ui.components.SubDebtTextField
 import com.subdebt.nativeapp.ui.theme.SubDebtThemeDefaults
 import com.subdebt.nativeapp.ui.theme.SubDebtType
-import com.subdebt.nativeapp.ui.util.DisplayFormatters
 
 @Composable
 fun MoneyEventSheet(
@@ -40,90 +49,153 @@ fun MoneyEventSheet(
     onChange: ((MoneyEventFormState) -> MoneyEventFormState) -> Unit,
     onToggleParticipant: (String) -> Unit,
     onPreviewEvenSplit: () -> Unit,
+    onCreateAccount: (EntryAccountSlot) -> Unit,
     onSubmit: () -> Unit,
     onDismiss: () -> Unit,
+    importedCategories: List<String> = emptyList(),
 ) {
     if (!form.isOpen) return
-    val activeAccounts = accounts.filter { !it.isArchived }
-    AdaptiveEditorScaffold(
-        onDismissRequest = onDismiss,
+    val activeAccounts = remember(accounts) { accounts.filterNot { it.isArchived } }
+    val source = activeAccounts.firstOrNull { it.id == form.accountId }
+    val targets = activeAccounts.filter { it.currency == form.currency && it.id != form.accountId }
+    var slot by rememberSaveable { mutableStateOf<EntryAccountSlot?>(null) }
+    val picker = slot
+    if (picker != null) {
+        val from = picker == EntryAccountSlot.SOURCE
+        EntryAccountPicker(
+            choices = if (from) activeAccounts else targets,
+            selectedId = if (from) form.accountId else form.toAccountId,
+            onSelect = { account ->
+                onChange { it.selectAccount(account.id, account.currency, picker, activeAccounts) }
+                slot = null
+            },
+            onCreate = {
+                slot = null
+                onCreateAccount(picker)
+            },
+            onDismiss = { slot = null },
+        )
+        return
+    }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val cancel: () -> Unit = {
+        if (!form.isSubmitting) {
+            form.receipt?.let {
+                com.subdebt.nativeapp.export.ReceiptStorageHelper
+                    .deleteFile(context, it.relativePath)
+            }
+            onDismiss()
+        }
+    }
+    EditorWindow(
+        isPrivate = false,
+        compactActions = true,
+        onDismissRequest = cancel,
         actions = {
-            AdaptiveGroup(columns = 2, minCell = 114.dp) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SubDebtButton(
                     "Cancel",
-                    onDismiss,
+                    cancel,
                     variant = SubDebtButtonVariant.SECONDARY,
                     enabled = !form.isSubmitting,
                     modifier = Modifier.weight(1f),
                 )
-                SubDebtButton("Save", onSubmit, loading = form.isSubmitting, modifier = Modifier.weight(1.5f))
+                SubDebtButton(
+                    "Save",
+                    onSubmit,
+                    loading = form.isSubmitting,
+                    modifier = Modifier.weight(1f),
+                    enabled = form.accountIssue(activeAccounts) == null,
+                )
             }
         },
-        tabletopHeader = "${form.activeTab.label} · ₹${form.amountInput.ifBlank { "0" }}",
     ) {
-        MoneyEventFormContent(form, activeAccounts, people, onChange, onToggleParticipant, onPreviewEvenSplit)
+        MoneyEventFormContent(form, people, onChange, onToggleParticipant, onPreviewEvenSplit) {
+            val transfer = form.activeTab == MoneyEntryTab.TRANSFER
+            if (form.activeTab == MoneyEntryTab.EXPENSE) {
+                ExpenseSource(form, onChange, source?.name) {
+                    if (activeAccounts.isEmpty()) onCreateAccount(EntryAccountSlot.SOURCE) else slot = EntryAccountSlot.SOURCE
+                }
+            }
+            if (form.activeTab != MoneyEntryTab.EXPENSE || !form.unlinked || activeAccounts.isEmpty()) {
+                EntryAccountField(
+                    EntryAccountSlot.SOURCE,
+                    transfer,
+                    source,
+                    activeAccounts.isEmpty(),
+                    { slot = EntryAccountSlot.SOURCE },
+                    { onCreateAccount(EntryAccountSlot.SOURCE) },
+                )
+            }
+            if (form.activeTab == MoneyEntryTab.EXPENSE) ExpenseOptions(form, importedCategories, onChange)
+            if (transfer && source != null) {
+                Spacer(Modifier.height(12.dp))
+                EntryAccountField(
+                    EntryAccountSlot.DESTINATION,
+                    transfer,
+                    targets.firstOrNull { it.id == form.toAccountId },
+                    targets.isEmpty(),
+                    { slot = EntryAccountSlot.DESTINATION },
+                    { onCreateAccount(EntryAccountSlot.DESTINATION) },
+                )
+            }
+        }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MoneyEventFormContent(
     form: MoneyEventFormState,
-    accounts: List<DomainAccountSummary>,
     people: List<DomainPersonListItem>,
     onChange: ((MoneyEventFormState) -> MoneyEventFormState) -> Unit,
     onToggleParticipant: (String) -> Unit,
     onPreviewEvenSplit: () -> Unit,
+    accountFields: @Composable () -> Unit,
 ) {
     val palette = SubDebtThemeDefaults.palette
     val metrics = SubDebtThemeDefaults.metrics
 
-    Text("New entry (INR)", style = MaterialTheme.typography.headlineMedium, color = palette.textPrimary)
+    Text(
+        if (form.editingId ==
+            null
+        ) {
+            "New entry (${form.currency})"
+        } else {
+            "Edit expense (${form.currency})"
+        },
+        style = MaterialTheme.typography.headlineMedium,
+        color = palette.textPrimary,
+    )
     Spacer(modifier = Modifier.height(10.dp))
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(MoneyEntryTab.entries, key = { it.name }) { tab ->
-            FilterChip(
-                selected = form.activeTab == tab,
-                onClick = { onChange { it.copy(activeTab = tab) } },
-                label = { Text(tab.label) },
-                modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget),
-            )
+    if (form.editingId == null && form.receipt == null) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MoneyEntryTab.entries.forEach { tab ->
+                FilterChip(
+                    selected = form.activeTab == tab,
+                    onClick = { onChange { it.copy(activeTab = tab) } },
+                    label = { Text(tab.label) },
+                    modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget),
+                )
+            }
         }
     }
     Spacer(modifier = Modifier.height(10.dp))
     SubDebtTextField(
         value = form.amountInput,
         onValueChange = { v -> onChange { it.copy(amountInput = v) } },
-        label = if (form.activeTab == MoneyEntryTab.SHARED_BILL) "Total bill (INR)" else "Amount (INR)",
-        leadingText = "₹",
+        label = if (form.activeTab == MoneyEntryTab.SHARED_BILL) "Total bill (${form.currency})" else "Amount (${form.currency})",
+        leadingText = currencyPrefix(form.currency),
         textStyle = SubDebtType.inputAmount,
         error = form.errorMessage,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
     )
     Spacer(modifier = Modifier.height(10.dp))
-    Text(
-        text = if (form.activeTab == MoneyEntryTab.TRANSFER) "From account" else "Account",
-        style = MaterialTheme.typography.labelLarge,
-        color = palette.textSecondary,
-    )
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(accounts, key = { it.id }) { acc ->
-            FilterChip(
-                selected = form.accountId == acc.id,
-                onClick = { onChange { it.copy(accountId = acc.id) } },
-                label = { Text("${acc.name} (${DisplayFormatters.formatMinorDisplay(acc.currentBalanceMinor, acc.currency)})") },
-                modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget),
-            )
-        }
-    }
-    MoneyEventTabExtras(form, accounts, people, onChange, onToggleParticipant, onPreviewEvenSplit)
+    accountFields()
+    MoneyEventTabExtras(form, people, onChange, onToggleParticipant, onPreviewEvenSplit)
     Spacer(modifier = Modifier.height(10.dp))
     AdaptiveGroup(columns = 2, minCell = 168.dp) {
-        SubDebtTextField(
-            form.effectiveDate,
-            { v -> onChange { it.copy(effectiveDate = v) } },
-            "Date (YYYY-MM-DD)",
-            modifier = Modifier.weight(1f),
-        )
+        EntryDateField(form.effectiveDate, { date -> onChange { it.copy(effectiveDate = date) } }, Modifier.weight(1f))
         SubDebtTextField(form.note, { v -> onChange { it.copy(note = v) } }, "Note (optional)", modifier = Modifier.weight(1f))
     }
     Spacer(modifier = Modifier.height(16.dp))
@@ -132,7 +204,6 @@ private fun MoneyEventFormContent(
 @Composable
 private fun MoneyEventTabExtras(
     form: MoneyEventFormState,
-    accounts: List<DomainAccountSummary>,
     people: List<DomainPersonListItem>,
     onChange: ((MoneyEventFormState) -> MoneyEventFormState) -> Unit,
     onToggleParticipant: (String) -> Unit,
@@ -143,24 +214,22 @@ private fun MoneyEventTabExtras(
 
     if (form.activeTab == MoneyEntryTab.TRANSFER) {
         Spacer(modifier = Modifier.height(10.dp))
-        Text("To account", style = MaterialTheme.typography.labelLarge, color = palette.textSecondary)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(accounts.filter { it.id != form.accountId }, key = { "to_${it.id}" }) { acc ->
-                FilterChip(form.toAccountId == acc.id, {
-                    onChange { it.copy(toAccountId = acc.id) }
-                }, { Text(acc.name) }, modifier = Modifier.defaultMinSize(minHeight = metrics.minTouchTarget))
-            }
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        SubDebtTextField(form.feeInput, { v ->
-            onChange {
-                it.copy(feeInput = v)
-            }
-        }, "Transfer fee (optional)", leadingText = "₹", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+        SubDebtTextField(
+            form.feeInput,
+            { v ->
+                onChange {
+                    it.copy(feeInput = v)
+                }
+            },
+            "Transfer fee (optional)",
+            leadingText =
+                currencyPrefix(form.currency),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        )
     }
     if (form.activeTab == MoneyEntryTab.ADJUSTMENT) {
         Spacer(modifier = Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        AdaptiveGroup(columns = 2, minCell = 110.dp) {
             DomainAdjustmentDirection.entries.forEach { dir ->
                 FilterChip(form.adjustmentDirection == dir, {
                     onChange {
@@ -199,7 +268,7 @@ private fun MoneyEventTabExtras(
                             it.copy(firstSplitAmount = v)
                         }
                     },
-                    "${form.category} ₹",
+                    "${form.category} ${currencyPrefix(form.currency)}",
                     keyboardOptions =
                         KeyboardOptions(
                             keyboardType = KeyboardType.Decimal,
@@ -213,11 +282,16 @@ private fun MoneyEventTabExtras(
                 }, "2nd category", modifier = Modifier.weight(1f))
             }
             Spacer(modifier = Modifier.height(6.dp))
-            SubDebtTextField(form.secondSplitAmount, { v ->
-                onChange {
-                    it.copy(secondSplitAmount = v)
-                }
-            }, "${form.secondSplitCategory} ₹", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+            SubDebtTextField(
+                form.secondSplitAmount,
+                { v ->
+                    onChange {
+                        it.copy(secondSplitAmount = v)
+                    }
+                },
+                "${form.secondSplitCategory} ${currencyPrefix(form.currency)}",
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            )
         }
     }
     if (form.activeTab == MoneyEntryTab.SHARED_BILL) {
@@ -244,7 +318,7 @@ private fun MoneyEventTabExtras(
                 onChange {
                     it.copy(userShareInput = v)
                 }
-            }, "Your spending share (INR)", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+            }, "Your spending share (${form.currency})", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
             form.selectedParticipantIds.forEach { pid ->
                 val name = people.firstOrNull { it.person.id == pid }?.person?.displayName ?: "Person"
                 Spacer(modifier = Modifier.height(6.dp))
@@ -255,7 +329,7 @@ private fun MoneyEventTabExtras(
                                 it.participantAmounts + (pid to v),
                         )
                     }
-                }, "$name owes (INR)", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                }, "$name owes (${form.currency})", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
             }
         }
     }

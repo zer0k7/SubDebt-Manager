@@ -111,6 +111,8 @@ pub struct AccountSummary {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
 pub struct AccountsSnapshot {
+    pub imported_categories: Vec<String>,
+    pub imported_preferences: Option<String>,
     pub revision: u64,
     pub accounts: Vec<AccountSummary>,
     pub totals_by_currency: Vec<AccountCurrencyTotal>,
@@ -148,6 +150,9 @@ pub struct SharedParticipantView {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
 pub struct FinancialEventView {
+    pub merchant: Option<String>,
+    pub payment_method: Option<String>,
+    pub local_time: Option<String>,
     pub id: String,
     pub kind: FinancialEventKind,
     pub currency: String,
@@ -238,4 +243,17 @@ pub struct EvenSplitPreview {
     pub shares_minor: Vec<i64>,
     pub has_remainder: bool,
     pub summary_message: String,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq, uniffi::Record)]
+pub struct ExpenseDetails {
+    pub unlinked: bool,
+    pub editing_id: Option<String>,
+    pub historical_source: Option<String>,
+    pub merchant: Option<String>,
+    pub payment_method: Option<String>,
+    pub local_time: Option<String>,
+    pub receipt_path: Option<String>,
+    pub receipt_mime: Option<String>,
+    pub receipt_size: i64,
 }

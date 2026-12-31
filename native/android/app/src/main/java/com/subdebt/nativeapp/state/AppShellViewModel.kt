@@ -45,7 +45,7 @@ class AppShellViewModel(
         )
     val uiState: StateFlow<RootUiState> = _uiState.asStateFlow()
 
-    val accounts = AccountsController(repository, _uiState, viewModelScope, todayProvider, nowProvider, ::refreshAll)
+    val accounts = AccountsController(repository, _uiState, viewModelScope, todayProvider, nowProvider, ::refreshAll, preferencesRepository)
     val money = MoneyController(repository, _uiState, viewModelScope, todayProvider, nowProvider, ::refreshAll, ::onRemindersChanged)
     val people = PeopleController(repository, _uiState, viewModelScope, todayProvider, nowProvider, ::refreshAll, ::onRemindersChanged)
     val plans = PlansController(repository, _uiState, viewModelScope, todayProvider, nowProvider, ::refreshAll, ::onRemindersChanged)
@@ -63,7 +63,7 @@ class AppShellViewModel(
     val reports = ReportsController(repository, _uiState, viewModelScope, todayProvider, nowProvider, ::refreshAll)
     val security: SecurityController? =
         securityRepository?.let {
-            SecurityController(it, appLockManager, viewModelScope, todayProvider, nowProvider, ::refreshAll, backupPreferencesStore)
+            SecurityController(it, appLockManager, viewModelScope, todayProvider, nowProvider, ::afterRestore, backupPreferencesStore)
         }
 
     private var startupCompleted = false
@@ -229,6 +229,11 @@ class AppShellViewModel(
         _uiState.update { it.copy(showQuickAddChooser = open) }
     }
 
+    private fun afterRestore() {
+        if (_uiState.value.appPhase == AppPhase.ONBOARDING) finishOnboarding(skip = true) else refreshAll()
+        onRemindersChanged()
+    }
+
     fun refreshAll() {
         money.refreshOverview()
         accounts.refreshAccounts()
@@ -237,6 +242,7 @@ class AppShellViewModel(
         money.refreshActivity()
         reports.ensureLiveToday()
         reports.refreshDailyDiary()
+        reports.refreshSpendPeriod()
         _uiState.value.selectedPersonId?.let { people.refreshPersonDetail(it) }
     }
 

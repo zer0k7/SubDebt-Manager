@@ -169,7 +169,11 @@ impl LedgerStore {
             let note_label = if mask_names {
                 String::new()
             } else {
-                ev.note.unwrap_or_default()
+                [ev.merchant, ev.local_time, ev.payment_method, ev.note]
+                    .into_iter()
+                    .flatten()
+                    .collect::<Vec<_>>()
+                    .join(" · ")
             };
             let line = format!(
                 "{},{},{},{},{},{},{},{}\n",

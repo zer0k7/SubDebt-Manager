@@ -45,7 +45,7 @@ fun AdaptiveEditorScaffold(
         BottomSheetScaffold(onDismissRequest = onDismissRequest, isPrivate = isPrivate, content = content)
         return
     }
-    EditorWindow(onDismissRequest, isPrivate, tabletopHeader, actions, content)
+    EditorWindow(onDismissRequest, isPrivate, tabletopHeader, actions, content = content)
 }
 
 internal val AdaptiveLayoutSpec.needsEditorWindow: Boolean
@@ -57,6 +57,7 @@ internal fun EditorWindow(
     isPrivate: Boolean,
     tabletopHeader: String? = null,
     actions: (@Composable () -> Unit)? = null,
+    compactActions: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val spec = LocalAdaptiveSpec.current
@@ -82,7 +83,8 @@ internal fun EditorWindow(
             contentAlignment = Alignment.TopCenter,
         ) {
             BoxWithConstraints(Modifier.widthIn(max = 580.dp).fillMaxSize().padding(horizontal = 20.dp)) {
-                val pinActions = actions != null && maxHeight >= 300.dp * spec.fontScale.coerceAtLeast(1f)
+                val minHeightForActions = if (compactActions) 128.dp else 300.dp
+                val pinActions = actions != null && maxHeight >= minHeightForActions * spec.fontScale.coerceAtLeast(1f)
                 Column(Modifier.fillMaxSize()) {
                     Column(
                         Modifier

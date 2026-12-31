@@ -45,15 +45,24 @@ pub(crate) fn insert_expense_tx(
     parsed_splits: &[(String, i64)],
     ts: i64,
 ) -> Result<String, LedgerError> {
-    let acc = load_account_row(tx, account_id)?;
-    ensure_can_debit(tx, &acc, currency, amount_minor)?;
+    let account = if account_id.is_empty() {
+        None
+    } else {
+        let acc = load_account_row(tx, account_id)?;
+        ensure_can_debit(tx, &acc, currency, amount_minor)?;
+        Some(acc.id)
+    };
     let neg = amount_minor
         .checked_neg()
         .ok_or(LedgerError::AmountOverflow)?;
     let postings = vec![
         PostingSpec {
-            account_id: Some(acc.id.clone()),
-            ledger_bucket: "asset",
+            ledger_bucket: if account.is_some() {
+                "asset"
+            } else {
+                "adjustment"
+            },
+            account_id: account,
             currency: currency.to_string(),
             delta_minor: neg,
         },

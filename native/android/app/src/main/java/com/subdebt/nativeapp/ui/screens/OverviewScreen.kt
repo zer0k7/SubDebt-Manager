@@ -23,8 +23,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Assessment
 import androidx.compose.material.icons.outlined.Calculate
-import androidx.compose.material.icons.outlined.People
+import androidx.compose.material.icons.outlined.EventRepeat
+import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Icon
@@ -54,8 +56,6 @@ import com.subdebt.nativeapp.ui.util.DisplayFormatters
 @Composable
 fun OverviewScreen(
     state: OverviewUiState,
-    todaySpentMinor: Long,
-    todayExpenseCount: Int,
     attentionPlans: List<DomainPlanRecord>,
     privacyMasked: Boolean,
     hiddenSections: Set<String>,
@@ -66,6 +66,9 @@ fun OverviewScreen(
     onOpenMonthSpend: () -> Unit,
     onOpenAllActivity: () -> Unit,
     onOpenPeople: () -> Unit,
+    onTransfer: () -> Unit,
+    onOpenAllPlans: () -> Unit,
+    onRecordPayment: () -> Unit,
     onOpenPlan: (String) -> Unit,
     onOpenTools: () -> Unit,
     onOpenReports: () -> Unit,
@@ -88,8 +91,9 @@ fun OverviewScreen(
     val showKhata = snap != null && snap.ledgerTotals.isNotEmpty() && !privacyMasked && "khata" !in hiddenSections
     val showRecent = snap != null && snap.recentEvents.isNotEmpty() && "recent" !in hiddenSections
     val split = spec.useTwoPane && !empty && (showAttention || showKhata || showRecent)
+    val urgentFirst = !split && showAttention && spec.heightDp < 760.dp
     val feed: @Composable () -> Unit = {
-        if (showAttention) HomeAttentionSection(attentionPlans, fmt, onOpenPlan)
+        if (showAttention && !urgentFirst) HomeAttentionSection(attentionPlans, fmt, onOpenPlan)
         if (showKhata && snap != null) {
             Column {
                 SectionHeader("Khata", actionLabel = "Open", onActionClick = onOpenPeople)
@@ -172,17 +176,23 @@ fun OverviewScreen(
                 } else {
                     HomeBalance(
                         snap,
-                        todaySpentMinor,
-                        todayExpenseCount,
+                        state.todaySpentMinor,
+                        state.todayExpenseCount,
                         fmt,
                         "month" !in hiddenSections,
                         onOpenAccounts,
                         onOpenSpentToday,
                         onOpenMonthSpend,
                     )
+                    if (urgentFirst) HomeAttentionSection(attentionPlans, fmt, onOpenPlan)
                     AdaptiveGroup(columns = 4, minCell = 68.dp, gap = 4.dp) {
-                        HomeQuickAction("Accounts", Icons.Outlined.AccountBalanceWallet, onOpenAccounts, Modifier.weight(1f))
-                        HomeQuickAction("People", Icons.Outlined.People, onOpenPeople, Modifier.weight(1f))
+                        if (spec.useCompactMoreDock) {
+                            HomeQuickAction("Accounts", Icons.Outlined.AccountBalanceWallet, onOpenAccounts, Modifier.weight(1f))
+                            HomeQuickAction("Plans", Icons.Outlined.EventRepeat, onOpenAllPlans, Modifier.weight(1f))
+                        } else {
+                            HomeQuickAction("Transfer", Icons.Outlined.SwapHoriz, onTransfer, Modifier.weight(1f))
+                            HomeQuickAction("Record expense", Icons.Outlined.Payments, onRecordPayment, Modifier.weight(1f))
+                        }
                         HomeQuickAction("Tools", Icons.Outlined.Calculate, onOpenTools, Modifier.weight(1f))
                         HomeQuickAction("Reports", Icons.Outlined.Assessment, onOpenReports, Modifier.weight(1f))
                     }

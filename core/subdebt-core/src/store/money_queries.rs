@@ -34,7 +34,15 @@ impl LedgerStore {
                 checked_add(entry.total_balance_minor, acc.current_balance_minor)?;
             entry.active_accounts_count += 1;
         }
+        let mut statement=self.conn.prepare("SELECT DISTINCT COALESCE(json_extract(attributes_json,'$.name'),CASE WHEN json_type(attributes_json)='text' THEN json_extract(attributes_json,'$') END) AS label FROM import_sources WHERE (source_key LIKE 'customCategories:%' OR source_key LIKE 'customizedCategories:%') AND label IS NOT NULL ORDER BY label").map_err(|_| LedgerError::storage("category_query"))?;
+        let imported_categories = statement
+            .query_map([], |r| r.get::<_, String>(0))
+            .map_err(|_| LedgerError::storage("category_query"))?
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .map_err(|_| LedgerError::storage("category_read"))?;
         Ok(AccountsSnapshot {
+            imported_categories,
+            imported_preferences:self.conn.query_row("SELECT (SELECT attributes_json FROM import_sources WHERE source_key LIKE 'settings:%' ORDER BY rowid DESC LIMIT 1)",[],|r|r.get(0)).map_err(|_| LedgerError::storage("settings_lookup"))?,
             revision,
             accounts,
             totals_by_currency: by_cur.into_values().collect(),
@@ -59,7 +67,11 @@ impl LedgerStore {
 
         let mut events =
             load_events_internal(&self.conn, None, Some(&query.account_id), &acc_names)?;
-        let mut running = 0i64;
+        let mut running = crate::legacy_adapter::opening_offset(
+            &self.conn,
+            &account.currency,
+            Some(&account.id),
+        )?;
         for ev in &mut events {
             if !ev.is_reversed {
                 if let Some(delta) = ev.account_delta_minor {
@@ -76,7 +88,11 @@ impl LedgerStore {
             .map(|s| s.trim().to_lowercase())
             .filter(|s| !s.is_empty())
         {
-            events.retain(|ev| contains_opt(&ev.note, &q) || contains_opt(&ev.category, &q));
+            events.retain(|ev| {
+                contains_opt(&ev.merchant, &q)
+                    || contains_opt(&ev.note, &q)
+                    || contains_opt(&ev.category, &q)
+            });
         }
         let total = events.len() as u32;
         let (page, has_more) = paginate(events, query.offset, query.limit);
@@ -246,7 +262,9 @@ fn apply_activity_filters(events: &mut Vec<FinancialEventView>, q: &ActivityQuer
         .filter(|s| !s.is_empty())
     {
         events.retain(|e| {
-            contains_opt(&e.note, &needle)
+            contains_opt(&e.merchant, &needle)
+                || contains_opt(&e.payment_method, &needle)
+                || contains_opt(&e.note, &needle)
                 || contains_opt(&e.category, &needle)
                 || contains_opt(&e.primary_account_name, &needle)
         });

@@ -237,6 +237,61 @@ class NativeLedgerIntegrationTest {
         }
     }
 
+    @Test
+    fun expenseAndTransferSurviveReopenAndReverseIndependently() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val dbFile = File(context.cacheDir, "journey_${System.nanoTime()}.db")
+        val day = "2026-12-04"
+        try {
+            val port = UniFfiLedgerPort.openAtPath(dbFile.absolutePath)
+            val bank =
+                port
+                    .createAccount(
+                        CreateAccountRequest("bank", "Example bank", DomainAccountType.BANK, "INR", null, "10000", day, false, 1L),
+                    ).createdEntityId!!
+            val request = RecordExpenseRequest("expense", bank, "INR", "250", day, "Groceries", null, emptyList(), 2L)
+            val expense = port.recordExpense(request).createdEntityId!!
+            assertTrue(port.recordExpense(request).replayed)
+            val reopened = UniFfiLedgerPort.openAtPath(dbFile.absolutePath)
+            val book = reopened.queryAccountPassbook(bank, null, 20, 0)
+            assertEquals(975_000L, book.account.currentBalanceMinor)
+            assertEquals(1, book.events.count { it.id == expense })
+            val diary = reopened.queryDailyDiary("INR", day, "Asia/Kolkata")
+            assertEquals(25_000L, diary.netSpentMinor)
+            assertEquals(1, diary.expenseCount)
+            val cash =
+                reopened
+                    .createAccount(
+                        CreateAccountRequest("cash", "Cash", DomainAccountType.CASH, "INR", null, "0", day, false, 3L),
+                    ).createdEntityId!!
+            val transfer =
+                reopened
+                    .recordTransfer(
+                        RecordTransferRequest("transfer", bank, cash, "INR", "1000", null, day, null, 4L),
+                    ).createdEntityId!!
+            val persisted = UniFfiLedgerPort.openAtPath(dbFile.absolutePath)
+            val accounts = persisted.queryAccounts()
+            assertEquals(875_000L, accounts.accounts.single { it.id == bank }.currentBalanceMinor)
+            assertEquals(100_000L, accounts.accounts.single { it.id == cash }.currentBalanceMinor)
+            assertEquals(975_000L, accounts.totalsByCurrency.single().totalBalanceMinor)
+            assertEquals(25_000L, persisted.queryDailyDiary("INR", day, "Asia/Kolkata").netSpentMinor)
+            persisted.reverseFinancialEvent(ReverseFinancialEventRequest("undo-transfer", transfer, "Undo transfer", 5L))
+            assertEquals(975_000L, persisted.queryAccountPassbook(bank, null, 20, 0).account.currentBalanceMinor)
+            persisted.reverseFinancialEvent(ReverseFinancialEventRequest("undo-expense", expense, "Undo expense", 6L))
+            assertEquals(
+                1_000_000L,
+                persisted
+                    .queryAccounts()
+                    .totalsByCurrency
+                    .single()
+                    .totalBalanceMinor,
+            )
+            assertEquals(0L, persisted.queryDailyDiary("INR", day, "Asia/Kolkata").netSpentMinor)
+        } finally {
+            cleanupDb(dbFile)
+        }
+    }
+
     private fun cleanupDb(dbFile: File) {
         dbFile.delete()
         File("${dbFile.absolutePath}-wal").delete()

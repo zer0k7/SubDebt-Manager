@@ -6,9 +6,11 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 
 enum class AppearanceMode(
     val key: String,
@@ -110,10 +112,18 @@ data class AppPreferences(
     val onboardingGoal: OnboardingGoal? = null,
     val telegramHomeDismissed: Boolean = false,
     val telegramOpenedOnce: Boolean = false,
+    val accountBrands: Map<String, String> = emptyMap(),
 )
 
 interface PreferencesRepository {
+    fun showImportedDefaults(json: String?) {}
+
     val preferencesFlow: Flow<AppPreferences>
+
+    suspend fun setAccountBrand(
+        accountId: String,
+        brandId: String?,
+    ) {}
 
     suspend fun setAppearanceMode(mode: AppearanceMode)
 
@@ -149,6 +159,7 @@ class UserPreferencesStore(
     private val context: Context,
 ) : PreferencesRepository {
     private object Keys {
+        val ACCOUNT_BRANDS = stringSetPreferencesKey("account_brands_v1")
         val APPEARANCE = stringPreferencesKey("appearance_mode")
         val ACCENT = stringPreferencesKey("accent_option")
         val DENSITY = stringPreferencesKey("row_density")
@@ -163,19 +174,30 @@ class UserPreferencesStore(
         val TELEGRAM_OPENED = booleanPreferencesKey("telegram_opened_once_v1")
     }
 
+    private val imported = MutableStateFlow<String?>(null)
+
+    override fun showImportedDefaults(json: String?) {
+        imported.value = json
+    }
+
     override val preferencesFlow: Flow<AppPreferences> =
-        context.subDebtDataStore.data.map { prefs ->
+        context.subDebtDataStore.data.combine(imported) { prefs, raw ->
+            val legacy = raw?.let { runCatching { org.json.JSONObject(it) }.getOrNull() }
             val hiddenRaw = prefs[Keys.HIDDEN_HOME].orEmpty()
             val legacyReduced = prefs[Keys.REDUCED_EFFECTS] ?: false
             val glassMode = GlassRenderMode.fromKey(prefs[Keys.GLASS_MODE], legacyReduced)
             AppPreferences(
-                appearanceMode = AppearanceMode.fromKey(prefs[Keys.APPEARANCE]),
-                accentOption = AccentOption.fromKey(prefs[Keys.ACCENT]),
-                rowDensity = RowDensity.fromKey(prefs[Keys.DENSITY]),
+                accountBrands =
+                    prefs[Keys.ACCOUNT_BRANDS].orEmpty().associate { pair ->
+                        pair.substringBeforeLast('|') to pair.substringAfterLast('|')
+                    },
+                appearanceMode = AppearanceMode.fromKey(prefs[Keys.APPEARANCE] ?: legacy?.optString("themeMode")?.lowercase()),
+                accentOption = AccentOption.fromKey(prefs[Keys.ACCENT] ?: legacy?.optString("accentColor")?.lowercase()),
+                rowDensity = RowDensity.fromKey(prefs[Keys.DENSITY] ?: legacy?.optString("cardDensityMode")?.lowercase()),
                 glassRenderMode = glassMode,
                 reducedEffects = glassMode == GlassRenderMode.SOLID,
                 reduceMotion = prefs[Keys.REDUCE_MOTION] ?: false,
-                privacyMaskEnabled = prefs[Keys.PRIVACY_MASK] ?: false,
+                privacyMaskEnabled = prefs[Keys.PRIVACY_MASK] ?: legacy?.optBoolean("privacyModeEnabled") ?: false,
                 hiddenHomeSections = hiddenRaw.split(",").filter { it.isNotBlank() }.toSet(),
                 onboardingDone = prefs[Keys.ONBOARDING_DONE] ?: false,
                 onboardingGoal = OnboardingGoal.fromKey(prefs[Keys.ONBOARDING_GOAL]),
@@ -183,6 +205,16 @@ class UserPreferencesStore(
                 telegramOpenedOnce = prefs[Keys.TELEGRAM_OPENED] ?: false,
             )
         }
+
+    override suspend fun setAccountBrand(
+        accountId: String,
+        brandId: String?,
+    ) {
+        context.subDebtDataStore.edit { prefs ->
+            val entries = prefs[Keys.ACCOUNT_BRANDS].orEmpty().filterNot { it.substringBeforeLast('|') == accountId }
+            prefs[Keys.ACCOUNT_BRANDS] = if (brandId == null) entries.toSet() else entries.toSet() + "$accountId|$brandId"
+        }
+    }
 
     override suspend fun setAppearanceMode(mode: AppearanceMode) {
         context.subDebtDataStore.edit { it[Keys.APPEARANCE] = mode.key }

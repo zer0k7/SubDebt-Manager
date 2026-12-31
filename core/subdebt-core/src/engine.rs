@@ -22,6 +22,7 @@ pub struct StoredObligation {
     pub note: Option<String>,
     pub is_opening_balance: bool,
     pub is_voided: bool,
+    pub imported_closure_minor: i64,
     pub created_at_epoch_ms: i64,
     pub sort_order: i64,
 }
@@ -114,7 +115,11 @@ pub fn build_obligation_views(
             let remaining = if ob.is_voided {
                 0
             } else {
-                checked_sub(ob.amount_minor, allocated)?.max(0)
+                checked_sub(
+                    checked_sub(ob.amount_minor, allocated)?,
+                    ob.imported_closure_minor,
+                )?
+                .max(0)
             };
             let is_settled = !ob.is_voided && remaining == 0;
             let is_overdue = !ob.is_voided

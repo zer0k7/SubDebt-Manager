@@ -168,7 +168,14 @@ fun SecuritySheetsHost(
         onDecryptRestore = sec.backup::decryptAndPreviewPortable,
         onCommitRestore = { mode -> sec.backup.commitPortableRestore(mode, receiptsDir, walletMediaDir, localSnapshotsDir) },
         onClearRestore = sec.backup::clearRestoreDraft,
-        onCommitLegacyMerge = sec.backup::commitLegacyMerge,
+        onSnapshotPreview = {
+            id,
+            sha,
+            ->
+            sec.backup.clearRestoreDraft()
+            sec.backup.restoreLocalSnapshotForPreview(id, sha, localSnapshotsDir)
+        },
+        onCommitExpo = { replace -> sec.backup.commitExpo(replace, localSnapshotsDir, receiptsDir, walletMediaDir) },
         onDismiss = { sec.setBackupSheetOpen(false) },
     )
 

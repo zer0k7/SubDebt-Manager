@@ -83,7 +83,7 @@ class SecurityController(
 
     fun setBackupSheetOpen(open: Boolean) {
         _state.update { it.copy(showBackupSheet = open) }
-        if (open) backup.refreshAll()
+        if (open) backup.refreshAll() else backup.clearRestoreDraft()
     }
 
     fun openReminderComposer(

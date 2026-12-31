@@ -1,13 +1,12 @@
 package com.subdebt.nativeapp.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -25,6 +24,7 @@ import com.subdebt.nativeapp.ui.components.SubDebtTextField
 import com.subdebt.nativeapp.ui.theme.SubDebtThemeDefaults
 import com.subdebt.nativeapp.ui.util.DisplayFormatters
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun RefundSheet(
     form: RefundFormState,
@@ -81,8 +81,9 @@ fun RefundSheet(
         }
 
         Spacer(modifier = Modifier.height(10.dp))
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(accounts.filter { !it.isArchived }, key = { it.id }) { acc ->
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(form.targetAccountId.isEmpty(), { onChange { it.copy(targetAccountId = "") } }, { Text("Unlinked cash") })
+            accounts.filter { !it.isArchived && it.currency == orig.currency }.forEach { acc ->
                 FilterChip(
                     selected = form.targetAccountId == acc.id,
                     onClick = { onChange { it.copy(targetAccountId = acc.id) } },
@@ -92,11 +93,7 @@ fun RefundSheet(
             }
         }
         Spacer(modifier = Modifier.height(10.dp))
-        SubDebtTextField(
-            value = form.effectiveDate,
-            onValueChange = { v -> onChange { it.copy(effectiveDate = v) } },
-            label = "Refund date (YYYY-MM-DD)",
-        )
+        EntryDateField(form.effectiveDate, { v -> onChange { it.copy(effectiveDate = v) } }, Modifier.fillMaxWidth())
         Spacer(modifier = Modifier.height(10.dp))
         SubDebtTextField(
             value = form.note,

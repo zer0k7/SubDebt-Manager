@@ -60,6 +60,9 @@ impl LedgerStore {
             return Err(LedgerError::validation("payment_exceeds_due"));
         }
 
+        if cmd.account_id.trim().is_empty() {
+            return Err(LedgerError::validation("account_required"));
+        }
         let exp_note = note.unwrap_or_else(|| name.clone());
         let event_id = insert_expense_tx(
             &tx,

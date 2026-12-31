@@ -33,15 +33,14 @@ impl LedgerStore {
             .iter()
             .map(|a| (a.id.clone(), a.name.clone()))
             .collect();
-        let raw = load_events_internal(
-            &self.conn,
-            Some(&currency),
-            req.account_id.as_deref(),
-            &acc_names,
-        )?;
+        let raw = load_events_internal(&self.conn, Some(&currency), None, &acc_names)?;
 
-        let mut opening_balance = 0i64;
-        let mut closing_balance = 0i64;
+        let mut opening_balance = crate::legacy_adapter::opening_offset(
+            &self.conn,
+            &currency,
+            req.account_id.as_deref(),
+        )?;
+        let mut closing_balance = opening_balance;
         let mut gross_expense = 0i64;
         let mut refunds = 0i64;
         let mut fees = 0i64;
@@ -64,11 +63,26 @@ impl LedgerStore {
             .map(|s| s.trim().to_lowercase())
             .filter(|s| !s.is_empty());
 
-        for ev in raw {
+        for mut ev in raw {
+            if let Some(account) = req.account_id.as_deref() {
+                if ev.target_account_id.as_deref() == Some(account)
+                    && ev.kind == FinancialEventKind::Transfer
+                {
+                    ev.account_delta_minor = Some(ev.gross_amount_minor);
+                    std::mem::swap(&mut ev.primary_account_id, &mut ev.target_account_id);
+                    std::mem::swap(&mut ev.primary_account_name, &mut ev.target_account_name);
+                } else if ev.primary_account_id.as_deref() != Some(account) {
+                    continue;
+                }
+            }
             if !req.include_reversed && ev.is_reversed {
                 continue;
             }
-            let delta = ev.account_delta_minor.unwrap_or(0);
+            let delta = if req.account_id.is_none() && ev.kind == FinancialEventKind::Transfer {
+                -ev.fee_minor
+            } else {
+                ev.account_delta_minor.unwrap_or(0)
+            };
             if !ev.is_reversed && ev.effective_date < from {
                 opening_balance = checked_add(opening_balance, delta)?;
                 closing_balance = checked_add(closing_balance, delta)?;
@@ -79,6 +93,9 @@ impl LedgerStore {
             }
             if !ev.is_reversed {
                 closing_balance = checked_add(closing_balance, delta)?;
+            }
+            if req.kind_filter.is_some_and(|kind| kind != ev.kind) {
+                continue;
             }
             if let Some(ref cf) = cat_filter {
                 let hit = ev
@@ -93,10 +110,18 @@ impl LedgerStore {
             }
             if let Some(ref sf) = search_filter {
                 let hit = ev
-                    .note
-                    .as_deref()
-                    .map(|n| n.to_lowercase().contains(sf))
-                    .unwrap_or(false)
+                    .merchant
+                    .as_ref()
+                    .is_some_and(|s| s.to_lowercase().contains(sf))
+                    || ev
+                        .payment_method
+                        .as_ref()
+                        .is_some_and(|s| s.to_lowercase().contains(sf))
+                    || ev
+                        .note
+                        .as_deref()
+                        .map(|n| n.to_lowercase().contains(sf))
+                        .unwrap_or(false)
                     || ev
                         .category
                         .as_deref()
@@ -238,6 +263,7 @@ impl LedgerStore {
         tz_id: &str,
     ) -> Result<DailyDiarySnapshot, LedgerError> {
         let rep = self.query_report(&ReportRequest {
+            kind_filter: None,
             currency: currency.to_string(),
             date_from: date.to_string(),
             date_to: date.to_string(),
@@ -355,8 +381,10 @@ impl LedgerStore {
             .map(|a| (a.id.clone(), a.name.clone()))
             .collect();
         let raw = load_events_internal(&self.conn, None, Some(account_id), &acc_names)?;
-        let (mut opening, mut closing, mut deposits, mut withdrawals, mut fees, mut adjustments) =
-            (0i64, 0i64, 0i64, 0i64, 0i64, 0i64);
+        let mut opening =
+            crate::legacy_adapter::opening_offset(&self.conn, &account.currency, Some(account_id))?;
+        let mut closing = opening;
+        let (mut deposits, mut withdrawals, mut fees, mut adjustments) = (0i64, 0i64, 0i64, 0i64);
         let mut events = Vec::new();
         for mut ev in raw {
             let delta = ev.account_delta_minor.unwrap_or(0);

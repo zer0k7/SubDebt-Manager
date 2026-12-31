@@ -45,6 +45,7 @@ fun EventDetailSheet(
     onRequestConfirmReverse: (Boolean) -> Unit,
     onConfirmReverse: () -> Unit,
     onDismiss: () -> Unit,
+    onEdit: (com.subdebt.nativeapp.data.DomainFinancialEvent) -> Unit,
 ) {
     val ev = state.event
     if (!state.isOpen || ev == null) return
@@ -92,6 +93,19 @@ fun EventDetailSheet(
             color = palette.textPrimary,
         )
         Text("Self-recorded offline entry. Not bank-verified.", style = MaterialTheme.typography.labelSmall, color = palette.textTertiary)
+        ev.merchant?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = palette.textPrimary) }
+        if (ev.kind == com.subdebt.nativeapp.data.DomainEventKind.EXPENSE) {
+            val source =
+                when {
+                    ev.accountDeltaMinor != null -> ev.primaryAccountName
+                    ev.primaryAccountName != null -> "${ev.primaryAccountName} (historical, no deduction)"
+                    else -> "Unlinked"
+                }
+            Text(listOfNotNull(source, ev.paymentMethod, ev.localTime, ev.category).joinToString(" · "), color = palette.textSecondary)
+            if (!ev.isReversed && ev.refundedMinor == 0L && ev.splits.size <= 2) {
+                TextButton(onClick = { onEdit(ev) }, enabled = !state.isSubmitting) { Text("Edit expense") }
+            }
+        }
         ev.note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = palette.textSecondary) }
 
         if (ev.participants.isNotEmpty()) {
@@ -133,8 +147,8 @@ fun EventDetailSheet(
                     color = if (exists) palette.textPrimary else palette.payable,
                     modifier = Modifier.weight(1f),
                 )
+                if (exists) TextButton(onClick = { ReceiptStorageHelper.share(context, att.relativePath, att.mimeType) }) { Text("Share") }
                 TextButton(onClick = {
-                    ReceiptStorageHelper.deleteFile(context, att.relativePath)
                     onRemoveReceipt(att.id, ev.id)
                 }) { Text("Remove", color = palette.payable) }
             }

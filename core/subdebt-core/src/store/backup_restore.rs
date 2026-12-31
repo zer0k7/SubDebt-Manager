@@ -305,6 +305,8 @@ impl LedgerStore {
 
         let mut replaced_tables = 0u32;
         if is_replace {
+            tx.execute("DELETE FROM legacy_import_ledger", [])
+                .map_err(|_| LedgerError::storage("clear_legacy_failed"))?;
             for name in CLEAR_ORDER {
                 tx.execute(&format!("DELETE FROM {name}"), [])
                     .map_err(|_| LedgerError::storage("restore_clear_failed"))?;
@@ -343,6 +345,10 @@ impl LedgerStore {
                     .and_then(|v| v.as_i64())
                     .unwrap_or(0)
                     .clamp(0, 59);
+                if is_replace {
+                    let flag = |key: &str| prefs.get(key).and_then(JsonValue::as_bool);
+                    tx.execute("UPDATE reminder_preferences SET bills_recharges_enabled=COALESCE(?1,bills_recharges_enabled),subscriptions_trials_enabled=COALESCE(?2,subscriptions_trials_enabled),debts_i_owe_enabled=COALESCE(?3,debts_i_owe_enabled),credits_owed_to_me_enabled=COALESCE(?4,credits_owed_to_me_enabled),monthly_budget_enabled=COALESCE(?5,monthly_budget_enabled),category_budget_enabled=COALESCE(?6,category_budget_enabled),generation=generation+1 WHERE id=1",params![flag("bills_recharges_enabled"),flag("subscriptions_trials_enabled"),flag("debts_i_owe_enabled"),flag("credits_owed_to_me_enabled"),flag("monthly_budget_enabled"),flag("category_budget_enabled")]).map_err(|_|LedgerError::storage("restore_categories_failed"))?;
+                }
                 tx.execute(
                     "UPDATE reminder_preferences SET preferred_hour = ?1, preferred_minute = ?2, timezone_id = ?3 WHERE id = 1",
                     params![hour, minute, tz],

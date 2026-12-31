@@ -99,6 +99,7 @@ pub struct LegacyImportPreview {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
 pub struct LegacyImportResult {
+    pub installed_files: Vec<String>,
     pub imported_count: u32,
     pub skipped_count: u32,
     pub flagged_for_review_count: u32,

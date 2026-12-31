@@ -9,6 +9,8 @@ mod ffi_reports;
 mod ffi_security;
 pub mod legacy_adapter;
 mod legacy_adapter_events;
+mod legacy_format;
+mod legacy_records;
 pub mod model;
 pub mod money;
 pub mod money_commands;
@@ -168,6 +170,16 @@ impl LedgerEngine {
         command: RecordIncomeCommand,
     ) -> Result<CommandResult, LedgerError> {
         ffi_money::record_income(&self.store, command)
+    }
+    pub fn save_expense(
+        &self,
+        command: RecordExpenseCommand,
+        details: ExpenseDetails,
+    ) -> Result<CommandResult, LedgerError> {
+        self.store
+            .lock()
+            .map_err(|_| LedgerError::InternalError)?
+            .save_expense(&command, &details)
     }
     pub fn record_expense(
         &self,
@@ -483,6 +495,27 @@ impl LedgerEngine {
         ts: i64,
     ) -> Result<LegacyImportResult, LedgerError> {
         ffi_security::import_legacy_expo_merge(&self.store, raw_json, ts)
+    }
+    pub fn restore_expo(
+        &self,
+        raw_json: String,
+        ts: i64,
+        replace: bool,
+        expected_revision: u64,
+        protected_json: String,
+    ) -> Result<LegacyImportResult, LedgerError> {
+        let protected = serde_json::from_str(&protected_json)
+            .map_err(|_| LedgerError::validation("invalid_media_manifest"))?;
+        self.store
+            .lock()
+            .map_err(|_| LedgerError::InternalError)?
+            .restore_expo(
+                &raw_json,
+                ts,
+                replace,
+                Some(expected_revision),
+                Some(&protected),
+            )
     }
     pub fn preview_native_backup_bundle(
         &self,

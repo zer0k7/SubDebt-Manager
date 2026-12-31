@@ -74,6 +74,17 @@ class SecurityRepository(
             runCatching { portFactory().listCloudSyncStates() }
         }
 
+    suspend fun restoreExpo(
+        rawJson: String,
+        ts: Long,
+        replace: Boolean,
+        revision: Long,
+        media: String,
+    ): DomainLegacyImportResult =
+        withContext(ioDispatcher) {
+            portFactory().restoreExpo(rawJson, ts, replace, revision, media)
+        }
+
     suspend fun previewLegacyExpo(rawJson: String): Result<DomainLegacyImportPreview> =
         withContext(ioDispatcher) {
             runCatching { portFactory().previewLegacyExpoBackup(rawJson) }

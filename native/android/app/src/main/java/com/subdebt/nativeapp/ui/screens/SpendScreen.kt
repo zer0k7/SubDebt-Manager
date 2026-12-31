@@ -61,6 +61,8 @@ fun SpendScreen(
     onDrillDownCategory: (String) -> Unit,
     onLoadMoreAll: () -> Unit,
     onExportFiltered: () -> Unit,
+    onRange: (String, String) -> Unit,
+    accounts: List<com.subdebt.nativeapp.data.DomainAccountSummary>,
 ) {
     val palette = SubDebtThemeDefaults.palette
     val metrics = SubDebtThemeDefaults.metrics
@@ -75,6 +77,7 @@ fun SpendScreen(
             )
             ActivityScreen(
                 state = activityState,
+                accounts = accounts,
                 onFilterChange = onFilterChange,
                 onResetFilters = onResetFilters,
                 onEditMonthlyBudget = onEditMonthlyBudget,
@@ -84,6 +87,7 @@ fun SpendScreen(
                 onAddExpense = onAddExpense,
                 onOpenEvent = onOpenEvent,
                 onLoadMore = onLoadMoreAll,
+                onExport = onExportFiltered,
             )
         }
         return
@@ -144,7 +148,23 @@ fun SpendScreen(
                         }
                     }
                 }
-                val snap = diaryState.dailyDiary
+                item(key = "history_day") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        EntryDateField(diaryState.selectedDate, onSelectDate, Modifier.weight(1f))
+                        androidx.compose.material3.TextButton(
+                            onClick = {
+                                onSelectDate(
+                                    java.time.LocalDate
+                                        .now()
+                                        .minusDays(1)
+                                        .toString(),
+                                )
+                            },
+                        ) { Text("Yesterday") }
+                        androidx.compose.material3.TextButton(onClick = onSelectToday) { Text("Today") }
+                    }
+                }
+                val snap = diaryState.dailyDiary?.takeIf { it.date == diaryState.selectedDate }
                 if (snap != null) {
                     item(key = "day_summary") {
                         HeroCardSurface(verticalSpacing = 4.dp) {
@@ -232,6 +252,7 @@ fun SpendScreen(
             }
             SpendTab.INSIGHTS -> {
                 val rep = diaryState.report
+                item(key = "period") { Column { SpendPeriodControls(diaryState.selectedDate, rep, onRange) } }
                 if (rep == null || rep.categories.isEmpty()) {
                     item(key = "ins_empty") {
                         EmptyStateView(
@@ -248,7 +269,10 @@ fun SpendScreen(
                                 points = rep.dailySeries,
                                 currency = rep.currency,
                                 selectedDate = diaryState.selectedDate,
-                                onCommitDate = onSelectDate,
+                                onCommitDate = {
+                                    onSelectDate(it)
+                                    onSelectTab(SpendTab.DAILY)
+                                },
                             )
                         }
                     }
@@ -270,7 +294,17 @@ fun SpendScreen(
                                         shape,
                                     ).border(BorderStroke(1.dp, palette.divider), shape)
                                     .clickable {
-                                        onDrillDownCategory(row.category)
+                                        onFilterChange {
+                                            it.copy(
+                                                category = row.category,
+                                                dateFrom = rep.dateFrom,
+                                                dateTo = rep.dateTo,
+                                                monthKey = rep.dateFrom.take(7),
+                                                kindFilter = null,
+                                                search = null,
+                                                accountId = null,
+                                            )
+                                        }
                                         onSelectTab(SpendTab.ALL)
                                     }.padding(metrics.cardPadding),
                             horizontalArrangement = Arrangement.SpaceBetween,

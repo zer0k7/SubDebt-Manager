@@ -109,13 +109,66 @@ class ReportsController(
         monthKey: String = todayProvider().take(7),
         category: String? = null,
     ) {
-        reportJob?.cancel()
         val ym = YearMonth.parse(monthKey)
+        loadRange(ym.atDay(1).toString(), ym.atEndOfMonth().toString(), category)
+    }
+
+    fun selectRange(
+        from: String,
+        to: String,
+    ) = loadRange(from, to, null)
+
+    fun refreshSpendPeriod() {
+        val diary = uiState.value.spendDiary
+        if (diary.activeTab == SpendTab.INSIGHTS || diary.activeTab == SpendTab.CALENDAR) {
+            val report = diary.report
+            if (report !=
+                null
+            ) {
+                selectRange(report.dateFrom, report.dateTo)
+            } else {
+                refreshMonthReport(diary.selectedDate.ifBlank { todayProvider() }.take(7))
+            }
+        }
+    }
+
+    fun exportSpend(mask: Boolean) {
+        val diary = uiState.value.spendDiary
+        if (diary.activeTab == SpendTab.ALL) {
+            val filter = uiState.value.activity.filter
+            uiState.update {
+                it.copy(
+                    reports =
+                        ReportsExportUiState(
+                            filters = filter,
+                            isOpen = true,
+                            dateFrom = filter.dateFrom ?: "1900-01-01",
+                            dateTo =
+                                filter.dateTo ?: "2199-12-31",
+                            includeMasked = mask,
+                        ),
+                )
+            }
+            refreshReportPreview()
+            return
+        }
+        val date = diary.selectedDate.ifBlank { todayProvider() }
+        val report = diary.report?.takeUnless { diary.activeTab == SpendTab.DAILY }
+        openReportsSheet(report?.dateFrom ?: date, report?.dateTo ?: date, mask)
+    }
+
+    private fun loadRange(
+        from: String,
+        to: String,
+        category: String?,
+    ) {
+        reportJob?.cancel()
+        uiState.update { it.copy(spendDiary = it.spendDiary.copy(report = null)) }
         val req =
             DomainReportRequest(
                 currency = DEFAULT_CURRENCY,
-                dateFrom = ym.atDay(1).toString(),
-                dateTo = ym.atEndOfMonth().toString(),
+                dateFrom = from,
+                dateTo = to,
                 category = category,
                 timezoneId = ZoneId.systemDefault().id,
             )
@@ -274,11 +327,24 @@ class ReportsController(
         uiState.update { it.copy(reports = transform(it.reports).copy(errorMessage = null)) }
     }
 
+    private fun ReportsExportUiState.request() =
+        DomainReportRequest(
+            currency = filters?.currency ?: DEFAULT_CURRENCY,
+            dateFrom = dateFrom,
+            dateTo = dateTo,
+            timezoneId = ZoneId.systemDefault().id,
+            accountId = filters?.accountId,
+            category = filters?.category,
+            search = filters?.search,
+            kindFilter = filters?.kindFilter,
+            includeReversed = filters?.includeReversed ?: false,
+        )
+
     fun refreshReportPreview() {
         val r = uiState.value.reports
         if (r.dateFrom.isBlank() || r.dateTo.isBlank()) return
         scope.launch {
-            repository.loadReport(DomainReportRequest(DEFAULT_CURRENCY, r.dateFrom, r.dateTo, timezoneId = ZoneId.systemDefault().id)).fold(
+            repository.loadReport(r.request()).fold(
                 onSuccess = { snap -> uiState.update { it.copy(reports = it.reports.copy(preview = snap, errorMessage = null)) } },
                 onFailure = { err -> uiState.update { it.copy(reports = it.reports.copy(errorMessage = err.toUserMessage())) } },
             )
@@ -289,7 +355,7 @@ class ReportsController(
         val r = uiState.value.reports
         scope.launch {
             uiState.update { it.copy(reports = it.reports.copy(isBusy = true, errorMessage = null)) }
-            val req = DomainReportRequest(DEFAULT_CURRENCY, r.dateFrom, r.dateTo, timezoneId = ZoneId.systemDefault().id)
+            val req = r.request()
             repository.exportReportCsv(req, maskNames = r.includeMasked).fold(
                 onSuccess = { csv ->
                     uiState.update {

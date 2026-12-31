@@ -26,8 +26,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.CloudOff
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -40,23 +38,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.subdebt.nativeapp.data.OnboardingGoal
 import com.subdebt.nativeapp.ui.adaptive.LocalAdaptiveSpec
 import com.subdebt.nativeapp.ui.adaptive.singlePanePadding
-import com.subdebt.nativeapp.ui.components.AdaptiveGroup
 import com.subdebt.nativeapp.ui.components.AmbientBackdrop
 import com.subdebt.nativeapp.ui.components.GroupedSection
-import com.subdebt.nativeapp.ui.components.HeroCardSurface
 import com.subdebt.nativeapp.ui.components.SubDebtBrandMark
 import com.subdebt.nativeapp.ui.components.SubDebtButton
 import com.subdebt.nativeapp.ui.components.SubDebtButtonVariant
 import com.subdebt.nativeapp.ui.motion.SubDebtMotion
 import com.subdebt.nativeapp.ui.theme.SubDebtThemeDefaults
-import com.subdebt.nativeapp.ui.theme.SubDebtType
 
 @Composable
 fun OnboardingScreen(
@@ -67,6 +61,7 @@ fun OnboardingScreen(
     onRestoreBackup: () -> Unit = {},
 ) {
     val palette = SubDebtThemeDefaults.palette
+    val compact = LocalAdaptiveSpec.current.heightDp < 720.dp
     val metrics = SubDebtThemeDefaults.metrics
 
     Box(modifier = Modifier.fillMaxSize().background(palette.background)) {
@@ -111,64 +106,35 @@ fun OnboardingScreen(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
+                        .padding(vertical = if (compact) 4.dp else 12.dp),
+                verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 20.dp),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Every rupee,\nclear and private.",
-                        style = MaterialTheme.typography.headlineLarge,
+                        text = if (compact) "Your private ledger" else "Every rupee,\nclear and private.",
+                        style = if (compact) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineLarge,
                         color = palette.textPrimary,
                     )
                     Text(
-                        text = "Track balances, splits, bills, and people offline on your phone.",
+                        text = "Track balances and bills offline.",
                         style = MaterialTheme.typography.bodyLarge,
                         color = palette.textSecondary,
                     )
                 }
 
-                HeroCardSurface(verticalSpacing = 12.dp) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = "Example split",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = palette.accent,
-                            )
-                            Text(
-                                text = "Dinner with friends",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = palette.textPrimary,
-                            )
+                GroupedSection {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Dinner split · ₹900", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
+                        Row(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Box(Modifier.weight(1f).fillMaxHeight().background(palette.textPrimary))
+                            Box(Modifier.weight(2f).fillMaxHeight().background(palette.receivable))
                         }
-                        Text(
-                            text = "₹900",
-                            style = SubDebtType.summaryAmount,
-                            color = palette.textPrimary,
-                        )
-                    }
-                    Row(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Box(Modifier.weight(1f).fillMaxHeight().background(palette.textPrimary))
-                        Box(Modifier.weight(2f).fillMaxHeight().background(palette.receivable))
-                    }
-                    AdaptiveGroup(columns = 2, minCell = 108.dp, gap = 12.dp) {
-                        OnboardingMiniStat("Your share", "₹300", palette.textPrimary, Modifier.weight(1f))
-                        OnboardingMiniStat("To collect", "₹600", palette.receivable, Modifier.weight(1f))
+                        Text("Your share ₹300 · Collect ₹600", style = MaterialTheme.typography.bodyMedium, color = palette.textSecondary)
                     }
                 }
-
-                AdaptiveGroup(columns = 2, minCell = 120.dp, gap = 12.dp) {
-                    TrustChip(Icons.Outlined.CloudOff, "Works offline", Modifier.weight(1f))
-                    TrustChip(Icons.Outlined.Lock, "Local only", Modifier.weight(1f))
-                }
-
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Start with what matters most",
+                        text = "Where would you like to start?",
                         style = MaterialTheme.typography.titleMedium,
                         color = palette.textPrimary,
                     )
@@ -192,7 +158,8 @@ fun OnboardingScreen(
                                         .fillMaxWidth()
                                         .background(bg)
                                         .selectable(selected, role = Role.RadioButton) { onSelectGoal(goal) }
-                                        .padding(horizontal = 14.dp, vertical = 14.dp),
+                                        .defaultMinSize(minHeight = metrics.minTouchTarget)
+                                        .padding(horizontal = 14.dp, vertical = if (compact) 8.dp else 14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
@@ -212,11 +179,13 @@ fun OnboardingScreen(
                                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                                         color = palette.textPrimary,
                                     )
-                                    Text(
-                                        text = goal.description,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = palette.textSecondary,
-                                    )
+                                    if (!compact) {
+                                        Text(
+                                            text = goal.description,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = palette.textSecondary,
+                                        )
+                                    }
                                 }
                                 Box(
                                     modifier =
@@ -270,41 +239,5 @@ fun OnboardingScreen(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun OnboardingMiniStat(
-    label: String,
-    value: String,
-    color: Color,
-    modifier: Modifier = Modifier,
-) {
-    val palette = SubDebtThemeDefaults.palette
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = palette.textTertiary)
-        Text(value, style = SubDebtType.rowAmount, color = color)
-    }
-}
-
-@Composable
-private fun TrustChip(
-    icon: ImageVector,
-    label: String,
-    modifier: Modifier = Modifier,
-) {
-    val palette = SubDebtThemeDefaults.palette
-    Row(
-        modifier = modifier.padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = palette.accent,
-            modifier = Modifier.size(16.dp),
-        )
-        Text(label, style = MaterialTheme.typography.labelMedium, color = palette.textSecondary)
     }
 }

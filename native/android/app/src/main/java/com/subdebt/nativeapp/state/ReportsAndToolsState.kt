@@ -50,6 +50,7 @@ data class ToolsUiState(
 )
 
 data class ReportsExportUiState(
+    val filters: com.subdebt.nativeapp.data.ActivityFilter? = null,
     val isOpen: Boolean = false,
     val dateFrom: String = "",
     val dateTo: String = "",

@@ -159,6 +159,7 @@ fn daily_diary_regression_dec28_and_dec29_refund() {
 
     let two_day = store
         .query_report(&ReportRequest {
+            kind_filter: None,
             currency: "INR".into(),
             date_from: "2026-12-28".into(),
             date_to: "2026-12-29".into(),
@@ -219,6 +220,7 @@ fn auto_multi_category_partial_refund_respects_caps() {
         .unwrap();
     let rep = store
         .query_report(&ReportRequest {
+            kind_filter: None,
             currency: "INR".into(),
             date_from: "2026-12-01".into(),
             date_to: "2026-12-31".into(),
@@ -316,6 +318,7 @@ fn emi_payoff_fx_csv_formula_and_idempotent_import() {
     let csv_out = store
         .export_report_csv(
             &ReportRequest {
+                kind_filter: None,
                 currency: "INR".into(),
                 date_from: "2026-12-01".into(),
                 date_to: "2026-12-31".into(),
@@ -362,6 +365,7 @@ fn report_12m_forecast_uses_real_anchored_occurrences() {
         .unwrap();
     let rep = store
         .query_report(&ReportRequest {
+            kind_filter: None,
             currency: "INR".into(),
             date_from: "2027-01-01".into(),
             date_to: "2027-01-31".into(),

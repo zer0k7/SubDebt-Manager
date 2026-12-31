@@ -91,10 +91,10 @@ internal class UniFfiMoneyAdapter(
     override fun recordExpense(request: RecordExpenseRequest): DomainCommandResult =
         runCoreSafe {
             engine
-                .recordExpense(
+                .saveExpense(
                     RecordExpenseCommand(
                         request.operationId,
-                        request.accountId,
+                        if (request.unlinked) "" else request.accountId,
                         request.currency,
                         request.amountInput,
                         request.effectiveDate,
@@ -102,6 +102,20 @@ internal class UniFfiMoneyAdapter(
                         request.note,
                         request.splits.map { CategorySplitInput(it.category, it.amountInput) },
                         request.createdAtEpochMs,
+                    ),
+                    com.subdebt.core.ExpenseDetails(
+                        request.unlinked,
+                        request.editingId,
+                        request.accountId.takeIf {
+                            request.unlinked &&
+                                it.isNotBlank()
+                        },
+                        request.merchant,
+                        request.paymentMethod,
+                        request.localTime,
+                        request.receipt?.relativePath,
+                        request.receipt?.mimeType,
+                        request.receipt?.byteSize ?: 0L,
                     ),
                 ).toDomain()
         }
@@ -229,6 +243,8 @@ internal class UniFfiMoneyAdapter(
                     snap.totalsByCurrency.map {
                         DomainAccountCurrencyTotal(it.currency, it.totalBalanceMinor, it.activeAccountsCount.toInt())
                     },
+                    snap.importedCategories,
+                    snap.importedPreferences,
                 )
             }
         }
@@ -351,7 +367,7 @@ private fun AccountType.toDomain(): DomainAccountType =
         AccountType.SAVINGS -> DomainAccountType.SAVINGS
     }
 
-private fun DomainEventKind.toCore(): FinancialEventKind =
+internal fun DomainEventKind.toCore(): FinancialEventKind =
     when (this) {
         DomainEventKind.OPENING_BALANCE -> FinancialEventKind.OPENING_BALANCE
         DomainEventKind.INCOME -> FinancialEventKind.INCOME
@@ -434,4 +450,7 @@ private fun com.subdebt.core.FinancialEventView.toDomain(): DomainFinancialEvent
         isReversed,
         createdAtEpochMs,
         sortOrder,
+        merchant,
+        paymentMethod,
+        localTime,
     )

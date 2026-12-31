@@ -133,7 +133,7 @@ fun CustomizeSheet(
                 )
                 SettingsRow(
                     title = "Offline reminders",
-                    subtitle = "Daily digest and due alerts",
+                    subtitle = "Bills, plans, debts and budget alerts",
                     icon = Icons.Outlined.Notifications,
                     onClick = onOpenReminders,
                 )
