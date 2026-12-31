@@ -204,7 +204,18 @@ fun AdaptiveAppScaffold(
                 }
             } else {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    Box(modifier = Modifier.fillMaxSize().then(if (layerBackdrop != null) Modifier.layerBackdrop(layerBackdrop) else Modifier)) {
+                    val backdropModifier =
+                        if (layerBackdrop != null) {
+                            Modifier.layerBackdrop(layerBackdrop)
+                        } else {
+                            Modifier
+                        }
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .then(backdropModifier),
+                    ) {
                         AmbientBackdrop()
                         content(spec)
                     }

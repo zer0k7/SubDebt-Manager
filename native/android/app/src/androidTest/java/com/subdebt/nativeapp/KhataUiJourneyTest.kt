@@ -43,16 +43,30 @@ class KhataUiJourneyTest {
         composeRule.waitUntilAtLeastOneExists(hasText("You gave"), 10_000L)
         composeRule.onAllNodesWithText("You gave").onFirst().performClick()
         composeRule.waitUntilExactlyOneExists(hasText("Amount (INR)"), 5_000L)
-        composeRule.onNodeWithText("Amount (INR)").performScrollTo().performTextInput("1000")
-        composeRule.onNodeWithText("Save gave").performScrollTo().assertIsDisplayed().performClick()
+        composeRule
+            .onNodeWithText("Amount (INR)")
+            .performScrollTo()
+            .performTextInput("1000")
+        composeRule
+            .onNodeWithText("Save gave")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
 
         composeRule.waitUntilExactlyOneExists(hasText("You’ll get ₹1,000"), 10_000L)
         composeRule.onNodeWithText("You’ll get ₹1,000").assertIsDisplayed()
 
         composeRule.onNodeWithText("You got").performClick()
         composeRule.waitUntilExactlyOneExists(hasText("Amount (INR)"), 5_000L)
-        composeRule.onNodeWithText("Amount (INR)").performScrollTo().performTextInput("400")
-        composeRule.onNodeWithText("Save settlement").performScrollTo().assertIsDisplayed().performClick()
+        composeRule
+            .onNodeWithText("Amount (INR)")
+            .performScrollTo()
+            .performTextInput("400")
+        composeRule
+            .onNodeWithText("Save settlement")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
 
         composeRule.waitUntilExactlyOneExists(hasText("You’ll get ₹600"), 10_000L)
         composeRule.onNodeWithText("You’ll get ₹600").assertIsDisplayed()
