@@ -9,10 +9,10 @@ use crate::money::{
 use crate::plans_engine::{format_lead_days_csv, parse_ymd};
 use crate::plans_model::{
     CreatePlanCommand, PlanLifecycleCommand, PlanScheduleKind, PlanStatus, SkipOccurrenceCommand,
-    UpdatePlanCommand,
+    UpdatePlanCommand, UpdatePlanMetaCommand,
 };
 use crate::plans_payments_repo::{
-    advance_plan_next_occurrence, ensure_occurrence, record_plan_lifecycle,
+    advance_plan_next_occurrence, billed_amount_minor, ensure_occurrence, record_plan_lifecycle,
 };
 use crate::store::accounts_repo::load_account_row;
 use crate::store::{
@@ -101,11 +101,17 @@ impl LedgerStore {
             params![plan_id, name, cmd.kind.as_str(), cmd.schedule_kind.as_str(), cmd.custom_interval_days.map(|v| v as i64), anchor_day, currency, amount_minor, my_share_minor, if cmd.is_shared { 1i64 } else { 0i64 }, cmd.payer_mode, if cmd.auto_renew_expected { 1i64 } else { 0i64 }, if cmd.is_trial { 1i64 } else { 0i64 }, trial_end, cmd.cutoff_local_time, effective_next_due, cmd.account_id, category, note, cmd.reminder_mode.as_str(), lead_csv, cmd.created_at_epoch_ms, sort_order],
         ).map_err(|_| LedgerError::storage("insert_plan_failed"))?;
 
+        let billed = billed_amount_minor(
+            cmd.is_shared,
+            &cmd.payer_mode,
+            amount_minor,
+            my_share_minor,
+        );
         ensure_occurrence(
             &tx,
             &plan_id,
             &effective_next_due,
-            amount_minor,
+            billed,
             cmd.is_trial,
             cmd.created_at_epoch_ms,
         )?;
@@ -164,11 +170,27 @@ impl LedgerStore {
                 .map_err(|_| LedgerError::storage("tx_commit_failed"))?;
             return Ok(ex);
         }
-        let currency: String = tx
+        let (currency, sched_str, existing_anchor, existing_next_due, is_shared, payer_mode): (
+            String,
+            String,
+            Option<i64>,
+            String,
+            i64,
+            String,
+        ) = tx
             .query_row(
-                "SELECT currency FROM plans WHERE id = ?1",
+                "SELECT currency, schedule_kind, anchor_day, next_due_date, is_shared, payer_mode FROM plans WHERE id = ?1",
                 params![cmd.plan_id],
-                |r| r.get(0),
+                |r| {
+                    Ok((
+                        r.get(0)?,
+                        r.get(1)?,
+                        r.get(2)?,
+                        r.get(3)?,
+                        r.get(4)?,
+                        r.get(5)?,
+                    ))
+                },
             )
             .optional()
             .map_err(|_| LedgerError::storage("load_plan_failed"))?
@@ -181,15 +203,37 @@ impl LedgerStore {
         if my_share_minor > amount_minor {
             return Err(LedgerError::validation("my_share_exceeds_total"));
         }
+        let sched = PlanScheduleKind::from_db(&sched_str).unwrap_or(PlanScheduleKind::Monthly);
+        let new_anchor_day = if next_due != existing_next_due {
+            let (_, _, day) = parse_ymd(&next_due)?;
+            match sched {
+                PlanScheduleKind::Monthly | PlanScheduleKind::Yearly => Some(day as i64),
+                _ => None,
+            }
+        } else {
+            existing_anchor
+        };
+        let billed = billed_amount_minor(is_shared != 0, &payer_mode, amount_minor, my_share_minor);
 
         tx.execute(
-            "UPDATE plans SET name = ?1, amount_minor = ?2, my_share_minor = ?3, next_due_date = ?4, cutoff_local_time = ?5, account_id = ?6, category = ?7, note = ?8, reminder_mode = ?9, reminder_lead_days_csv = ?10 WHERE id = ?11",
-            params![name, amount_minor, my_share_minor, next_due, cmd.cutoff_local_time, cmd.account_id, category, note, cmd.reminder_mode.as_str(), lead_csv, cmd.plan_id],
+            "UPDATE plans SET name = ?1, amount_minor = ?2, my_share_minor = ?3, next_due_date = ?4, anchor_day = ?5, cutoff_local_time = ?6, account_id = ?7, category = ?8, note = ?9, reminder_mode = ?10, reminder_lead_days_csv = ?11 WHERE id = ?12",
+            params![name, amount_minor, my_share_minor, next_due, new_anchor_day, cmd.cutoff_local_time, cmd.account_id, category, note, cmd.reminder_mode.as_str(), lead_csv, cmd.plan_id],
         ).map_err(|_| LedgerError::storage("update_plan_failed"))?;
-        tx.execute(
-            "UPDATE plan_occurrences SET due_date = ?1, expected_amount_minor = ?2 WHERE plan_id = ?3 AND status = 'open' AND paid_minor = 0",
-            params![next_due, amount_minor, cmd.plan_id],
-        ).map_err(|_| LedgerError::storage("update_open_occ_failed"))?;
+        let earliest_occ_id: Option<String> = tx
+            .query_row(
+                "SELECT id FROM plan_occurrences WHERE plan_id = ?1 AND status = 'open' AND paid_minor = 0 ORDER BY due_date ASC LIMIT 1",
+                params![cmd.plan_id],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(|_| LedgerError::storage("load_open_occ_failed"))?;
+        if let Some(occ_id) = earliest_occ_id {
+            tx.execute(
+                "UPDATE plan_occurrences SET due_date = ?1, expected_amount_minor = ?2 WHERE id = ?3",
+                params![next_due, billed, occ_id],
+            )
+            .map_err(|_| LedgerError::storage("update_open_occ_failed"))?;
+        }
         record_plan_lifecycle(
             &tx,
             &cmd.plan_id,
@@ -204,6 +248,74 @@ impl LedgerStore {
             FinishCommandInput {
                 op_id: &op_id,
                 kind: "update_plan",
+                payload_hash: &hash,
+                created_entity_id: Some(cmd.plan_id.clone()),
+                created_opposite_obligation_id: None,
+                allocated_total_minor: 0,
+                excess_minor: 0,
+                ts: cmd.created_at_epoch_ms,
+            },
+        )?;
+        tx.commit()
+            .map_err(|_| LedgerError::storage("tx_commit_failed"))?;
+        Ok(res)
+    }
+
+    pub fn update_plan_meta(
+        &mut self,
+        cmd: &UpdatePlanMetaCommand,
+    ) -> Result<CommandResult, LedgerError> {
+        let op_id = validate_operation_id(&cmd.operation_id)?;
+        let brand_id = normalize_optional(&cmd.brand_id, 80)?;
+        let payment_method = normalize_optional(&cmd.payment_method, 60)?;
+        let cancel_url = normalize_optional(&cmd.cancel_url, 300)?;
+        let hash = hash_payload(
+            "update_plan_meta",
+            &(
+                &cmd.plan_id,
+                &brand_id,
+                &payment_method,
+                &cancel_url,
+                cmd.auto_record,
+            ),
+        );
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(|_| LedgerError::storage("tx_begin_failed"))?;
+        if let Some(ex) = check_idempotency(&tx, &op_id, &hash)? {
+            tx.commit()
+                .map_err(|_| LedgerError::storage("tx_commit_failed"))?;
+            return Ok(ex);
+        }
+        let updated = tx
+            .execute(
+                "UPDATE plans SET brand_id = ?1, payment_method = ?2, cancel_url = ?3, auto_record = ?4 WHERE id = ?5",
+                params![
+                    brand_id,
+                    payment_method,
+                    cancel_url,
+                    if cmd.auto_record { 1i64 } else { 0i64 },
+                    cmd.plan_id
+                ],
+            )
+            .map_err(|_| LedgerError::storage("update_plan_meta_failed"))?;
+        if updated == 0 {
+            return Err(LedgerError::not_found("plan"));
+        }
+        record_plan_lifecycle(
+            &tx,
+            &cmd.plan_id,
+            &op_id,
+            "update_meta",
+            brand_id.as_deref(),
+            cmd.created_at_epoch_ms,
+        )?;
+        let res = finish_command(
+            &tx,
+            FinishCommandInput {
+                op_id: &op_id,
+                kind: "update_plan_meta",
                 payload_hash: &hash,
                 created_entity_id: Some(cmd.plan_id.clone()),
                 created_opposite_obligation_id: None,
@@ -307,7 +419,7 @@ impl LedgerStore {
             params![cmd.occurrence_id],
         )
         .map_err(|_| LedgerError::storage("skip_occ_failed"))?;
-        advance_plan_next_occurrence(&tx, &plan_id, &due_date, cmd.created_at_epoch_ms)?;
+        advance_plan_next_occurrence(&tx, &plan_id, &due_date, false, cmd.created_at_epoch_ms)?;
         record_plan_lifecycle(
             &tx,
             &plan_id,

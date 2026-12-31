@@ -5,7 +5,7 @@ use crate::model::CommandResult;
 use crate::plans_model::{
     CreatePlanCommand, LinkExpenseToOccurrenceCommand, PlanDetailSnapshot, PlanLifecycleCommand,
     PlansSnapshot, RecordPlanPaymentCommand, SkipOccurrenceCommand, UnlinkPlanExpenseCommand,
-    UpdatePlanCommand,
+    UpdatePlanCommand, UpdatePlanMetaCommand,
 };
 use crate::reminders_model::{
     DeliveryEligibility, ReminderPlanSnapshot, ReminderPreferences, ReminderRegistryEntry,
@@ -31,6 +31,13 @@ pub(crate) fn update_plan(
     cmd: UpdatePlanCommand,
 ) -> Result<CommandResult, LedgerError> {
     lock_mut(store)?.update_plan(&cmd)
+}
+
+pub(crate) fn update_plan_meta(
+    store: &Mutex<LedgerStore>,
+    cmd: UpdatePlanMetaCommand,
+) -> Result<CommandResult, LedgerError> {
+    lock_mut(store)?.update_plan_meta(&cmd)
 }
 
 pub(crate) fn set_plan_status(

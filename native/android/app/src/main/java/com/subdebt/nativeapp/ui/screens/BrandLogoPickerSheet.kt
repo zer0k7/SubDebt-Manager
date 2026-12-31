@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -41,15 +42,30 @@ fun BrandLogoPickerSheet(
     roleFilter: BrandRole? = null,
     onSelect: (BrandEntry?) -> Unit,
     onDismiss: () -> Unit,
+    fallbackGenericId: String? = null,
 ) {
     if (!isOpen) return
     val palette = SubDebtThemeDefaults.palette
     val metrics = SubDebtThemeDefaults.metrics
     var query by remember { mutableStateOf("") }
     val candidates = remember(query, roleFilter) { BrandResolver.suggestCandidates(query, roleFilter) }
+    val resolvedGenericId =
+        fallbackGenericId
+            ?: when (roleFilter) {
+                BrandRole.SERVICE, BrandRole.PRODUCT -> "generic_plan"
+                BrandRole.NETWORK -> "generic_card"
+                else -> "generic_bank"
+            }
 
-    AdaptiveEditorScaffold(onDismissRequest = onDismiss, tabletopHeader = stringResource(R.string.brand_change_logo)) {
-        Text(stringResource(R.string.brand_change_logo), style = MaterialTheme.typography.titleLarge, color = palette.textPrimary)
+    AdaptiveEditorScaffold(
+        onDismissRequest = onDismiss,
+        tabletopHeader = stringResource(R.string.brand_change_logo),
+    ) {
+        Text(
+            stringResource(R.string.brand_change_logo),
+            style = MaterialTheme.typography.titleLarge,
+            color = palette.textPrimary,
+        )
         Text(
             "Offline catalog only. Suggestions never auto-assign without your tap.",
             style = MaterialTheme.typography.labelSmall,
@@ -66,22 +82,29 @@ fun BrandLogoPickerSheet(
                 onDismiss()
             }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.weight(1f))
             SubDebtButton(stringResource(R.string.brand_generic_symbol), {
-                onSelect(BrandResolver.resolve(canonicalId = "generic_bank"))
+                onSelect(BrandResolver.resolve(canonicalId = resolvedGenericId, fallbackGenericId = resolvedGenericId))
                 onDismiss()
             }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.weight(1f))
         }
         Spacer(modifier = Modifier.height(10.dp))
 
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            candidates.take(24).forEach { entry ->
+            candidates.take(80).forEach { entry ->
                 val active = entry.id == selectedBrandId
                 val shape = RoundedCornerShape(metrics.radiusMedium)
                 Row(
                     modifier =
                         Modifier
                             .fillMaxWidth()
+                            .defaultMinSize(minHeight = metrics.minTouchTarget)
                             .background(if (active) palette.accentSoft else palette.surface, shape)
-                            .border(BorderStroke(if (active) 1.5.dp else 1.dp, if (active) palette.accent else palette.divider), shape)
+                            .border(
+                                BorderStroke(
+                                    if (active) 1.5.dp else 1.dp,
+                                    if (active) palette.accent else palette.divider,
+                                ),
+                                shape,
+                            )
                             .clickable {
                                 onSelect(entry)
                                 onDismiss()
@@ -91,8 +114,16 @@ fun BrandLogoPickerSheet(
                 ) {
                     BrandArtwork(brand = entry, size = 34.dp)
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(entry.displayName, style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
-                        Text(entry.role.label, style = MaterialTheme.typography.labelSmall, color = palette.textTertiary)
+                        Text(
+                            entry.displayName,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = palette.textPrimary,
+                        )
+                        Text(
+                            entry.role.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.textTertiary,
+                        )
                     }
                 }
             }

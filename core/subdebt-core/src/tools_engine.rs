@@ -1,7 +1,11 @@
 use crate::error::LedgerError;
-use crate::plans_engine::{next_due_date, parse_ymd};
-use crate::plans_model::{PlanRecord, PlanStatus};
+use crate::plans_engine::{
+    add_days, days_in_month, format_ymd, next_due_date, parse_ymd, to_epoch_days,
+};
+use crate::plans_model::{PlanRecord, PlanScheduleKind, PlanStatus};
 use crate::reports_model::{EmiResult, ForecastMonthRow, PayoffResult};
+
+const MAX_FORECAST_WINDOW_OCCURRENCES: usize = 512;
 
 pub fn compute_emi(
     principal_minor: i64,
@@ -120,16 +124,66 @@ pub fn convert_with_manual_fx(amount_minor: i64, rate_scaled: i64) -> Result<i64
     Ok(rounded as i64)
 }
 
+fn advance_to_forecast_start(
+    plan: &PlanRecord,
+    start_year: i32,
+    start_month: u32,
+    min_date: &str,
+) -> Result<Option<String>, LedgerError> {
+    if plan.next_due_date.as_str() >= min_date {
+        return Ok(Some(plan.next_due_date.clone()));
+    }
+    let (_, cm, cd) = parse_ymd(&plan.next_due_date)?;
+    let anchor = plan.anchor_day.unwrap_or(cd);
+    match plan.schedule_kind {
+        PlanScheduleKind::OneOff => Ok(None),
+        PlanScheduleKind::Weekly => {
+            let days_behind = to_epoch_days(min_date)? - to_epoch_days(&plan.next_due_date)?;
+            let jumps = (days_behind + 6) / 7;
+            Ok(Some(add_days(&plan.next_due_date, jumps * 7)?))
+        }
+        PlanScheduleKind::CustomDays => {
+            let step = plan.custom_interval_days.unwrap_or(0) as i64;
+            if step <= 0 {
+                return Ok(None);
+            }
+            let days_behind = to_epoch_days(min_date)? - to_epoch_days(&plan.next_due_date)?;
+            let jumps = (days_behind + step - 1) / step;
+            Ok(Some(add_days(&plan.next_due_date, jumps * step)?))
+        }
+        PlanScheduleKind::Monthly => {
+            let max_d = days_in_month(start_year, start_month);
+            Ok(Some(format_ymd(start_year, start_month, anchor.min(max_d))))
+        }
+        PlanScheduleKind::Yearly => {
+            let ny = if cm < start_month {
+                start_year + 1
+            } else {
+                start_year
+            };
+            let max_d = days_in_month(ny, cm);
+            Ok(Some(format_ymd(ny, cm, anchor.min(max_d))))
+        }
+    }
+}
+
 pub fn build_12_month_forecast(
     plans: &[PlanRecord],
     start_month_key: &str,
+    report_currency: &str,
 ) -> Result<Vec<ForecastMonthRow>, LedgerError> {
+    if start_month_key.len() < 7 || start_month_key.as_bytes()[4] != b'-' {
+        return Err(LedgerError::validation("invalid_month_key"));
+    }
     let sy = start_month_key[0..4]
         .parse::<i32>()
         .map_err(|_| LedgerError::validation("invalid_month_key"))?;
     let sm = start_month_key[5..7]
         .parse::<u32>()
         .map_err(|_| LedgerError::validation("invalid_month_key"))?;
+    if !(1..=12).contains(&sm) {
+        return Err(LedgerError::validation("invalid_month_key"));
+    }
     let mut rows: Vec<ForecastMonthRow> = Vec::with_capacity(12);
     let mut keys: Vec<String> = Vec::with_capacity(12);
     for i in 0..12 {
@@ -147,12 +201,16 @@ pub fn build_12_month_forecast(
     }
     let max_month = keys.last().cloned().unwrap_or_default();
     let min_month = keys.first().cloned().unwrap_or_default();
+    let min_date = format!("{}-01", min_month);
 
-    for plan in plans.iter().filter(|p| p.status == PlanStatus::Active) {
-        let mut cursor = Some(plan.next_due_date.clone());
+    for plan in plans
+        .iter()
+        .filter(|p| p.status == PlanStatus::Active && p.currency == report_currency)
+    {
+        let mut cursor = advance_to_forecast_start(plan, sy, sm, &min_date)?;
         let mut guard = 0usize;
         while let Some(date_str) = cursor.take() {
-            if guard > 64 {
+            if guard >= MAX_FORECAST_WINDOW_OCCURRENCES {
                 break;
             }
             guard += 1;

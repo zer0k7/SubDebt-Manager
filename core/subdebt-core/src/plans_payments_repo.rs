@@ -60,26 +60,33 @@ impl LedgerStore {
             return Err(LedgerError::validation("payment_exceeds_due"));
         }
 
-        if cmd.account_id.trim().is_empty() {
-            return Err(LedgerError::validation("account_required"));
-        }
-        let exp_note = note.unwrap_or_else(|| name.clone());
-        let event_id = insert_expense_tx(
-            &tx,
-            &op_id,
-            &cmd.account_id,
-            &currency,
-            amount_minor,
-            &effective_date,
-            &category,
-            Some(&exp_note),
-            &[],
-            cmd.created_at_epoch_ms,
-        )?;
-        tx.execute(
-            "INSERT INTO plan_payment_links (id, occurrence_id, event_id, amount_minor, created_via_plan, is_active, created_at_epoch_ms) VALUES (?1, ?2, ?3, ?4, 1, 1, ?5)",
-            params![Uuid::new_v4().to_string(), cmd.occurrence_id, event_id, amount_minor, cmd.created_at_epoch_ms],
-        ).map_err(|_| LedgerError::storage("insert_plan_pay_link_failed"))?;
+        let (created_entity_id, lifecycle_action, lifecycle_detail) =
+            if cmd.account_id.trim().is_empty() {
+                let det = match &note {
+                    Some(n) => format!("{} ({})", due_date, n),
+                    None => due_date.clone(),
+                };
+                (cmd.occurrence_id.clone(), "cash_payment", det)
+            } else {
+                let exp_note = note.unwrap_or_else(|| name.clone());
+                let event_id = insert_expense_tx(
+                    &tx,
+                    &op_id,
+                    &cmd.account_id,
+                    &currency,
+                    amount_minor,
+                    &effective_date,
+                    &category,
+                    Some(&exp_note),
+                    &[],
+                    cmd.created_at_epoch_ms,
+                )?;
+                tx.execute(
+                    "INSERT INTO plan_payment_links (id, occurrence_id, event_id, amount_minor, created_via_plan, is_active, created_at_epoch_ms) VALUES (?1, ?2, ?3, ?4, 1, 1, ?5)",
+                    params![Uuid::new_v4().to_string(), cmd.occurrence_id, event_id, amount_minor, cmd.created_at_epoch_ms],
+                ).map_err(|_| LedgerError::storage("insert_plan_pay_link_failed"))?;
+                (event_id, "payment", due_date.clone())
+            };
 
         let new_paid = checked_add(paid, amount_minor)?;
         let new_status = if new_paid >= expected {
@@ -93,8 +100,16 @@ impl LedgerStore {
         )
         .map_err(|_| LedgerError::storage("update_occ_paid_failed"))?;
         if new_status == OccurrenceStatus::Paid {
-            advance_plan_next_occurrence(&tx, &plan_id, &due_date, cmd.created_at_epoch_ms)?;
+            advance_plan_next_occurrence(&tx, &plan_id, &due_date, true, cmd.created_at_epoch_ms)?;
         }
+        record_plan_lifecycle(
+            &tx,
+            &plan_id,
+            &op_id,
+            lifecycle_action,
+            Some(&lifecycle_detail),
+            cmd.created_at_epoch_ms,
+        )?;
         queue_reminder_refresh(&tx, "plan_payment_recorded", cmd.created_at_epoch_ms)?;
         let res = finish_command(
             &tx,
@@ -102,7 +117,7 @@ impl LedgerStore {
                 op_id: &op_id,
                 kind: "record_plan_payment",
                 payload_hash: &hash,
-                created_entity_id: Some(event_id),
+                created_entity_id: Some(created_entity_id),
                 created_opposite_obligation_id: None,
                 allocated_total_minor: amount_minor,
                 excess_minor: checked_sub(expected, new_paid)?,
@@ -183,7 +198,7 @@ impl LedgerStore {
         )
         .map_err(|_| LedgerError::storage("update_occ_link_failed"))?;
         if new_status == OccurrenceStatus::Paid {
-            advance_plan_next_occurrence(&tx, &plan_id, &due_date, cmd.created_at_epoch_ms)?;
+            advance_plan_next_occurrence(&tx, &plan_id, &due_date, true, cmd.created_at_epoch_ms)?;
         }
         queue_reminder_refresh(&tx, "plan_expense_linked", cmd.created_at_epoch_ms)?;
         let res = finish_command(
@@ -265,6 +280,19 @@ impl LedgerStore {
     }
 }
 
+pub(crate) fn billed_amount_minor(
+    is_shared: bool,
+    payer_mode: &str,
+    amount_minor: i64,
+    my_share_minor: i64,
+) -> i64 {
+    if is_shared && payer_mode == "other" && my_share_minor > 0 {
+        my_share_minor
+    } else {
+        amount_minor
+    }
+}
+
 pub(crate) fn ensure_occurrence(
     tx: &Transaction<'_>,
     plan_id: &str,
@@ -284,12 +312,36 @@ pub(crate) fn advance_plan_next_occurrence(
     tx: &Transaction<'_>,
     plan_id: &str,
     current_due: &str,
+    clear_trial: bool,
     ts: i64,
 ) -> Result<(), LedgerError> {
-    let (sched_str, custom_days, anchor, amount): (String, Option<i64>, Option<i64>, i64) = tx.query_row(
-        "SELECT schedule_kind, custom_interval_days, anchor_day, amount_minor FROM plans WHERE id = ?1",
-        params![plan_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
-    ).map_err(|_| LedgerError::storage("load_plan_advance_failed"))?;
+    let (sched_str, custom_days, anchor, amount, my_share, is_shared, payer_mode, is_trial): (
+        String,
+        Option<i64>,
+        Option<i64>,
+        i64,
+        i64,
+        i64,
+        String,
+        i64,
+    ) = tx
+        .query_row(
+            "SELECT schedule_kind, custom_interval_days, anchor_day, amount_minor, my_share_minor, is_shared, payer_mode, is_trial FROM plans WHERE id = ?1",
+            params![plan_id],
+            |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                    r.get(6)?,
+                    r.get(7)?,
+                ))
+            },
+        )
+        .map_err(|_| LedgerError::storage("load_plan_advance_failed"))?;
     let sched = PlanScheduleKind::from_db(&sched_str).unwrap_or(PlanScheduleKind::OneOff);
     let next = next_due_date(
         current_due,
@@ -298,9 +350,23 @@ pub(crate) fn advance_plan_next_occurrence(
         custom_days.map(|v| v as u32),
     )?;
     if let Some(next_date) = next {
-        tx.execute("UPDATE plans SET next_due_date = ?1, is_trial = 0, trial_end_date = NULL WHERE id = ?2", params![next_date, plan_id])
+        let billed = billed_amount_minor(is_shared != 0, &payer_mode, amount, my_share);
+        let next_is_trial = if clear_trial {
+            tx.execute(
+                "UPDATE plans SET next_due_date = ?1, is_trial = 0, trial_end_date = NULL WHERE id = ?2",
+                params![next_date, plan_id],
+            )
             .map_err(|_| LedgerError::storage("advance_plan_failed"))?;
-        ensure_occurrence(tx, plan_id, &next_date, amount, false, ts)?;
+            false
+        } else {
+            tx.execute(
+                "UPDATE plans SET next_due_date = ?1 WHERE id = ?2",
+                params![next_date, plan_id],
+            )
+            .map_err(|_| LedgerError::storage("advance_plan_failed"))?;
+            is_trial != 0
+        };
+        ensure_occurrence(tx, plan_id, &next_date, billed, next_is_trial, ts)?;
     } else {
         tx.execute(
             "UPDATE plans SET status = 'ended' WHERE id = ?1",

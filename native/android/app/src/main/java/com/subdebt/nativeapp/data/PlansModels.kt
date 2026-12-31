@@ -76,6 +76,10 @@ data class DomainPlanRecord(
     val activeOccurrenceId: String?,
     val isOverdue: Boolean,
     val isDueToday: Boolean,
+    val brandId: String? = null,
+    val paymentMethod: String? = null,
+    val cancelUrl: String? = null,
+    val autoRecord: Boolean = false,
 )
 
 data class DomainPlanOccurrence(

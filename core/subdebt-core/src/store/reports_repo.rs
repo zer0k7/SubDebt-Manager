@@ -229,7 +229,7 @@ impl LedgerStore {
         });
 
         let plans = load_all_plans(&self.conn, &to)?;
-        let forecast_12m = build_12_month_forecast(&plans, &from[0..7])?;
+        let forecast_12m = build_12_month_forecast(&plans, &from[0..7], &currency)?;
         filtered.reverse();
         let has_history = !filtered.is_empty();
         Ok(ReportSnapshot {

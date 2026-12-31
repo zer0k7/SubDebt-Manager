@@ -268,6 +268,12 @@ impl LedgerEngine {
     pub fn update_plan(&self, command: UpdatePlanCommand) -> Result<CommandResult, LedgerError> {
         ffi_plans::update_plan(&self.store, command)
     }
+    pub fn update_plan_meta(
+        &self,
+        command: UpdatePlanMetaCommand,
+    ) -> Result<CommandResult, LedgerError> {
+        ffi_plans::update_plan_meta(&self.store, command)
+    }
     pub fn set_plan_status(
         &self,
         command: PlanLifecycleCommand,

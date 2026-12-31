@@ -101,6 +101,7 @@ fn accepted_legacy_column_counts(table_name: &str) -> &'static [usize] {
     match table_name {
         "people" => &[5],
         "obligations" => &[12],
+        "plans" => &[24],
         _ => &[],
     }
 }

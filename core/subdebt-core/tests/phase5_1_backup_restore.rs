@@ -35,7 +35,7 @@ fn make_run(id: &str, day: &str, status: &str, ts: i64) -> AutoBackupRunRecord {
 
 #[test]
 fn schema_v6_exports_and_restores_merge_and_replace_atomically() {
-    assert_eq!(CURRENT_SCHEMA_VERSION, 9);
+    assert_eq!(CURRENT_SCHEMA_VERSION, 10);
     let mut source = LedgerStore::open_in_memory().expect("open source");
     let person = source
         .create_person(&CreatePersonCommand {
@@ -79,7 +79,7 @@ fn schema_v6_exports_and_restores_merge_and_replace_atomically() {
     let bundle = source
         .build_backup_bundle(false, "2027-01-02")
         .expect("bundle");
-    assert_eq!(bundle.schema_version, 9);
+    assert_eq!(bundle.schema_version, 10);
 
     let mut target = LedgerStore::open_in_memory().expect("open target");
     let preview = target

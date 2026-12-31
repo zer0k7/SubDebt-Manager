@@ -21,8 +21,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.subdebt.nativeapp.R
 import com.subdebt.nativeapp.brands.BrandEntry
-import com.subdebt.nativeapp.brands.BrandReviewStatus
 import com.subdebt.nativeapp.ui.theme.ContrastUtils
 import com.subdebt.nativeapp.ui.theme.SubDebtThemeDefaults
 
@@ -34,14 +34,15 @@ fun BrandArtwork(
 ) {
     val palette = SubDebtThemeDefaults.palette
     val shape = RoundedCornerShape((size.value * 0.26f).dp)
-    if (brand.drawableRes != null && brand.reviewStatus == BrandReviewStatus.VERIFIED_OFFICIAL) {
+    if (brand.drawableRes != null) {
+        val isCircularPlate = brand.drawableRes == R.drawable.ic_brand_telegram
         Box(
             modifier =
                 modifier
                     .size(size)
                     .clip(shape)
-                    .background(Color.White)
-                    .border(0.5.dp, palette.divider, shape),
+                    .background(if (isCircularPlate) Color.White else palette.surface)
+                    .border(1.dp, palette.divider, shape),
             contentAlignment = Alignment.Center,
         ) {
             Image(
@@ -49,10 +50,18 @@ fun BrandArtwork(
                 contentDescription = brand.displayName,
                 contentScale = ContentScale.Fit,
                 colorFilter = null,
-                modifier = Modifier.size(size * 0.8f),
+                modifier = Modifier.size(if (isCircularPlate) size * 0.8f else size),
             )
         }
     } else {
+        val bgColor = Color(brand.badgeBgHex)
+        val configuredFg = Color(brand.badgeFgHex)
+        val fgColor =
+            if (brand.badgeFgHex != 0L && ContrastUtils.contrastRatio(configuredFg, bgColor) >= 4.5) {
+                configuredFg
+            } else {
+                ContrastUtils.bestForegroundOn(bgColor)
+            }
         val fontSize =
             when {
                 brand.monogram.length >= 4 -> (size.value * 0.24f).sp
@@ -64,12 +73,13 @@ fun BrandArtwork(
                 modifier
                     .size(size)
                     .clip(shape)
-                    .background(Color(brand.badgeBgHex)),
+                    .background(bgColor)
+                    .border(1.dp, palette.divider, shape),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = brand.monogram,
-                color = ContrastUtils.bestForegroundOn(Color(brand.badgeBgHex)),
+                color = fgColor,
                 modifier = Modifier.clearAndSetSemantics { contentDescription = brand.displayName },
                 fontSize = fontSize / LocalDensity.current.fontScale.coerceAtLeast(1f),
                 fontWeight = FontWeight.SemiBold,

@@ -185,6 +185,10 @@ pub struct PlanRecord {
     pub active_occurrence_id: Option<String>,
     pub is_overdue: bool,
     pub is_due_today: bool,
+    pub brand_id: Option<String>,
+    pub payment_method: Option<String>,
+    pub cancel_url: Option<String>,
+    pub auto_record: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
@@ -271,6 +275,17 @@ pub struct UpdatePlanCommand {
     pub note: Option<String>,
     pub reminder_mode: ItemReminderMode,
     pub reminder_lead_days: Vec<u32>,
+    pub created_at_epoch_ms: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
+pub struct UpdatePlanMetaCommand {
+    pub operation_id: String,
+    pub plan_id: String,
+    pub brand_id: Option<String>,
+    pub payment_method: Option<String>,
+    pub cancel_url: Option<String>,
+    pub auto_record: bool,
     pub created_at_epoch_ms: i64,
 }
 

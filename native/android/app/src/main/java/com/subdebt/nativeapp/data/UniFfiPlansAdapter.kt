@@ -382,6 +382,10 @@ private fun com.subdebt.core.PlanRecord.toDomain(): DomainPlanRecord =
         activeOccurrenceId,
         isOverdue,
         isDueToday,
+        brandId,
+        paymentMethod,
+        cancelUrl,
+        autoRecord,
     )
 
 private fun com.subdebt.core.ReminderPreferences.toDomain(): DomainReminderPreferences =

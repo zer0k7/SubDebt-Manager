@@ -1,6 +1,6 @@
 {
-  "catalogVersion": "1.0.0",
-  "totalEntries": 47,
+  "catalogVersion": "1.1.0",
+  "totalEntries": 68,
   "entries": [
     {
       "id": "bank_jk",
@@ -15,10 +15,10 @@
         "j and k bank"
       ],
       "badgeBg": "#007BC3",
-      "drawableRes": null,
+      "drawableRes": "ic_brand_jk",
       "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
       "sourceRef": "https://github.com/praveenpuglia/indian-banks",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "bank_sbi",
@@ -31,10 +31,10 @@
         "state bank of india"
       ],
       "badgeBg": "#0C2340",
-      "drawableRes": null,
+      "drawableRes": "ic_brand_sbi",
       "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
       "sourceRef": "https://github.com/praveenpuglia/indian-banks",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "issuer_sbi_card",
@@ -51,7 +51,7 @@
       "drawableRes": null,
       "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
       "sourceRef": "https://www.sbicard.com/",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "bank_hdfc",
@@ -64,10 +64,10 @@
         "hdfc bank"
       ],
       "badgeBg": "#004C8F",
-      "drawableRes": null,
+      "drawableRes": "ic_brand_hdfc",
       "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
       "sourceRef": "https://github.com/praveenpuglia/indian-banks",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "bank_icici",
@@ -80,10 +80,10 @@
         "icici bank"
       ],
       "badgeBg": "#8B1C24",
-      "drawableRes": null,
+      "drawableRes": "ic_brand_icici",
       "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
       "sourceRef": "https://github.com/praveenpuglia/indian-banks",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "bank_kotak",
@@ -97,10 +97,10 @@
         "kotak mahindra bank"
       ],
       "badgeBg": "#0C346B",
-      "drawableRes": null,
+      "drawableRes": "ic_brand_kotak",
       "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
       "sourceRef": "https://github.com/praveenpuglia/indian-banks",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "prod_kotak_811",
@@ -115,8 +115,8 @@
       "badgeBg": "#ED1C24",
       "drawableRes": null,
       "reviewStatus": "MAPPING_ONLY_FIX",
-      "sourceRef": "https://www.kotak.com/en/personal-banking/accounts/savings-account/811-zero-balance-digital-savings-account.html",
-      "reviewDate": "2026-12-29"
+      "sourceRef": "https://www.kotak.com/en/personal-banking/accounts/",
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "bank_axis",
@@ -129,10 +129,10 @@
         "axis bank"
       ],
       "badgeBg": "#861F41",
-      "drawableRes": null,
+      "drawableRes": "ic_brand_axis",
       "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
       "sourceRef": "https://github.com/praveenpuglia/indian-banks",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "bank_pnb",
@@ -145,10 +145,10 @@
         "punjab national bank"
       ],
       "badgeBg": "#781123",
-      "drawableRes": null,
+      "drawableRes": "ic_brand_pnb",
       "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
       "sourceRef": "https://github.com/praveenpuglia/indian-banks",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "bank_bob",
@@ -161,10 +161,10 @@
         "bank of baroda"
       ],
       "badgeBg": "#F26522",
-      "drawableRes": null,
+      "drawableRes": "ic_brand_bob",
       "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
       "sourceRef": "https://github.com/praveenpuglia/indian-banks",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "bank_canara",
@@ -177,10 +177,10 @@
         "canara bank"
       ],
       "badgeBg": "#0072BB",
-      "drawableRes": null,
+      "drawableRes": "ic_brand_canara",
       "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
       "sourceRef": "https://github.com/praveenpuglia/indian-banks",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "bank_union",
@@ -193,10 +193,10 @@
         "union bank of india"
       ],
       "badgeBg": "#0054A6",
-      "drawableRes": null,
+      "drawableRes": "ic_brand_union",
       "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
       "sourceRef": "https://github.com/praveenpuglia/indian-banks",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "bank_indusind",
@@ -209,10 +209,10 @@
         "indusind bank"
       ],
       "badgeBg": "#841829",
-      "drawableRes": null,
+      "drawableRes": "ic_brand_indusind",
       "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
       "sourceRef": "https://github.com/praveenpuglia/indian-banks",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "bank_yes",
@@ -224,10 +224,10 @@
         "yes bank"
       ],
       "badgeBg": "#0B4EA2",
-      "drawableRes": null,
+      "drawableRes": "ic_brand_yes",
       "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
       "sourceRef": "https://github.com/praveenpuglia/indian-banks",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "bank_federal",
@@ -239,10 +239,10 @@
         "federal bank"
       ],
       "badgeBg": "#003580",
-      "drawableRes": null,
+      "drawableRes": "ic_brand_federal",
       "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
       "sourceRef": "https://github.com/praveenpuglia/indian-banks",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "bank_idfc",
@@ -256,10 +256,10 @@
         "idfc bank"
       ],
       "badgeBg": "#9E1B32",
-      "drawableRes": null,
+      "drawableRes": "ic_brand_idfc",
       "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
       "sourceRef": "https://github.com/praveenpuglia/indian-banks",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "bank_ippb",
@@ -272,10 +272,10 @@
         "india post payments bank"
       ],
       "badgeBg": "#D92429",
-      "drawableRes": null,
+      "drawableRes": "ic_brand_ippb",
       "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
       "sourceRef": "https://github.com/praveenpuglia/indian-banks",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "bank_slice_sfb",
@@ -289,10 +289,10 @@
         "slice sfb"
       ],
       "badgeBg": "#8B19E6",
-      "drawableRes": null,
+      "drawableRes": "ic_brand_slice",
       "reviewStatus": "MAPPING_ONLY_FIX",
       "sourceRef": "https://github.com/praveenpuglia/indian-banks",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "bank_airtel_pb",
@@ -304,10 +304,10 @@
         "airtel payments bank"
       ],
       "badgeBg": "#E40000",
-      "drawableRes": null,
+      "drawableRes": "ic_brand_airtel",
       "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
       "sourceRef": "https://github.com/praveenpuglia/indian-banks",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "bank_paytm_pb",
@@ -319,10 +319,10 @@
         "paytm payments bank"
       ],
       "badgeBg": "#002970",
-      "drawableRes": null,
+      "drawableRes": "ic_brand_paytm",
       "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
       "sourceRef": "https://github.com/praveenpuglia/indian-banks",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "net_visa",
@@ -337,7 +337,7 @@
       "drawableRes": null,
       "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
       "sourceRef": "https://corporate.visa.com/en/about-visa/brand.html",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "net_mastercard",
@@ -353,7 +353,7 @@
       "drawableRes": null,
       "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
       "sourceRef": "https://www.mastercard.com/brandcenter/us/en/download-artwork.html",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "net_rupay",
@@ -369,7 +369,7 @@
       "drawableRes": null,
       "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
       "sourceRef": "https://www.npci.org.in/what-we-do/rupay/product-overview",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "net_amex",
@@ -385,13 +385,13 @@
       "drawableRes": null,
       "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
       "sourceRef": "https://www.americanexpress.com/",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "svc_netflix",
       "role": "SERVICE",
       "displayName": "Netflix",
-      "monogram": "N",
+      "monogram": "NF",
       "parentIssuerId": null,
       "exactAliases": [
         "netflix"
@@ -400,7 +400,7 @@
       "drawableRes": null,
       "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
       "sourceRef": "https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "svc_spotify",
@@ -417,7 +417,7 @@
       "drawableRes": null,
       "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
       "sourceRef": "https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "svc_youtube",
@@ -432,7 +432,7 @@
       "drawableRes": null,
       "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
       "sourceRef": "https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "prod_youtube_premium",
@@ -441,13 +441,14 @@
       "monogram": "YT+",
       "parentIssuerId": "svc_youtube",
       "exactAliases": [
-        "youtube premium"
+        "youtube premium",
+        "yt premium"
       ],
       "badgeBg": "#CC0000",
       "drawableRes": null,
       "reviewStatus": "MAPPING_ONLY_FIX",
       "sourceRef": "https://www.youtube.com/premium",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "svc_chatgpt",
@@ -456,13 +457,14 @@
       "monogram": "GPT",
       "parentIssuerId": null,
       "exactAliases": [
-        "chatgpt"
+        "chatgpt",
+        "openai"
       ],
       "badgeBg": "#10A37F",
       "drawableRes": null,
       "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
       "sourceRef": "https://openai.com/brand/",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "prod_chatgpt_plus",
@@ -477,7 +479,7 @@
       "drawableRes": null,
       "reviewStatus": "MAPPING_ONLY_FIX",
       "sourceRef": "https://openai.com/brand/",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "svc_claude",
@@ -487,13 +489,14 @@
       "parentIssuerId": null,
       "exactAliases": [
         "claude",
-        "claude pro"
+        "claude pro",
+        "anthropic"
       ],
       "badgeBg": "#D97757",
       "drawableRes": null,
       "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
       "sourceRef": "https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "svc_figma",
@@ -508,7 +511,7 @@
       "drawableRes": null,
       "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
       "sourceRef": "https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "svc_adobe",
@@ -518,13 +521,14 @@
       "parentIssuerId": null,
       "exactAliases": [
         "adobe",
-        "adobe creative cloud"
+        "adobe creative cloud",
+        "creative cloud"
       ],
       "badgeBg": "#FA0F00",
       "drawableRes": null,
       "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
       "sourceRef": "https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "svc_apple_music",
@@ -539,7 +543,7 @@
       "drawableRes": null,
       "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
       "sourceRef": "https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "svc_github",
@@ -556,22 +560,40 @@
       "drawableRes": null,
       "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
       "sourceRef": "https://github.com/logos",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
+    },
+    {
+      "id": "svc_google",
+      "role": "SERVICE",
+      "displayName": "Google",
+      "monogram": "G",
+      "parentIssuerId": null,
+      "exactAliases": [
+        "google",
+        "gemini",
+        "google gemini"
+      ],
+      "badgeBg": "#4285F4",
+      "drawableRes": null,
+      "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
+      "sourceRef": "https://about.google/brand-resource-center/",
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "prod_google_one",
       "role": "PRODUCT",
       "displayName": "Google One",
       "monogram": "G1",
-      "parentIssuerId": null,
+      "parentIssuerId": "svc_google",
       "exactAliases": [
-        "google one"
+        "google one",
+        "google drive"
       ],
-      "badgeBg": "#4285F4",
+      "badgeBg": "#3B78E7",
       "drawableRes": null,
       "reviewStatus": "MAPPING_ONLY_FIX",
       "sourceRef": "https://one.google.com/",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "svc_microsoft",
@@ -581,13 +603,15 @@
       "parentIssuerId": null,
       "exactAliases": [
         "microsoft",
-        "microsoft 365"
+        "microsoft 365",
+        "office 365",
+        "m365"
       ],
       "badgeBg": "#0078D4",
       "drawableRes": null,
       "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
       "sourceRef": "https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "svc_amazon",
@@ -602,7 +626,7 @@
       "drawableRes": null,
       "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
       "sourceRef": "https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "prod_amazon_prime",
@@ -618,7 +642,7 @@
       "drawableRes": null,
       "reviewStatus": "MAPPING_ONLY_FIX",
       "sourceRef": "https://www.primevideo.com/",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "svc_disney",
@@ -628,29 +652,357 @@
       "parentIssuerId": null,
       "exactAliases": [
         "disney",
-        "disney+",
-        "jiohotstar"
+        "disney+"
       ],
       "badgeBg": "#113CCF",
       "drawableRes": null,
       "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
       "sourceRef": "https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
+    },
+    {
+      "id": "svc_hotstar",
+      "role": "SERVICE",
+      "displayName": "JioHotstar",
+      "monogram": "JH",
+      "parentIssuerId": null,
+      "exactAliases": [
+        "hotstar",
+        "disney+ hotstar",
+        "jiohotstar",
+        "jio hotstar"
+      ],
+      "badgeBg": "#0F1F4B",
+      "drawableRes": null,
+      "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
+      "sourceRef": "https://www.hotstar.com/",
+      "reviewDate": "2026-12-31"
+    },
+    {
+      "id": "svc_sonyliv",
+      "role": "SERVICE",
+      "displayName": "SonyLIV",
+      "monogram": "SL",
+      "parentIssuerId": null,
+      "exactAliases": [
+        "sonyliv",
+        "sony liv"
+      ],
+      "badgeBg": "#0B0B1E",
+      "drawableRes": null,
+      "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
+      "sourceRef": "https://www.sonyliv.com/",
+      "reviewDate": "2026-12-31"
+    },
+    {
+      "id": "svc_zee5",
+      "role": "SERVICE",
+      "displayName": "ZEE5",
+      "monogram": "Z5",
+      "parentIssuerId": null,
+      "exactAliases": [
+        "zee5",
+        "zee 5"
+      ],
+      "badgeBg": "#8230C6",
+      "drawableRes": null,
+      "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
+      "sourceRef": "https://www.zee5.com/",
+      "reviewDate": "2026-12-31"
+    },
+    {
+      "id": "svc_jiocinema",
+      "role": "SERVICE",
+      "displayName": "JioCinema",
+      "monogram": "JC",
+      "parentIssuerId": null,
+      "exactAliases": [
+        "jiocinema",
+        "jio cinema"
+      ],
+      "badgeBg": "#D9008D",
+      "drawableRes": null,
+      "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
+      "sourceRef": "https://www.jiocinema.com/",
+      "reviewDate": "2026-12-31"
+    },
+    {
+      "id": "svc_crunchyroll",
+      "role": "SERVICE",
+      "displayName": "Crunchyroll",
+      "monogram": "CR",
+      "parentIssuerId": null,
+      "exactAliases": [
+        "crunchyroll"
+      ],
+      "badgeBg": "#F47521",
+      "drawableRes": null,
+      "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
+      "sourceRef": "https://www.crunchyroll.com/",
+      "reviewDate": "2026-12-31"
+    },
+    {
+      "id": "svc_jio",
+      "role": "SERVICE",
+      "displayName": "Jio",
+      "monogram": "JI",
+      "parentIssuerId": null,
+      "exactAliases": [
+        "jio",
+        "reliance jio",
+        "jio fiber",
+        "jiofiber"
+      ],
+      "badgeBg": "#0A3A82",
+      "drawableRes": null,
+      "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
+      "sourceRef": "https://www.jio.com/",
+      "reviewDate": "2026-12-31"
+    },
+    {
+      "id": "svc_airtel",
+      "role": "SERVICE",
+      "displayName": "Airtel",
+      "monogram": "AT",
+      "parentIssuerId": null,
+      "exactAliases": [
+        "airtel",
+        "airtel broadband",
+        "airtel xstream",
+        "airtel prepaid",
+        "airtel postpaid"
+      ],
+      "badgeBg": "#E40000",
+      "drawableRes": null,
+      "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
+      "sourceRef": "https://www.airtel.in/",
+      "reviewDate": "2026-12-31"
+    },
+    {
+      "id": "svc_vi",
+      "role": "SERVICE",
+      "displayName": "Vi",
+      "monogram": "Vi",
+      "parentIssuerId": null,
+      "exactAliases": [
+        "vi",
+        "vodafone",
+        "vodafone idea"
+      ],
+      "badgeBg": "#E60000",
+      "drawableRes": null,
+      "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
+      "sourceRef": "https://www.myvi.in/",
+      "reviewDate": "2026-12-31"
+    },
+    {
+      "id": "svc_bsnl",
+      "role": "SERVICE",
+      "displayName": "BSNL",
+      "monogram": "BS",
+      "parentIssuerId": null,
+      "exactAliases": [
+        "bsnl",
+        "bsnl broadband",
+        "bsnl fiber"
+      ],
+      "badgeBg": "#005BAA",
+      "drawableRes": null,
+      "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
+      "sourceRef": "https://www.bsnl.co.in/",
+      "reviewDate": "2026-12-31"
+    },
+    {
+      "id": "svc_swiggy",
+      "role": "SERVICE",
+      "displayName": "Swiggy",
+      "monogram": "SW",
+      "parentIssuerId": null,
+      "exactAliases": [
+        "swiggy",
+        "swiggy one"
+      ],
+      "badgeBg": "#FC8019",
+      "drawableRes": null,
+      "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
+      "sourceRef": "https://www.swiggy.com/",
+      "reviewDate": "2026-12-31"
+    },
+    {
+      "id": "svc_zomato",
+      "role": "SERVICE",
+      "displayName": "Zomato",
+      "monogram": "ZM",
+      "parentIssuerId": null,
+      "exactAliases": [
+        "zomato",
+        "zomato gold",
+        "zomato pro"
+      ],
+      "badgeBg": "#E23744",
+      "drawableRes": null,
+      "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
+      "sourceRef": "https://www.zomato.com/",
+      "reviewDate": "2026-12-31"
+    },
+    {
+      "id": "svc_canva",
+      "role": "SERVICE",
+      "displayName": "Canva",
+      "monogram": "CV",
+      "parentIssuerId": null,
+      "exactAliases": [
+        "canva",
+        "canva pro"
+      ],
+      "badgeBg": "#00C4CC",
+      "drawableRes": null,
+      "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
+      "sourceRef": "https://www.canva.com/",
+      "reviewDate": "2026-12-31"
+    },
+    {
+      "id": "svc_dropbox",
+      "role": "SERVICE",
+      "displayName": "Dropbox",
+      "monogram": "DB",
+      "parentIssuerId": null,
+      "exactAliases": [
+        "dropbox"
+      ],
+      "badgeBg": "#0061FF",
+      "drawableRes": null,
+      "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
+      "sourceRef": "https://www.dropbox.com/branding",
+      "reviewDate": "2026-12-31"
+    },
+    {
+      "id": "svc_discord",
+      "role": "SERVICE",
+      "displayName": "Discord",
+      "monogram": "DC",
+      "parentIssuerId": null,
+      "exactAliases": [
+        "discord",
+        "discord nitro"
+      ],
+      "badgeBg": "#5865F2",
+      "drawableRes": null,
+      "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
+      "sourceRef": "https://discord.com/branding",
+      "reviewDate": "2026-12-31"
+    },
+    {
+      "id": "svc_slack",
+      "role": "SERVICE",
+      "displayName": "Slack",
+      "monogram": "SK",
+      "parentIssuerId": null,
+      "exactAliases": [
+        "slack"
+      ],
+      "badgeBg": "#4A154B",
+      "drawableRes": null,
+      "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
+      "sourceRef": "https://slack.com/marketing/brand-guidelines",
+      "reviewDate": "2026-12-31"
+    },
+    {
+      "id": "svc_zoom",
+      "role": "SERVICE",
+      "displayName": "Zoom",
+      "monogram": "ZO",
+      "parentIssuerId": null,
+      "exactAliases": [
+        "zoom",
+        "zoom pro"
+      ],
+      "badgeBg": "#2D8CFF",
+      "drawableRes": null,
+      "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
+      "sourceRef": "https://explore.zoom.us/en/brand-guidelines/",
+      "reviewDate": "2026-12-31"
+    },
+    {
+      "id": "svc_linkedin",
+      "role": "SERVICE",
+      "displayName": "LinkedIn",
+      "monogram": "in",
+      "parentIssuerId": null,
+      "exactAliases": [
+        "linkedin",
+        "linkedin premium"
+      ],
+      "badgeBg": "#0A66C2",
+      "drawableRes": null,
+      "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
+      "sourceRef": "https://brand.linkedin.com/",
+      "reviewDate": "2026-12-31"
+    },
+    {
+      "id": "svc_steam",
+      "role": "SERVICE",
+      "displayName": "Steam",
+      "monogram": "ST",
+      "parentIssuerId": null,
+      "exactAliases": [
+        "steam"
+      ],
+      "badgeBg": "#171A21",
+      "drawableRes": null,
+      "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
+      "sourceRef": "https://partner.steamgames.com/doc/marketing/branding",
+      "reviewDate": "2026-12-31"
+    },
+    {
+      "id": "svc_playstation",
+      "role": "SERVICE",
+      "displayName": "PlayStation",
+      "monogram": "PS",
+      "parentIssuerId": null,
+      "exactAliases": [
+        "playstation",
+        "ps plus",
+        "ps5"
+      ],
+      "badgeBg": "#003791",
+      "drawableRes": null,
+      "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
+      "sourceRef": "https://www.playstation.com/",
+      "reviewDate": "2026-12-31"
+    },
+    {
+      "id": "svc_xbox",
+      "role": "SERVICE",
+      "displayName": "Xbox",
+      "monogram": "XB",
+      "parentIssuerId": null,
+      "exactAliases": [
+        "xbox",
+        "xbox game pass",
+        "game pass"
+      ],
+      "badgeBg": "#107C10",
+      "drawableRes": null,
+      "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
+      "sourceRef": "https://www.xbox.com/",
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "svc_notion",
       "role": "SERVICE",
       "displayName": "Notion",
-      "monogram": "N",
+      "monogram": "NT",
       "parentIssuerId": null,
       "exactAliases": [
-        "notion"
+        "notion",
+        "notion plus"
       ],
       "badgeBg": "#191919",
       "drawableRes": null,
       "reviewStatus": "UNRESOLVED_PENDING_PRESS_KIT",
       "sourceRef": "https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "svc_telegram_official",
@@ -666,7 +1018,7 @@
       "drawableRes": "ic_brand_telegram",
       "reviewStatus": "VERIFIED_OFFICIAL",
       "sourceRef": "https://core.telegram.org/api/links",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "generic_cash",
@@ -679,7 +1031,7 @@
       "drawableRes": null,
       "reviewStatus": "INTENTIONAL_GENERIC",
       "sourceRef": "subdebt_internal_generic",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "generic_bank",
@@ -692,7 +1044,7 @@
       "drawableRes": null,
       "reviewStatus": "INTENTIONAL_GENERIC",
       "sourceRef": "subdebt_internal_generic",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "generic_wallet",
@@ -705,7 +1057,7 @@
       "drawableRes": null,
       "reviewStatus": "INTENTIONAL_GENERIC",
       "sourceRef": "subdebt_internal_generic",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "generic_card",
@@ -718,7 +1070,7 @@
       "drawableRes": null,
       "reviewStatus": "INTENTIONAL_GENERIC",
       "sourceRef": "subdebt_internal_generic",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     },
     {
       "id": "generic_plan",
@@ -731,7 +1083,7 @@
       "drawableRes": null,
       "reviewStatus": "INTENTIONAL_GENERIC",
       "sourceRef": "subdebt_internal_generic",
-      "reviewDate": "2026-12-29"
+      "reviewDate": "2026-12-31"
     }
   ]
 }

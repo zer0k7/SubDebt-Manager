@@ -120,106 +120,81 @@ pub(crate) fn load_all_plans(
     conn: &Connection,
     today: &str,
 ) -> Result<Vec<PlanRecord>, LedgerError> {
-    let mut stmt = conn.prepare(
-        "SELECT id, name, kind, schedule_kind, custom_interval_days, anchor_day, currency, amount_minor, my_share_minor, is_shared, payer_mode, auto_renew_expected, is_trial, trial_end_date, cutoff_local_time, next_due_date, account_id, category, note, status, reminder_mode, reminder_lead_days_csv
-         FROM plans ORDER BY next_due_date ASC, sort_order ASC",
-    ).map_err(|_| LedgerError::storage("prepare_plans_failed"))?;
+    let mut stmt = conn
+        .prepare(
+            "SELECT id, name, kind, schedule_kind, custom_interval_days, anchor_day, currency, amount_minor, my_share_minor, is_shared, payer_mode, auto_renew_expected, is_trial, trial_end_date, cutoff_local_time, next_due_date, account_id, category, note, status, reminder_mode, reminder_lead_days_csv, brand_id, payment_method, cancel_url, auto_record
+             FROM plans ORDER BY next_due_date ASC, sort_order ASC",
+        )
+        .map_err(|_| LedgerError::storage("prepare_plans_failed"))?;
 
     let rows = stmt
         .query_map([], |r| {
-            Ok((
-                r.get::<_, String>(0)?,
-                r.get::<_, String>(1)?,
-                r.get::<_, String>(2)?,
-                r.get::<_, String>(3)?,
-                r.get::<_, Option<i64>>(4)?,
-                r.get::<_, Option<i64>>(5)?,
-                r.get::<_, String>(6)?,
-                r.get::<_, i64>(7)?,
-                r.get::<_, i64>(8)?,
-                r.get::<_, i64>(9)? != 0,
-                r.get::<_, String>(10)?,
-                r.get::<_, i64>(11)? != 0,
-                r.get::<_, i64>(12)? != 0,
-                r.get::<_, Option<String>>(13)?,
-                r.get::<_, Option<String>>(14)?,
-                r.get::<_, String>(15)?,
-                r.get::<_, Option<String>>(16)?,
-                r.get::<_, String>(17)?,
-                r.get::<_, Option<String>>(18)?,
-                r.get::<_, String>(19)?,
-                r.get::<_, String>(20)?,
-                r.get::<_, String>(21)?,
-            ))
+            let k_s: String = r.get(2)?;
+            let sk_s: String = r.get(3)?;
+            let cd: Option<i64> = r.get(4)?;
+            let ad: Option<i64> = r.get(5)?;
+            let st_s: String = r.get(19)?;
+            let rm_s: String = r.get(20)?;
+            let csv: String = r.get(21)?;
+            Ok(PlanRecord {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                kind: PlanKind::from_db(&k_s).unwrap_or(PlanKind::Subscription),
+                schedule_kind: PlanScheduleKind::from_db(&sk_s)
+                    .unwrap_or(PlanScheduleKind::Monthly),
+                custom_interval_days: cd.map(|v| v as u32),
+                anchor_day: ad.map(|v| v as u32),
+                currency: r.get(6)?,
+                amount_minor: r.get(7)?,
+                my_share_minor: r.get(8)?,
+                is_shared: r.get::<_, i64>(9)? != 0,
+                payer_mode: r.get(10)?,
+                auto_renew_expected: r.get::<_, i64>(11)? != 0,
+                is_trial: r.get::<_, i64>(12)? != 0,
+                trial_end_date: r.get(13)?,
+                cutoff_local_time: r.get(14)?,
+                next_due_date: r.get(15)?,
+                account_id: r.get(16)?,
+                category: r.get(17)?,
+                note: r.get(18)?,
+                status: PlanStatus::from_db(&st_s).unwrap_or(PlanStatus::Active),
+                reminder_mode: ItemReminderMode::from_db(&rm_s)
+                    .unwrap_or(ItemReminderMode::Default),
+                reminder_lead_days: parse_lead_days_csv(&csv),
+                remaining_due_minor: 0,
+                active_occurrence_id: None,
+                is_overdue: false,
+                is_due_today: false,
+                brand_id: r.get(22)?,
+                payment_method: r.get(23)?,
+                cancel_url: r.get(24)?,
+                auto_record: r.get::<_, i64>(25)? != 0,
+            })
         })
         .map_err(|_| LedgerError::storage("query_plans_failed"))?;
 
     let mut out = Vec::new();
     for r in rows {
-        let (
-            id,
-            name,
-            k_s,
-            sk_s,
-            cd,
-            ad,
-            cur,
-            amt,
-            share,
-            shared,
-            payer,
-            auto_r,
-            trial,
-            trial_end,
-            cutoff,
-            next_due,
-            acc_id,
-            cat,
-            note,
-            st_s,
-            rm_s,
-            csv,
-        ) = r.map_err(|_| LedgerError::storage("row_plans_failed"))?;
-        let active_occ: Option<(String, i64, i64)> = conn.query_row(
-            "SELECT id, expected_amount_minor, paid_minor FROM plan_occurrences WHERE plan_id = ?1 AND status IN ('open', 'partial') ORDER BY due_date ASC LIMIT 1",
-            params![id], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
-        ).optional().map_err(|_| LedgerError::storage("query_active_occ_failed"))?;
-        let (occ_id, remaining) = match active_occ {
-            Some((oid, exp, paid)) => (Some(oid), checked_sub(exp, paid)?.max(0)),
-            None => (None, 0),
+        let mut plan = r.map_err(|_| LedgerError::storage("row_plans_failed"))?;
+        let active_occ: Option<(String, String, i64, i64)> = conn
+            .query_row(
+                "SELECT id, due_date, expected_amount_minor, paid_minor FROM plan_occurrences WHERE plan_id = ?1 AND status IN ('open', 'partial') ORDER BY due_date ASC LIMIT 1",
+                params![plan.id],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            )
+            .optional()
+            .map_err(|_| LedgerError::storage("query_active_occ_failed"))?;
+        let (occ_id, effective_due, remaining) = match active_occ {
+            Some((oid, occ_due, exp, paid)) => (Some(oid), occ_due, checked_sub(exp, paid)?.max(0)),
+            None => (None, plan.next_due_date.clone(), 0),
         };
-        let status = PlanStatus::from_db(&st_s).unwrap_or(PlanStatus::Active);
-        let is_overdue = status == PlanStatus::Active && remaining > 0 && next_due.as_str() < today;
-        let is_due_today =
-            status == PlanStatus::Active && remaining > 0 && next_due.as_str() == today;
-        out.push(PlanRecord {
-            id,
-            name,
-            kind: PlanKind::from_db(&k_s).unwrap_or(PlanKind::Subscription),
-            schedule_kind: PlanScheduleKind::from_db(&sk_s).unwrap_or(PlanScheduleKind::Monthly),
-            custom_interval_days: cd.map(|v| v as u32),
-            anchor_day: ad.map(|v| v as u32),
-            currency: cur,
-            amount_minor: amt,
-            my_share_minor: share,
-            is_shared: shared,
-            payer_mode: payer,
-            auto_renew_expected: auto_r,
-            is_trial: trial,
-            trial_end_date: trial_end,
-            cutoff_local_time: cutoff,
-            next_due_date: next_due,
-            account_id: acc_id,
-            category: cat,
-            note,
-            status,
-            reminder_mode: ItemReminderMode::from_db(&rm_s).unwrap_or(ItemReminderMode::Default),
-            reminder_lead_days: parse_lead_days_csv(&csv),
-            remaining_due_minor: remaining,
-            active_occurrence_id: occ_id,
-            is_overdue,
-            is_due_today,
-        });
+        plan.active_occurrence_id = occ_id;
+        plan.remaining_due_minor = remaining;
+        plan.is_overdue =
+            plan.status == PlanStatus::Active && remaining > 0 && effective_due.as_str() < today;
+        plan.is_due_today =
+            plan.status == PlanStatus::Active && remaining > 0 && effective_due.as_str() == today;
+        out.push(plan);
     }
     Ok(out)
 }
