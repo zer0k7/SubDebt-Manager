@@ -262,7 +262,13 @@ fun CustomizeSheet(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("Settings", Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium, color = palette.textPrimary)
-                    IconButton(onClick = onDismiss, modifier = Modifier.background(palette.surface, CircleShape)) {
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier =
+                            Modifier
+                                .defaultMinSize(minWidth = metrics.minTouchTarget, minHeight = metrics.minTouchTarget)
+                                .background(palette.surface, CircleShape),
+                    ) {
                         Icon(Icons.Outlined.Close, contentDescription = "Close", tint = palette.textPrimary)
                     }
                 }

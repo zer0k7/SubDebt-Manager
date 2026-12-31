@@ -23,7 +23,7 @@ object ReminderConstants {
     const val CHANNEL_TEST = "subdebt_diagnostics"
 
     const val REPAIR_WORK_NAME = "subdebt_reminder_repair"
+    const val NOTIFICATION_TAG = "subdebt_reminder"
     const val TEST_NOTIFICATION_ID = 99001
-    const val BUDGET_NOTIFICATION_BASE = 88000
     const val MAX_SCHEDULED_SLOTS = 48
 }

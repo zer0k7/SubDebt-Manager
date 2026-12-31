@@ -13,7 +13,7 @@ impl LedgerStore {
         let nickname = normalize_required_label(&cmd.nickname, "wallet_nickname_required", 80)?;
         let valid_cat = matches!(
             cmd.category.as_str(),
-            "card" | "document" | "membership" | "custom"
+            "card" | "document" | "membership" | "id" | "bank" | "custom"
         );
         if !valid_cat {
             return Err(LedgerError::validation("invalid_wallet_category"));
@@ -125,7 +125,13 @@ impl LedgerStore {
                         .issuer
                         .as_deref()
                         .map(|i| i.to_lowercase().contains(q))
-                        .unwrap_or(false);
+                        .unwrap_or(false)
+                    || item
+                        .masked_last4
+                        .as_deref()
+                        .map(|m| m.to_lowercase().contains(q))
+                        .unwrap_or(false)
+                    || item.category.to_lowercase().contains(q);
                 if !hit {
                     continue;
                 }

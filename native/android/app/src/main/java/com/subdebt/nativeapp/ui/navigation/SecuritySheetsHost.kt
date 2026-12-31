@@ -41,7 +41,10 @@ fun SecuritySheetsHost(
     val receiptsDir = remember(context) { File(context.noBackupFilesDir, "receipts") }
     val walletMediaDir = remember(context) { File(context.noBackupFilesDir, "wallet_media") }
     val localSnapshotsDir = remember(context) { File(context.noBackupFilesDir, "local_snapshots") }
-    val walletBundleFile = remember(context) { File(context.noBackupFilesDir, PortableBackupWriter.WALLET_BUNDLE_FILE_NAME) }
+    val walletBundleFile =
+        remember(context) {
+            File(context.noBackupFilesDir, PortableBackupWriter.WALLET_BUNDLE_FILE_NAME)
+        }
 
     val archiveSaveLauncher =
         rememberLauncherForActivityResult(
@@ -57,9 +60,24 @@ fun SecuritySheetsHost(
     val folderTreeLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
             if (uri != null) {
-                runCatching { context.contentResolver.takePersistableUriPermission(uri, DailyFolderBackupWorker.WRITE_FLAGS) }
+                val persisted =
+                    runCatching {
+                        context.contentResolver.takePersistableUriPermission(uri, DailyFolderBackupWorker.WRITE_FLAGS)
+                    }
+                if (persisted.isFailure) {
+                    sec.backup.onFolderSelectionFailed(
+                        "Could not keep ongoing access to that folder. Choose a folder on device storage instead.",
+                    )
+                    return@rememberLauncherForActivityResult
+                }
                 val doc = DocumentFile.fromTreeUri(context, uri)
-                val displayName = doc?.name?.takeIf { it.isNotBlank() } ?: "SubDebt backup folder"
+                if (doc == null || !doc.exists() || !doc.canWrite()) {
+                    sec.backup.onFolderSelectionFailed(
+                        "The selected folder cannot be written to. Choose another writable folder.",
+                    )
+                    return@rememberLauncherForActivityResult
+                }
+                val displayName = doc.name?.takeIf { it.isNotBlank() } ?: "SubDebt backup folder"
                 val provider = BackupSchedulePolicy.friendlyProviderLabel(uri.authority)
                 sec.backup.onFolderSelected(uri.toString(), displayName, provider) { updated ->
                     BackupScheduler.scheduleDailyFolder(context, updated)
@@ -67,14 +85,21 @@ fun SecuritySheetsHost(
             }
         }
 
+    val completeDriveAuth: (String) -> Unit = { token ->
+        scope.launch {
+            val info = GoogleDriveAuthHelper.fetchAccountInfo(token)
+            val resolvedId = info?.stableIdentifier()
+            sec.backup.onDriveAuthorized(token, resolvedId) { updated ->
+                BackupScheduler.scheduleDriveAuto(context, updated)
+            }
+        }
+    }
+
     val driveAuthLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
             if (result.resultCode == Activity.RESULT_OK) {
                 when (val outcome = GoogleDriveAuthHelper.parseAuthorizationResult(context, result.data)) {
-                    is DriveAuthOutcome.Authorized ->
-                        sec.backup.onDriveAuthorized(outcome.accessToken, backupState.prefs.driveAccountEmail) { updated ->
-                            BackupScheduler.scheduleDriveAuto(context, updated)
-                        }
+                    is DriveAuthOutcome.Authorized -> completeDriveAuth(outcome.accessToken)
                     is DriveAuthOutcome.Failed -> sec.backup.onDisconnectDriveError(outcome.message)
                     else -> Unit
                 }
@@ -84,10 +109,7 @@ fun SecuritySheetsHost(
     val launchDriveConnect: () -> Unit = {
         scope.launch {
             when (val outcome = GoogleDriveAuthHelper.authorizeAppData(context)) {
-                is DriveAuthOutcome.Authorized ->
-                    sec.backup.onDriveAuthorized(outcome.accessToken, backupState.prefs.driveAccountEmail) { updated ->
-                        BackupScheduler.scheduleDriveAuto(context, updated)
-                    }
+                is DriveAuthOutcome.Authorized -> completeDriveAuth(outcome.accessToken)
                 is DriveAuthOutcome.ResolutionRequired ->
                     driveAuthLauncher.launch(
                         IntentSenderRequest.Builder(outcome.pendingIntent).build(),
@@ -109,6 +131,7 @@ fun SecuritySheetsHost(
         privacyMaskEnabled = preferences.privacyMaskEnabled,
         onToggleMask = viewModel::updatePrivacyMask,
         onEnablePin = { pin, timeout -> sec.enablePinLock(pin, timeout) },
+        onUpdateTimeout = sec::updateLockTimeout,
         onDisablePin = sec::disablePinLock,
         onLockNow = {
             sec.setPrivacySheetOpen(false)
@@ -128,11 +151,14 @@ fun SecuritySheetsHost(
     WalletSheet(
         state = secState,
         onSearchChange = { sec.refreshWallet(it) },
+        onToggleShowArchived = sec::setShowArchivedWallet,
         onAddCard = sec::addWalletCard,
+        onUpdateCard = sec::updateWalletItem,
+        onSetArchived = sec::setWalletArchived,
         onAttachMedia = sec::attachWalletMedia,
         onReveal = sec::revealWalletItem,
         onHideReveal = sec::clearReveals,
-        onDelete = sec::deleteWalletItem,
+        onDelete = { id -> sec.deleteWalletItem(id, walletMediaDir) },
         onDismiss = { sec.setWalletSheetOpen(false) },
     )
 
@@ -166,7 +192,9 @@ fun SecuritySheetsHost(
         onStageRestoreBytes = sec.backup::stageRestoreArchiveBytes,
         onUpdateRestorePassphrase = sec.backup::updateRestorePassphrase,
         onDecryptRestore = sec.backup::decryptAndPreviewPortable,
-        onCommitRestore = { mode -> sec.backup.commitPortableRestore(mode, receiptsDir, walletMediaDir, localSnapshotsDir) },
+        onCommitRestore = { mode ->
+            sec.backup.commitPortableRestore(mode, receiptsDir, walletMediaDir, localSnapshotsDir)
+        },
         onClearRestore = sec.backup::clearRestoreDraft,
         onSnapshotPreview = {
             id,

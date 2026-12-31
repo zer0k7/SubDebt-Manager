@@ -11,6 +11,7 @@ import com.subdebt.nativeapp.R
 import com.subdebt.nativeapp.data.DomainGroupedAlarmSlot
 import com.subdebt.nativeapp.data.DomainPendingBudgetAlert
 import com.subdebt.nativeapp.data.DomainReminderChannel
+import java.security.MessageDigest
 
 interface ReminderNotifierPort {
     fun ensureChannels()
@@ -36,17 +37,44 @@ interface ReminderNotifierPort {
     fun dismissAllOwned()
 }
 
+object ReminderNotificationIds {
+    fun forSlot(slotKey: String): Int = stablePositiveId("slot:$slotKey")
+
+    fun forBudget(logicalKey: String): Int = stablePositiveId("budget:$logicalKey")
+
+    private fun stablePositiveId(raw: String): Int {
+        val digest = MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8))
+        val value =
+            ((digest[0].toInt() and 0x7F) shl 24) or
+                ((digest[1].toInt() and 0xFF) shl 16) or
+                ((digest[2].toInt() and 0xFF) shl 8) or
+                (digest[3].toInt() and 0xFF)
+        val nonZero = if (value == 0) 1 else value
+        return if (nonZero == ReminderConstants.TEST_NOTIFICATION_ID) nonZero + 1 else nonZero
+    }
+}
+
 class AndroidReminderNotifier(
     private val context: Context,
 ) : ReminderNotifierPort {
     private val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    private val ownedChannelIds: Set<String> =
+        buildSet {
+            DomainReminderChannel.entries.forEach { add(ReminderCopy.channelId(it)) }
+            add(ReminderConstants.CHANNEL_BUDGETS)
+            add(ReminderConstants.CHANNEL_TEST)
+        }
 
     override fun ensureChannels() {
         DomainReminderChannel.entries.forEach { ch ->
             val id = ReminderCopy.channelId(ch)
             if (nm.getNotificationChannel(id) == null) {
                 nm.createNotificationChannel(
-                    NotificationChannel(id, ReminderCopy.channelTitle(ch), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    NotificationChannel(
+                        id,
+                        ReminderCopy.channelTitle(ch),
+                        NotificationManager.IMPORTANCE_DEFAULT,
+                    ).apply {
                         description = ReminderCopy.channelDescription(ch)
                         lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
                     },
@@ -55,7 +83,11 @@ class AndroidReminderNotifier(
         }
         if (nm.getNotificationChannel(ReminderConstants.CHANNEL_TEST) == null) {
             nm.createNotificationChannel(
-                NotificationChannel(ReminderConstants.CHANNEL_TEST, "Diagnostics", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                NotificationChannel(
+                    ReminderConstants.CHANNEL_TEST,
+                    "Diagnostics",
+                    NotificationManager.IMPORTANCE_DEFAULT,
+                ).apply {
                     description = "Cancellable local test reminders."
                 },
             )
@@ -69,17 +101,18 @@ class AndroidReminderNotifier(
     ) {
         ensureChannels()
         val channelId = ReminderCopy.channelId(slot.channel)
+        val notifId = ReminderNotificationIds.forSlot(slot.slotKey)
         val notification =
             NotificationCompat
                 .Builder(context, channelId)
-                .setSmallIcon(R.drawable.ic_launcher_foreground)
+                .setSmallIcon(R.drawable.ic_launcher_monochrome)
                 .setContentTitle(title)
                 .setContentText(body)
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .setAutoCancel(true)
-                .setContentIntent(buildTapIntent(slot.primaryRouteKind, slot.primaryItemId, slot.slotKey.hashCode()))
+                .setContentIntent(buildTapIntent(slot.primaryRouteKind, slot.primaryItemId, notifId))
                 .build()
-        nm.notify(slot.slotKey.hashCode(), notification)
+        nm.notify(ReminderConstants.NOTIFICATION_TAG, notifId, notification)
     }
 
     override fun postBudgetAlert(
@@ -88,18 +121,18 @@ class AndroidReminderNotifier(
         body: String,
     ) {
         ensureChannels()
-        val notifId = ReminderConstants.BUDGET_NOTIFICATION_BASE + alert.logicalKey.hashCode().and(0x0FFF)
+        val notifId = ReminderNotificationIds.forBudget(alert.logicalKey)
         val notification =
             NotificationCompat
                 .Builder(context, ReminderConstants.CHANNEL_BUDGETS)
-                .setSmallIcon(R.drawable.ic_launcher_foreground)
+                .setSmallIcon(R.drawable.ic_launcher_monochrome)
                 .setContentTitle(title)
                 .setContentText(body)
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .setAutoCancel(true)
                 .setContentIntent(buildTapIntent("activity", null, notifId))
                 .build()
-        nm.notify(notifId, notification)
+        nm.notify(ReminderConstants.NOTIFICATION_TAG, notifId, notification)
     }
 
     override fun postTestReminder(): Boolean {
@@ -109,26 +142,35 @@ class AndroidReminderNotifier(
         val notification =
             NotificationCompat
                 .Builder(context, ReminderConstants.CHANNEL_TEST)
-                .setSmallIcon(R.drawable.ic_launcher_foreground)
+                .setSmallIcon(R.drawable.ic_launcher_monochrome)
                 .setContentTitle(title)
                 .setContentText(body)
                 .setAutoCancel(true)
                 .setContentIntent(buildTapIntent("plans", null, ReminderConstants.TEST_NOTIFICATION_ID))
                 .build()
-        nm.notify(ReminderConstants.TEST_NOTIFICATION_ID, notification)
+        nm.notify(ReminderConstants.NOTIFICATION_TAG, ReminderConstants.TEST_NOTIFICATION_ID, notification)
         return true
     }
 
     override fun dismiss(slotKey: String) {
-        nm.cancel(slotKey.hashCode())
+        val notifId = ReminderNotificationIds.forSlot(slotKey)
+        nm.cancel(ReminderConstants.NOTIFICATION_TAG, notifId)
     }
 
     override fun dismissTestReminder() {
-        nm.cancel(ReminderConstants.TEST_NOTIFICATION_ID)
+        nm.cancel(ReminderConstants.NOTIFICATION_TAG, ReminderConstants.TEST_NOTIFICATION_ID)
     }
 
     override fun dismissAllOwned() {
-        nm.cancelAll()
+        val active = runCatching { nm.activeNotifications }.getOrNull().orEmpty()
+        active.forEach { sbn ->
+            val isTagged = sbn.tag == ReminderConstants.NOTIFICATION_TAG
+            val isOwnedChannel = sbn.notification.channelId in ownedChannelIds
+            val isTest = sbn.id == ReminderConstants.TEST_NOTIFICATION_ID
+            if (isTagged || isOwnedChannel || isTest) {
+                nm.cancel(sbn.tag, sbn.id)
+            }
+        }
     }
 
     private fun buildTapIntent(
@@ -139,7 +181,10 @@ class AndroidReminderNotifier(
         val intent =
             Intent(context, MainActivity::class.java).apply {
                 action = ReminderConstants.ACTION_NOTIFICATION_TAP
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                flags =
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP
                 putExtra(ReminderConstants.EXTRA_ROUTE_KIND, routeKind)
                 if (!itemId.isNullOrBlank()) {
                     putExtra(ReminderConstants.EXTRA_ITEM_ID, itemId)

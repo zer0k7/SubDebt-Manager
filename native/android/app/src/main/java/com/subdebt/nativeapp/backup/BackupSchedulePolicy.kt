@@ -15,7 +15,8 @@ object BackupSchedulePolicy {
 
     fun folderDestinationId(treeUriStr: String): String = "folder:${sha256Hex(treeUriStr.trim()).take(16)}"
 
-    fun driveDestinationId(accountEmail: String): String = "drive:${sha256Hex(accountEmail.trim().lowercase()).take(16)}"
+    fun driveDestinationId(accountEmail: String): String =
+        "drive:${sha256Hex(accountEmail.trim().lowercase()).take(16)}"
 
     fun formatLocalDay(
         epochMs: Long,
@@ -46,15 +47,33 @@ object BackupSchedulePolicy {
         preferredMinute: Int,
         zoneId: ZoneId = ZoneId.systemDefault(),
         alreadyVerifiedToday: Boolean = false,
+    ): Long =
+        nextScheduledTriggerDelayMs(
+            nowEpochMs = nowEpochMs,
+            preferredHour = preferredHour,
+            preferredMinute = preferredMinute,
+            intervalDays = 1,
+            zoneId = zoneId,
+            alreadyVerifiedToday = alreadyVerifiedToday,
+        )
+
+    fun nextScheduledTriggerDelayMs(
+        nowEpochMs: Long,
+        preferredHour: Int,
+        preferredMinute: Int,
+        intervalDays: Int,
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        alreadyVerifiedToday: Boolean = false,
     ): Long {
         val nowZdt = Instant.ofEpochMilli(nowEpochMs).atZone(zoneId)
         val targetTime = LocalTime.of(preferredHour.coerceIn(0, 23), preferredMinute.coerceIn(0, 59))
         val todayCandidate = ZonedDateTime.of(nowZdt.toLocalDate(), targetTime, zoneId)
+        val stepDays = intervalDays.coerceAtLeast(1).toLong()
         val next =
             when {
                 !alreadyVerifiedToday && nowZdt.isBefore(todayCandidate) -> todayCandidate
                 !alreadyVerifiedToday && !nowZdt.isBefore(todayCandidate) -> return 15_000L
-                else -> ZonedDateTime.of(nowZdt.toLocalDate().plusDays(1), targetTime, zoneId)
+                else -> ZonedDateTime.of(nowZdt.toLocalDate().plusDays(stepDays), targetTime, zoneId)
             }
         return Duration.between(nowZdt, next).toMillis().coerceAtLeast(15_000L)
     }
@@ -110,7 +129,10 @@ object BackupSchedulePolicy {
                         !it.isManual &&
                         (it.status == "succeeded" || it.status == "verified") &&
                         !it.remoteOrDocRef.isNullOrBlank()
-                }.sortedWith(compareByDescending<DomainAutoBackupRun> { it.scheduleDay }.thenByDescending { it.createdAtEpochMs })
+                }.sortedWith(
+                    compareByDescending<DomainAutoBackupRun> { it.scheduleDay }
+                        .thenByDescending { it.createdAtEpochMs },
+                )
         if (verifiedOwned.size <= retentionCount) return emptyList()
         if (verifiedOwned.none { it.id == newestVerifiedId }) return emptyList()
         return verifiedOwned.drop(retentionCount).filter { it.id != newestVerifiedId }

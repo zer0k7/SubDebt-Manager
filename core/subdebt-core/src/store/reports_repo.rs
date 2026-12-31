@@ -35,11 +35,28 @@ impl LedgerStore {
             .collect();
         let raw = load_events_internal(&self.conn, Some(&currency), None, &acc_names)?;
 
-        let mut opening_balance = crate::legacy_adapter::opening_offset(
-            &self.conn,
-            &currency,
-            req.account_id.as_deref(),
-        )?;
+        let cat_filter = req
+            .category
+            .as_deref()
+            .map(|s| s.trim().to_lowercase())
+            .filter(|s| !s.is_empty());
+        let search_filter = req
+            .search
+            .as_deref()
+            .map(|s| s.trim().to_lowercase())
+            .filter(|s| !s.is_empty());
+        let has_content_filter =
+            req.kind_filter.is_some() || cat_filter.is_some() || search_filter.is_some();
+
+        let mut opening_balance = if has_content_filter {
+            0i64
+        } else {
+            crate::legacy_adapter::opening_offset(
+                &self.conn,
+                &currency,
+                req.account_id.as_deref(),
+            )?
+        };
         let mut closing_balance = opening_balance;
         let mut gross_expense = 0i64;
         let mut refunds = 0i64;
@@ -51,17 +68,6 @@ impl LedgerStore {
         let mut filtered: Vec<FinancialEventView> = Vec::new();
         let mut cat_map: BTreeMap<String, (i64, i64, u32)> = BTreeMap::new();
         let mut day_map: BTreeMap<String, DailySeriesPoint> = BTreeMap::new();
-
-        let cat_filter = req
-            .category
-            .as_deref()
-            .map(|s| s.trim().to_lowercase())
-            .filter(|s| !s.is_empty());
-        let search_filter = req
-            .search
-            .as_deref()
-            .map(|s| s.trim().to_lowercase())
-            .filter(|s| !s.is_empty());
 
         for mut ev in raw {
             if let Some(account) = req.account_id.as_deref() {
@@ -84,14 +90,16 @@ impl LedgerStore {
                 ev.account_delta_minor.unwrap_or(0)
             };
             if !ev.is_reversed && ev.effective_date < from {
-                opening_balance = checked_add(opening_balance, delta)?;
-                closing_balance = checked_add(closing_balance, delta)?;
+                if !has_content_filter {
+                    opening_balance = checked_add(opening_balance, delta)?;
+                    closing_balance = checked_add(closing_balance, delta)?;
+                }
                 continue;
             }
             if ev.effective_date > to {
                 continue;
             }
-            if !ev.is_reversed {
+            if !has_content_filter && !ev.is_reversed {
                 closing_balance = checked_add(closing_balance, delta)?;
             }
             if req.kind_filter.is_some_and(|kind| kind != ev.kind) {
@@ -137,6 +145,7 @@ impl LedgerStore {
                 }
             }
             if !ev.is_reversed {
+                let mut filtered_delta = delta;
                 let dp = day_map
                     .entry(ev.effective_date.clone())
                     .or_insert(DailySeriesPoint {
@@ -150,6 +159,7 @@ impl LedgerStore {
                     });
                 match ev.kind {
                     FinancialEventKind::Expense | FinancialEventKind::SharedBill => {
+                        let mut matched_outflow = 0i64;
                         for sp in ev.splits.iter().filter(|s| s.is_user_share) {
                             if let Some(ref cf) = cat_filter {
                                 if sp.category.to_lowercase() != *cf {
@@ -157,15 +167,20 @@ impl LedgerStore {
                                 }
                             }
                             gross_expense = checked_add(gross_expense, sp.amount_minor)?;
+                            matched_outflow = checked_add(matched_outflow, sp.amount_minor)?;
                             dp.gross_expense_minor =
                                 checked_add(dp.gross_expense_minor, sp.amount_minor)?;
                             let ce = cat_map.entry(sp.category.clone()).or_insert((0, 0, 0));
                             ce.0 = checked_add(ce.0, sp.amount_minor)?;
                             ce.2 += 1;
                         }
+                        if cat_filter.is_some() {
+                            filtered_delta = -matched_outflow;
+                        }
                         dp.expense_count += 1;
                     }
                     FinancialEventKind::Refund => {
+                        let mut matched_refund = 0i64;
                         for sp in ev.splits.iter().filter(|s| s.is_user_share) {
                             if let Some(ref cf) = cat_filter {
                                 if sp.category.to_lowercase() != *cf {
@@ -173,9 +188,13 @@ impl LedgerStore {
                                 }
                             }
                             refunds = checked_add(refunds, sp.amount_minor)?;
+                            matched_refund = checked_add(matched_refund, sp.amount_minor)?;
                             dp.refund_minor = checked_add(dp.refund_minor, sp.amount_minor)?;
                             let ce = cat_map.entry(sp.category.clone()).or_insert((0, 0, 0));
                             ce.1 = checked_add(ce.1, sp.amount_minor)?;
+                        }
+                        if cat_filter.is_some() {
+                            filtered_delta = matched_refund;
                         }
                     }
                     FinancialEventKind::Income => {
@@ -195,6 +214,9 @@ impl LedgerStore {
                         recv_change = checked_add(recv_change, -delta)?;
                     }
                     FinancialEventKind::OpeningBalance => {}
+                }
+                if has_content_filter {
+                    closing_balance = checked_add(closing_balance, filtered_delta)?;
                 }
                 dp.net_spent_minor = checked_sub(dp.gross_expense_minor, dp.refund_minor)?;
             }

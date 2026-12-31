@@ -1,7 +1,9 @@
 package com.subdebt.nativeapp.ui.screens
 
 import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -19,6 +21,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -33,6 +40,9 @@ import com.subdebt.nativeapp.ui.components.SubDebtTextField
 import com.subdebt.nativeapp.ui.theme.SubDebtThemeDefaults
 import com.subdebt.nativeapp.ui.theme.SubDebtType
 import com.subdebt.nativeapp.ui.util.DisplayFormatters
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun EventDetailSheet(
@@ -52,14 +62,33 @@ fun EventDetailSheet(
     val palette = SubDebtThemeDefaults.palette
     val metrics = SubDebtThemeDefaults.metrics
     val context = LocalContext.current
+    val ioScope = rememberCoroutineScope()
+    var receiptError by remember(ev.id) { mutableStateOf<String?>(null) }
+
+    val attachUri: (Uri) -> Unit = { uri ->
+        receiptError = null
+        ioScope.launch {
+            val result =
+                withContext(Dispatchers.IO) {
+                    ReceiptStorageHelper.copyFromPickerUri(context.applicationContext, uri, "Receipt_${ev.effectiveDate}")
+                }
+            result
+                .onSuccess { stored ->
+                    onAttachReceipt(ev.id, stored.relativePath, stored.mimeType, stored.byteSize, stored.displayName)
+                }.onFailure { err ->
+                    receiptError = err.message ?: "Could not attach receipt."
+                }
+        }
+    }
+
+    val photoPicker =
+        rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+            if (uri != null) attachUri(uri)
+        }
 
     val picker =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri != null) {
-                ReceiptStorageHelper.copyFromPickerUri(context, uri, "Receipt_${ev.effectiveDate}").onSuccess { stored ->
-                    onAttachReceipt(ev.id, stored.relativePath, stored.mimeType, stored.byteSize, stored.displayName)
-                }
-            }
+            if (uri != null) attachUri(uri)
         }
 
     if (state.showConfirmReverse) {
@@ -154,21 +183,45 @@ fun EventDetailSheet(
             }
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SubDebtButton("Attach receipt", {
-                picker.launch(arrayOf("image/*", "application/pdf"))
-            }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.weight(1f))
-            SubDebtButton("Share summary", {
-                val summary = "SubDebt record (self-recorded): ${ev.kind.label} ${DisplayFormatters.formatMinorDisplay(
-                    ev.grossAmountMinor,
-                    ev.currency,
-                )} on ${ev.effectiveDate}"
+            SubDebtButton(
+                text = "Pick photo",
+                onClick = {
+                    photoPicker.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                    )
+                },
+                variant = SubDebtButtonVariant.SECONDARY,
+                modifier = Modifier.weight(1f),
+            )
+            SubDebtButton(
+                text = "Attach file",
+                onClick = { picker.launch(arrayOf("image/*", "application/pdf")) },
+                variant = SubDebtButtonVariant.SECONDARY,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        SubDebtButton(
+            text = "Share summary",
+            onClick = {
+                val summary =
+                    "SubDebt record (self-recorded): ${ev.kind.label} ${DisplayFormatters.formatMinorDisplay(
+                        ev.grossAmountMinor,
+                        ev.currency,
+                    )} on ${ev.effectiveDate}"
                 val send =
                     Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
                         putExtra(Intent.EXTRA_TEXT, summary)
                     }
                 context.startActivity(Intent.createChooser(send, "Share receipt summary"))
-            }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.weight(1f))
+            },
+            variant = SubDebtButtonVariant.SECONDARY,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        receiptError?.let { msg ->
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(msg, style = MaterialTheme.typography.bodySmall, color = palette.payable)
         }
 
         state.errorMessage?.takeIf { it.isNotBlank() }?.let {

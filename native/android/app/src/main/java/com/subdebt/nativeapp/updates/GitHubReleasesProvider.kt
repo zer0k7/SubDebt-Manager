@@ -143,7 +143,7 @@ class GitHubReleasesProvider(
                 return GitHubCheckOutcome.Failure("Latest entry is a draft or prerelease.")
             }
             val tag = obj.optString("tag_name")
-            if (UpdateVersionPolicy.parseStrictSemVer(tag) == null) {
+            if (UpdateVersionPolicy.parseSemVer(tag) == null) {
                 return GitHubCheckOutcome.Failure("Release tag is not valid SemVer.")
             }
             val htmlUrl =

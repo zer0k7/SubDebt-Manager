@@ -70,23 +70,29 @@ object BackupScheduler {
         alreadyVerifiedToday: Boolean = false,
     ) {
         val wm = WorkManager.getInstance(context)
-        if (prefs.driveAutoFrequency == DriveAutoFrequency.OFF || prefs.driveAccountEmail.isNullOrBlank() || prefs.driveNeedsReconnect) {
+        val noDriveTarget =
+            prefs.driveAutoFrequency == DriveAutoFrequency.OFF ||
+                prefs.driveAccountEmail.isNullOrBlank() ||
+                prefs.driveNeedsReconnect
+        if (noDriveTarget) {
             wm.cancelUniqueWork(UNIQUE_DRIVE_AUTO)
             return
         }
-        val delayMs =
+        val intervalDays =
             when (prefs.driveAutoFrequency) {
-                DriveAutoFrequency.DAILY ->
-                    BackupSchedulePolicy.nextTriggerDelayMs(
-                        System.currentTimeMillis(),
-                        prefs.driveHour,
-                        prefs.driveMinute,
-                        alreadyVerifiedToday = alreadyVerifiedToday,
-                    )
-                DriveAutoFrequency.WEEKLY -> TimeUnit.DAYS.toMillis(7)
-                DriveAutoFrequency.MONTHLY -> TimeUnit.DAYS.toMillis(30)
+                DriveAutoFrequency.DAILY -> 1
+                DriveAutoFrequency.WEEKLY -> 7
+                DriveAutoFrequency.MONTHLY -> 30
                 DriveAutoFrequency.OFF -> return
             }
+        val delayMs =
+            BackupSchedulePolicy.nextScheduledTriggerDelayMs(
+                nowEpochMs = System.currentTimeMillis(),
+                preferredHour = prefs.driveHour,
+                preferredMinute = prefs.driveMinute,
+                intervalDays = intervalDays,
+                alreadyVerifiedToday = alreadyVerifiedToday,
+            )
         val constraints =
             Constraints
                 .Builder()

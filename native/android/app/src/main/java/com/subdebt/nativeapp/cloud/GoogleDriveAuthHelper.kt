@@ -7,9 +7,24 @@ import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+
+data class DriveAccountInfo(
+    val email: String?,
+    val displayName: String?,
+    val permissionId: String?,
+) {
+    fun stableIdentifier(): String? =
+        email?.trim()?.lowercase()?.takeIf { it.isNotBlank() }
+            ?: permissionId?.trim()?.takeIf { it.isNotBlank() }?.let { "drive-id-$it" }
+}
 
 sealed class DriveAuthOutcome {
     data class Authorized(
@@ -51,7 +66,11 @@ object GoogleDriveAuthHelper {
             val msg = err.message ?: "Google authorization failed."
             val configIssue = msg.contains("10") || msg.contains("DEVELOPER_ERROR") || msg.contains("not registered")
             DriveAuthOutcome.Failed(
-                if (configIssue) "This build's package and signing fingerprint are not registered in Google Cloud yet." else msg,
+                if (configIssue) {
+                    "This build's package and signing fingerprint are not registered in Google Cloud yet."
+                } else {
+                    msg
+                },
                 isConfigurationMissing = configIssue,
             )
         }
@@ -80,6 +99,37 @@ object GoogleDriveAuthHelper {
             DriveAuthOutcome.Failed(err.message ?: "Could not complete Google authorization.")
         }
     }
+
+    suspend fun fetchAccountInfo(accessToken: String): DriveAccountInfo? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val endpoint =
+                    "https://www.googleapis.com/drive/v3/about" +
+                        "?fields=user(emailAddress,displayName,permissionId)"
+                val url = URL(endpoint)
+                val conn =
+                    (url.openConnection() as HttpURLConnection).apply {
+                        requestMethod = "GET"
+                        connectTimeout = 10_000
+                        readTimeout = 10_000
+                        setRequestProperty("Authorization", "Bearer $accessToken")
+                    }
+                try {
+                    if (conn.responseCode !in 200..299) return@runCatching null
+                    val body =
+                        conn.inputStream?.use { it.readBytes().toString(Charsets.UTF_8) }
+                            ?: return@runCatching null
+                    val user = JSONObject(body).optJSONObject("user") ?: return@runCatching null
+                    DriveAccountInfo(
+                        email = user.optString("emailAddress").takeIf { it.isNotBlank() },
+                        displayName = user.optString("displayName").takeIf { it.isNotBlank() },
+                        permissionId = user.optString("permissionId").takeIf { it.isNotBlank() },
+                    )
+                } finally {
+                    conn.disconnect()
+                }
+            }.getOrNull()
+        }
 
     private suspend fun awaitAuthorization(
         context: Context,

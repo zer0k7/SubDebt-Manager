@@ -74,7 +74,9 @@ class BackupController(
         scope.launch {
             securityRepo.listBackupSnapshots().onSuccess { list -> _state.update { it.copy(snapshots = list) } }
             securityRepo.listAutoBackupRuns("folder").onSuccess { list -> _state.update { it.copy(folderRuns = list) } }
-            securityRepo.listAutoBackupRuns("google_drive").onSuccess { list -> _state.update { it.copy(driveRuns = list) } }
+            securityRepo
+                .listAutoBackupRuns("google_drive")
+                .onSuccess { list -> _state.update { it.copy(driveRuns = list) } }
         }
     }
 
@@ -102,7 +104,9 @@ class BackupController(
         }
         scope.launch {
             runCatching {
-                withContext(Dispatchers.Default) { PortableRecoveryArchive.createRecoverySetup(passphrase, nowProvider()) }
+                withContext(Dispatchers.Default) {
+                    PortableRecoveryArchive.createRecoverySetup(passphrase, nowProvider())
+                }
             }.onSuccess { setup ->
                 prefsStore?.saveRecoverySetup(setup)
                 val updated =
@@ -160,8 +164,7 @@ class BackupController(
                     it.copy(
                         prefs = updated,
                         overallStatus =
-                            "Recovery passphrase updated (v${rotated.protectionVersion}). " +
-                                "Next Drive run will upload a fresh copy.",
+                            "Recovery passphrase updated. Next Drive run will upload a fresh copy.",
                         errorMessage = null,
                     )
                 }
@@ -186,7 +189,13 @@ class BackupController(
                         folderDisplayName = displayName,
                         folderProviderLabel = providerLabel,
                     )
-            _state.update { it.copy(prefs = updated, overallStatus = "Backup folder selected: $displayName", errorMessage = null) }
+            _state.update {
+                it.copy(
+                    prefs = updated,
+                    overallStatus = "Backup folder selected: $displayName",
+                    errorMessage = null,
+                )
+            }
             onScheduled(updated)
         }
     }
@@ -215,15 +224,34 @@ class BackupController(
         }
     }
 
+    fun onFolderSelectionFailed(message: String) {
+        _state.update { it.copy(overallStatus = null, errorMessage = message) }
+    }
+
     fun onDriveAuthorized(
         token: String,
-        email: String?,
+        accountIdentifier: String?,
         onRefreshNeeded: (BackupAndLockPreferences) -> Unit,
     ) {
+        val resolvedId = accountIdentifier?.trim()?.takeIf { it.isNotBlank() }
+        if (resolvedId == null || resolvedId.equals("Google account", ignoreCase = true)) {
+            _state.update {
+                it.copy(
+                    driveAccessToken = null,
+                    driveBusy = false,
+                    overallStatus = null,
+                    errorMessage =
+                        "Could not verify which Google account was selected. " +
+                            "Check your internet connection and reconnect Google Drive.",
+                )
+            }
+            return
+        }
         scope.launch {
-            val resolvedEmail = email?.takeIf { it.isNotBlank() } ?: "Google account"
-            prefsStore?.setDriveAccount(resolvedEmail)
-            val updated = prefsStore?.snapshot() ?: _state.value.prefs.copy(driveAccountEmail = resolvedEmail, driveNeedsReconnect = false)
+            prefsStore?.setDriveAccount(resolvedId)
+            val updated =
+                prefsStore?.snapshot()
+                    ?: _state.value.prefs.copy(driveAccountEmail = resolvedId, driveNeedsReconnect = false)
             _state.update {
                 it.copy(
                     driveAccessToken = token,
@@ -277,14 +305,26 @@ class BackupController(
                     return
                 }
         scope.launch {
-            _state.update { it.copy(driveBusy = true, overallStatus = BackupStepStatus.CHECKING_COPY.label, errorMessage = null) }
-            GoogleDriveAppDataProvider(oauthRegistered = true, tokenProvider = { token }).downloadSnapshot(snapshotId).fold(
-                onSuccess = { bytes ->
-                    _state.update { it.copy(driveBusy = false) }
-                    stageRestoreArchiveBytes(bytes)
-                },
-                onFailure = { err -> _state.update { it.copy(driveBusy = false, errorMessage = err.message ?: "Download failed.") } },
-            )
+            _state.update {
+                it.copy(
+                    driveBusy = true,
+                    overallStatus = BackupStepStatus.CHECKING_COPY.label,
+                    errorMessage = null,
+                )
+            }
+            GoogleDriveAppDataProvider(oauthRegistered = true, tokenProvider = { token })
+                .downloadSnapshot(snapshotId)
+                .fold(
+                    onSuccess = { bytes ->
+                        _state.update { it.copy(driveBusy = false) }
+                        stageRestoreArchiveBytes(bytes)
+                    },
+                    onFailure = { err ->
+                        _state.update {
+                            it.copy(driveBusy = false, errorMessage = err.message ?: "Download failed.")
+                        }
+                    },
+                )
         }
     }
 

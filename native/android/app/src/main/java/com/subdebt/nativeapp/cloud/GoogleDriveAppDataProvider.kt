@@ -25,7 +25,8 @@ data class DriveHttpResponse(
     val body: ByteArray,
     val headers: Map<String, String> = emptyMap(),
 ) {
-    fun headerIgnoreCase(name: String): String? = headers.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
+    fun headerIgnoreCase(name: String): String? =
+        headers.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
 }
 
 class UrlConnectionDriveTransport : DriveHttpTransport {
@@ -73,7 +74,7 @@ class GoogleDriveAppDataProvider(
     override val capability: CloudProviderCapability =
         CloudProviderCapability(
             providerId = "google_drive",
-            displayName = "Google Drive (appDataFolder)",
+            displayName = "Google Drive (private app storage)",
             isConfigured = oauthRegistered,
             unavailableReason =
                 if (!oauthRegistered) {
@@ -127,7 +128,8 @@ class GoogleDriveAppDataProvider(
         val payload =
             ByteArrayOutputStream()
                 .apply {
-                    write("--$boundary\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n$metadata\r\n".toByteArray(Charsets.UTF_8))
+                    val metaPart = "--$boundary\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n$metadata\r\n"
+                    write(metaPart.toByteArray(Charsets.UTF_8))
                     write("--$boundary\r\nContent-Type: application/octet-stream\r\n\r\n".toByteArray(Charsets.UTF_8))
                     write(encryptedBytes)
                     write("\r\n--$boundary--\r\n".toByteArray(Charsets.UTF_8))
@@ -238,7 +240,8 @@ class GoogleDriveAppDataProvider(
                     headers = mapOf("Authorization" to "Bearer $token"),
                 )
             ensureSuccess(readBack)
-            if (readBack.body.size != expectedBytes.size || !sha256Hex(readBack.body).equals(expectedHex, ignoreCase = true)) {
+            val hashMatches = sha256Hex(readBack.body).equals(expectedHex, ignoreCase = true)
+            if (readBack.body.size != expectedBytes.size || !hashMatches) {
                 throw DriveRetryableException("Independent read-back verification failed.")
             }
         }
@@ -401,7 +404,8 @@ class GoogleDriveAppDataProvider(
         return (endInclusive + 1).coerceAtLeast(0)
     }
 
-    private suspend fun requireToken(): String = tokenProvider() ?: throw DriveAuthRequiredException("Reconnect Google Drive to continue.")
+    private suspend fun requireToken(): String =
+        tokenProvider() ?: throw DriveAuthRequiredException("Reconnect Google Drive to continue.")
 
     private fun ensureSuccess(resp: DriveHttpResponse) = DriveErrorParser.ensureSuccess(resp)
 

@@ -9,6 +9,7 @@ import androidx.work.WorkerParameters
 import com.subdebt.nativeapp.SubDebtApplication
 import com.subdebt.nativeapp.data.DomainAutoBackupRun
 import java.io.File
+import java.security.MessageDigest
 import java.util.UUID
 
 class DailyFolderBackupWorker(
@@ -102,7 +103,12 @@ class DailyFolderBackupWorker(
                     )
             ) {
                 is PortableBuildResult.SetupRequired -> {
-                    app.backupPreferencesStore.recordFolderOutcome(BackupStepStatus.FINISH_SETUP.label, res.reason, null, nowMs)
+                    app.backupPreferencesStore.recordFolderOutcome(
+                        BackupStepStatus.FINISH_SETUP.label,
+                        res.reason,
+                        null,
+                        nowMs,
+                    )
                     return Result.failure()
                 }
                 is PortableBuildResult.Ready -> res
@@ -154,19 +160,29 @@ class DailyFolderBackupWorker(
             }.isSuccess
         if (!writtenOk) {
             runCatching { targetDoc.delete() }
-            app.backupPreferencesStore.recordFolderOutcome(BackupStepStatus.FAILED.label, "Write interrupted or storage full.", null, nowMs)
+            app.backupPreferencesStore.recordFolderOutcome(
+                BackupStepStatus.FAILED.label,
+                "Write interrupted or storage full.",
+                null,
+                nowMs,
+            )
             return Result.retry()
         }
 
         app.backupPreferencesStore.recordFolderOutcome(BackupStepStatus.CHECKING_COPY.label, null, fileName, nowMs)
+        val expectedSha256 = sha256Hex(built.archiveBytes)
         val verified =
             runCatching {
-                val readBack = applicationContext.contentResolver.openInputStream(targetDoc.uri)?.use { it.readBytes() }
-                readBack != null && readBack.size == built.archiveBytes.size && PortableRecoveryArchive.isSdarV2Archive(readBack)
+                verifyWrittenCopy(targetDoc.uri, built.archiveBytes.size.toLong(), expectedSha256)
             }.getOrDefault(false)
         if (!verified) {
             runCatching { targetDoc.delete() }
-            app.backupPreferencesStore.recordFolderOutcome(BackupStepStatus.FAILED.label, "Read-back verification failed.", null, nowMs)
+            app.backupPreferencesStore.recordFolderOutcome(
+                BackupStepStatus.FAILED.label,
+                "Read-back verification failed.",
+                null,
+                nowMs,
+            )
             return Result.retry()
         }
 
@@ -197,7 +213,9 @@ class DailyFolderBackupWorker(
 
         if (!built.isPartialWallet) {
             val updatedRuns = app.securityRepository.listAutoBackupRunsForDestination(destId).getOrDefault(emptyList())
-            BackupSchedulePolicy.selectRunsToPrune(updatedRuns, destId, prefs.folderRetentionCount, runId).forEach { oldRun ->
+            BackupSchedulePolicy
+                .selectRunsToPrune(updatedRuns, destId, prefs.folderRetentionCount, runId)
+                .forEach { oldRun ->
                 val oldUri = oldRun.remoteOrDocRef?.let { runCatching { Uri.parse(it) }.getOrNull() }
                 if (oldUri != null) {
                     val doc = DocumentFile.fromSingleUri(applicationContext, oldUri)
@@ -207,13 +225,51 @@ class DailyFolderBackupWorker(
             }
         }
 
-        val statusLabel = if (built.isPartialWallet) BackupStepStatus.PARTIAL.label else BackupStepStatus.RECOVERABLE.label
+        val statusLabel =
+            if (built.isPartialWallet) {
+                BackupStepStatus.PARTIAL.label
+            } else {
+                BackupStepStatus.RECOVERABLE.label
+            }
         app.backupPreferencesStore.recordFolderOutcome(statusLabel, built.statusNote, fileName, nowMs)
         if (prefs.folderDailyEnabled) {
             BackupScheduler.scheduleDailyFolder(applicationContext, prefs, alreadyVerifiedToday = true)
         }
         return Result.success()
     }
+
+    private fun verifyWrittenCopy(
+        uri: Uri,
+        expectedSize: Long,
+        expectedSha256: String,
+    ): Boolean {
+        val stream = applicationContext.contentResolver.openInputStream(uri) ?: return false
+        val digest = MessageDigest.getInstance("SHA-256")
+        val header = ByteArray(16)
+        var headerFilled = 0
+        var totalBytes = 0L
+        val buffer = ByteArray(32_768)
+        stream.use { input ->
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                if (headerFilled < header.size) {
+                    val copyCount = minOf(read, header.size - headerFilled)
+                    System.arraycopy(buffer, 0, header, headerFilled, copyCount)
+                    headerFilled += copyCount
+                }
+                digest.update(buffer, 0, read)
+                totalBytes += read
+            }
+        }
+        if (totalBytes != expectedSize) return false
+        if (!PortableRecoveryArchive.isSdarV2Archive(header.copyOf(headerFilled))) return false
+        val actualSha256 = digest.digest().joinToString("") { "%02x".format(it) }
+        return actualSha256.equals(expectedSha256, ignoreCase = true)
+    }
+
+    private fun sha256Hex(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
     companion object {
         const val DEST_FOLDER = "folder"

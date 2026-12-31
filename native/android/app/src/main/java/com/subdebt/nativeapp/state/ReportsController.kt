@@ -7,10 +7,12 @@ import com.subdebt.nativeapp.data.DomainReportRequest
 import com.subdebt.nativeapp.data.LedgerRepository
 import com.subdebt.nativeapp.data.OperationIds
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
@@ -26,6 +28,7 @@ class ReportsController(
 ) {
     private var diaryJob: Job? = null
     private var reportJob: Job? = null
+    private var pendingCsvForSave: String? = null
 
     fun ensureLiveToday() {
         val today = todayProvider()
@@ -390,6 +393,15 @@ class ReportsController(
         }
     }
 
+    fun consumeCsvForSave(): String? {
+        val csv = uiState.value.reports.lastCsvOutput ?: return null
+        pendingCsvForSave = csv
+        uiState.update { it.copy(reports = it.reports.copy(lastCsvOutput = null)) }
+        return csv
+    }
+
+    fun takePendingCsvForSave(): String? = pendingCsvForSave.also { pendingCsvForSave = null }
+
     fun importCsvLines(
         accountId: String,
         sourceName: String,
@@ -447,9 +459,21 @@ class ReportsController(
     fun removeReceipt(
         attachmentId: String,
         eventId: String,
+        onDeleteLocalFile: ((String) -> Unit)? = null,
     ) {
+        val relativePath =
+            uiState.value.receipts.attachments
+                .firstOrNull { it.id == attachmentId }
+                ?.relativePath
         scope.launch {
-            repository.deleteReceiptAttachment(attachmentId).onSuccess { loadReceiptsForEvent(eventId) }
+            repository.deleteReceiptAttachment(attachmentId).onSuccess {
+                if (!relativePath.isNullOrBlank() && onDeleteLocalFile != null) {
+                    withContext(Dispatchers.IO) {
+                        onDeleteLocalFile(relativePath)
+                    }
+                }
+                loadReceiptsForEvent(eventId)
+            }
         }
     }
 }

@@ -4,9 +4,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import com.subdebt.nativeapp.data.AppPreferences
 import com.subdebt.nativeapp.export.PdfReportGenerator
+import com.subdebt.nativeapp.export.ReceiptStorageHelper
 import com.subdebt.nativeapp.state.AppDestination
 import com.subdebt.nativeapp.state.AppShellViewModel
 import com.subdebt.nativeapp.state.RootUiState
@@ -26,6 +28,9 @@ import com.subdebt.nativeapp.ui.screens.RefundSheet
 import com.subdebt.nativeapp.ui.screens.RemindersSettingsSheet
 import com.subdebt.nativeapp.ui.screens.ReportsExportSheet
 import com.subdebt.nativeapp.ui.screens.ToolsSheet
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun AppSheetsHost(
@@ -35,29 +40,61 @@ internal fun AppSheetsHost(
     onOpenAboutUpdates: () -> Unit,
 ) {
     val context = LocalContext.current
+    val ioScope = rememberCoroutineScope()
     val pdfLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
             val snap = state.reports.preview ?: return@rememberLauncherForActivityResult
+            val mask = state.reports.includeMasked
             if (uri != null) {
-                runCatching {
-                    context.contentResolver.openOutputStream(uri)?.use { out ->
-                        PdfReportGenerator.writeReportPdf(snap, state.reports.includeMasked, out)
-                    }
-                }.onSuccess {
-                    viewModel.reports.onReportsChanged { it.copy(statusMessage = "PDF statement saved.") }
-                }.onFailure {
-                    viewModel.reports.onReportsChanged { it.copy(errorMessage = "Could not save PDF.") }
+                viewModel.reports.onReportsChanged { it.copy(isBusy = true, errorMessage = null) }
+                ioScope.launch {
+                    val result =
+                        withContext(Dispatchers.IO) {
+                            runCatching {
+                                val out =
+                                    context.contentResolver.openOutputStream(uri)
+                                        ?: error("Could not open selected location.")
+                                out.use { PdfReportGenerator.writeReportPdf(snap, mask, it) }
+                            }
+                        }
+                    result
+                        .onSuccess {
+                            viewModel.reports.onReportsChanged {
+                                it.copy(isBusy = false, statusMessage = "PDF statement saved.")
+                            }
+                        }.onFailure {
+                            viewModel.reports.onReportsChanged {
+                                it.copy(isBusy = false, errorMessage = "Could not save PDF.")
+                            }
+                        }
                 }
             }
         }
     val csvLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
-            val csv = state.reports.lastCsvOutput ?: return@rememberLauncherForActivityResult
+            val csv = viewModel.reports.takePendingCsvForSave() ?: return@rememberLauncherForActivityResult
             if (uri != null) {
-                runCatching {
-                    context.contentResolver.openOutputStream(uri)?.use { it.write(csv.toByteArray(Charsets.UTF_8)) }
-                }.onSuccess {
-                    viewModel.reports.onReportsChanged { it.copy(statusMessage = "CSV file saved.") }
+                viewModel.reports.onReportsChanged { it.copy(isBusy = true, errorMessage = null) }
+                ioScope.launch {
+                    val result =
+                        withContext(Dispatchers.IO) {
+                            runCatching {
+                                val out =
+                                    context.contentResolver.openOutputStream(uri)
+                                        ?: error("Could not open selected location.")
+                                out.use { it.write(csv.toByteArray(Charsets.UTF_8)) }
+                            }
+                        }
+                    result
+                        .onSuccess {
+                            viewModel.reports.onReportsChanged {
+                                it.copy(isBusy = false, statusMessage = "CSV file saved.")
+                            }
+                        }.onFailure {
+                            viewModel.reports.onReportsChanged {
+                                it.copy(isBusy = false, errorMessage = "Could not save CSV file.")
+                            }
+                        }
                 }
             }
         }
@@ -67,7 +104,10 @@ internal fun AppSheetsHost(
     }
     LaunchedEffect(state.reports.lastCsvOutput) {
         if (!state.reports.lastCsvOutput.isNullOrBlank()) {
-            csvLauncher.launch("subdebt-statement-${state.reports.dateFrom}.csv")
+            val filename = "subdebt-statement-${state.reports.dateFrom}.csv"
+            if (viewModel.reports.consumeCsvForSave() != null) {
+                csvLauncher.launch(filename)
+            }
         }
     }
 
@@ -138,7 +178,11 @@ internal fun AppSheetsHost(
         state.eventDetail,
         state.receipts.attachments.filter { it.eventId == state.eventDetail.event?.id },
         viewModel.reports::attachReceiptMetadata,
-        viewModel.reports::removeReceipt,
+        { attachmentId, eventId ->
+            viewModel.reports.removeReceipt(attachmentId, eventId) { relativePath ->
+                ReceiptStorageHelper.deleteFile(context.applicationContext, relativePath)
+            }
+        },
         {
             state.eventDetail.event?.let(viewModel.money::openRefundSheet)
         },

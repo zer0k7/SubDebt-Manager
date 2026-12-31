@@ -191,7 +191,10 @@ fn plan(m: &mut Import<'_, '_>, r: &Value) -> Result<()> {
     if amount <= 0 || share < 0 || share > amount {
         return Err(invalid("invalid_plan_amount"));
     }
-    let status = if r["isCompleted"] == true || r["status"] == "expired" {
+    let status = if r["isCompleted"] == true
+        || r["status"] == "expired"
+        || r["status"] == "cancelled"
+    {
         "ended"
     } else if r["isActive"] == false || r["status"] == "paused" {
         "paused"

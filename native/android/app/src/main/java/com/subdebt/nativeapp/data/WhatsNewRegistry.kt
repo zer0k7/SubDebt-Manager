@@ -14,10 +14,10 @@ object WhatsNewRegistry {
                 versionName = "0.2.0-phase2",
                 highlights =
                     listOf(
-                        "Offline INR ledger powered by Rust SQLite (schema v7) with exact integer math.",
-                        "Portable SDAR v2 encrypted recovery across Google Drive, daily 10 PM folder backups, and manual exports.",
-                        "Local encrypted safety snapshots with SHA-256 verification and pre-restore rollback protection.",
-                        "Official @subdebtapp Telegram release channel, offline brand catalog, and adaptive Liquid Glass navigation.",
+                        "Fast offline ledger with exact currency math and multi-currency tools.",
+                        "Portable encrypted backups across Google Drive, daily folder saves, and manual files.",
+                        "Automatic safety snapshots with integrity checks and rollback protection before restore.",
+                        "Official @subdebtapp Telegram release channel, offline brand icons, and adaptive glass UI.",
                     ),
             ),
         )

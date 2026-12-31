@@ -44,17 +44,16 @@ internal fun RecoverySetupCard(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .background(
-                    palette.surface,
-                    shape,
-                ).border(BorderStroke(1.dp, if (prefs.isRecoveryReady) palette.divider else palette.payable), shape)
+                .background(palette.surface, shape)
+                .border(BorderStroke(1.dp, if (prefs.isRecoveryReady) palette.divider else palette.payable), shape)
                 .padding(metrics.cardPadding),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (!prefs.isRecoveryReady) {
             Text("Finish backup setup", style = MaterialTheme.typography.titleMedium, color = palette.payable)
             Text(
-                "Set a recovery passphrase once so automatic Drive and folder backups can be restored if this phone is lost. SubDebt never stores this passphrase. If lost, archives cannot be decrypted.",
+                "Set a recovery passphrase once so automatic Drive and folder backups can be restored " +
+                    "on a new phone. SubDebt never stores this passphrase. If lost, backups cannot be unlocked.",
                 style = MaterialTheme.typography.labelSmall,
                 color = palette.textSecondary,
             )
@@ -64,7 +63,12 @@ internal fun RecoverySetupCard(
                 "Recovery passphrase (8+ chars)",
                 visualTransformation = PasswordVisualTransformation(),
             )
-            SubDebtTextField(confirmPass, { confirmPass = it }, "Confirm passphrase", visualTransformation = PasswordVisualTransformation())
+            SubDebtTextField(
+                confirmPass,
+                { confirmPass = it },
+                "Confirm passphrase",
+                visualTransformation = PasswordVisualTransformation(),
+            )
             SubDebtButton("Save recovery key", {
                 onSetupRecovery(newPass, confirmPass)
                 newPass = ""
@@ -73,15 +77,15 @@ internal fun RecoverySetupCard(
         } else {
             Text("Recoverable on another phone", style = MaterialTheme.typography.titleMedium, color = palette.accent)
             Text(
-                "Protection: SDAR v2 (v${prefs.recoveryProtectionVersion}). Automatic backups use an encrypt-only public key so no passphrase is stored on disk.",
+                "Encrypted backups are locked for your passphrase only. Your passphrase is never saved on this device.",
                 style = MaterialTheme.typography.labelSmall,
                 color = palette.textSecondary,
             )
             val walletStatus =
                 when {
-                    prefs.walletBundleUpdatedEpochMs == null -> "Wallet backup bundle not prepared yet"
-                    prefs.isWalletBundleStale -> "Unlock to refresh wallet backup"
-                    else -> "Wallet bundle ready (${prefs.walletBundleItemCount} item(s))"
+                    prefs.walletBundleUpdatedEpochMs == null -> "Wallet backup copy not prepared yet"
+                    prefs.isWalletBundleStale -> "Unlock to refresh wallet backup copy"
+                    else -> "Wallet backup ready (${prefs.walletBundleItemCount} item(s))"
                 }
             Text(
                 walletStatus,
@@ -100,7 +104,12 @@ internal fun RecoverySetupCard(
                 }, variant = SubDebtButtonVariant.SECONDARY, modifier = Modifier.weight(1f))
             }
             if (showChange) {
-                SubDebtTextField(oldPass, { oldPass = it }, "Current passphrase", visualTransformation = PasswordVisualTransformation())
+                SubDebtTextField(
+                    oldPass,
+                    { oldPass = it },
+                    "Current passphrase",
+                    visualTransformation = PasswordVisualTransformation(),
+                )
                 SubDebtTextField(
                     newPass,
                     { newPass = it },

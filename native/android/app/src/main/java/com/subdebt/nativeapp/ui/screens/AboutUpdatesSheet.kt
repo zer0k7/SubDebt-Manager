@@ -42,6 +42,12 @@ import com.subdebt.nativeapp.updates.UpdateCheckState
 import com.subdebt.nativeapp.updates.UpdateSource
 import com.subdebt.nativeapp.updates.UpdateStatus
 import com.subdebt.nativeapp.updates.UpdateVersionPolicy
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private val LAST_CHECK_FORMATTER = DateTimeFormatter.ofPattern("d MMM yyyy, h:mm a", Locale.getDefault())
 
 @Composable
 fun AboutUpdatesSheet(
@@ -139,7 +145,11 @@ fun AboutUpdatesSheet(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text("Automatic foreground check (24h)", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
+            Text(
+                text = "Check automatically once a day",
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.textPrimary,
+            )
             Switch(checked = updateState.autoCheckEnabled, onCheckedChange = onToggleAutoCheck)
         }
         Text(
@@ -183,7 +193,7 @@ fun AboutUpdatesSheet(
 
         Spacer(modifier = Modifier.height(8.dp))
         SubDebtButton(
-            text = if (showDetails) "Hide technical details" else "Show technical details",
+            text = if (showDetails) "Hide app details" else "Show app details",
             onClick = { showDetails = !showDetails },
             variant = SubDebtButtonVariant.SECONDARY,
             modifier = Modifier.fillMaxWidth(),
@@ -192,10 +202,10 @@ fun AboutUpdatesSheet(
             Text(
                 text =
                     listOf(
-                        "Package: ${updateState.installedPackage}",
-                        "Version code: ${updateState.installedVersionCode}",
-                        "Distribution: ${updateState.distribution.label}",
-                        "Last successful check: ${updateState.lastSuccessEpochMs?.toString() ?: "Never"}",
+                        "App ID: ${updateState.installedPackage}",
+                        "Build number: ${updateState.installedVersionCode}",
+                        "Source: ${updateState.distribution.label}",
+                        "Last successful check: ${formatLastCheckEpochMs(updateState.lastSuccessEpochMs)}",
                     ).joinToString("\n"),
                 style = MaterialTheme.typography.labelSmall,
                 color = palette.textTertiary,
@@ -232,4 +242,14 @@ fun AboutUpdatesSheet(
         Spacer(modifier = Modifier.height(10.dp))
         SubDebtButton("Close", onDismiss, modifier = Modifier.fillMaxWidth())
     }
+}
+
+private fun formatLastCheckEpochMs(epochMs: Long?): String {
+    if (epochMs == null || epochMs <= 0L) return "Never"
+    return runCatching {
+        Instant
+            .ofEpochMilli(epochMs)
+            .atZone(ZoneId.systemDefault())
+            .format(LAST_CHECK_FORMATTER)
+    }.getOrDefault("Unavailable")
 }

@@ -1,19 +1,31 @@
 package com.subdebt.nativeapp.updates
 
 object DistributionPolicy {
+    private val SIDELOAD_INSTALLER_MARKERS =
+        listOf(
+            "packageinstaller",
+            "chrome",
+            "documentsui",
+            "files",
+            "telegram",
+        )
+
     fun detectDistribution(
         packageName: String,
         isDebugBuild: Boolean,
         installerPackage: String?,
-    ): UpdateDistribution =
-        when {
+    ): UpdateDistribution {
+        val normalizedInstaller = installerPackage?.trim()?.lowercase().orEmpty()
+        return when {
             packageName.endsWith(".preview") -> UpdateDistribution.PREVIEW
             isDebugBuild || packageName.endsWith(".phase1test") -> UpdateDistribution.TEST_DEBUG
-            installerPackage == "com.android.vending" -> UpdateDistribution.GOOGLE_PLAY
-            !installerPackage.isNullOrBlank() && installerPackage.contains("packageinstaller") -> UpdateDistribution.DIRECT_GITHUB
-            installerPackage == null -> UpdateDistribution.UNKNOWN
+            normalizedInstaller == "com.android.vending" -> UpdateDistribution.GOOGLE_PLAY
+            normalizedInstaller.isNotEmpty() &&
+                SIDELOAD_INSTALLER_MARKERS.any { normalizedInstaller.contains(it) } ->
+                UpdateDistribution.DIRECT_GITHUB
             else -> UpdateDistribution.UNKNOWN
         }
+    }
 
     fun eligibleSources(distribution: UpdateDistribution): List<UpdateSource> =
         when (distribution) {
