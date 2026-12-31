@@ -1,5 +1,6 @@
 package com.subdebt.nativeapp.ui.adaptive
 
+import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -52,6 +53,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -119,7 +121,13 @@ fun AdaptiveAppScaffold(
         val role = if (privateDock) GlassSurfaceRole.PRIVATE_SURFACE else GlassSurfaceRole.FLOATING_CONTROL
         val treatment = SubDebtThemeDefaults.resolveGlassTreatment(role, hasBackdropSource = !spec.useNavigationRail)
         val live = treatment == EffectiveGlassTreatment.LIVE_GLASS
-        val backdrop = if (live) rememberLayerBackdrop { drawContent() } else null
+        val supportsLiveLayer =
+            !spec.useNavigationRail &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                !SubDebtThemeDefaults.isLowRamDevice &&
+                LocalView.current.isHardwareAccelerated
+        val layerBackdrop = if (supportsLiveLayer) rememberLayerBackdrop { drawContent() } else null
+        val backdrop = if (live) layerBackdrop else null
         val narrowFallback = spec.useCompactMoreDock
 
         CompositionLocalProvider(LocalAdaptiveSpec provides spec) {
@@ -196,7 +204,7 @@ fun AdaptiveAppScaffold(
                 }
             } else {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    Box(modifier = Modifier.fillMaxSize().then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)) {
+                    Box(modifier = Modifier.fillMaxSize().then(if (layerBackdrop != null) Modifier.layerBackdrop(layerBackdrop) else Modifier)) {
                         AmbientBackdrop()
                         content(spec)
                     }

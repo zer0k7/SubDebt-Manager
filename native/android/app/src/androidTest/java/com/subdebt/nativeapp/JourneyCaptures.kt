@@ -252,6 +252,8 @@ internal class JourneyCaptures(
         rule.waitUntilDoesNotExist(hasText("Amount (INR)"), 5_000L)
         rule.onNodeWithContentDescription("Home", useUnmergedTree = true).performClick()
         await("Total balance")
+        android.os.SystemClock.sleep(600L)
+        rule.waitForIdle()
     }
 
     fun compareDock(mode: (GlassRenderMode) -> Unit) {
