@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { View, StyleSheet } from 'react-native';
 import { Tabs } from 'expo-router';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { FloatingNavBar, CenteredFAB } from '../../components/FloatingNavBar';
+import { FloatingNavBar } from '../../components/FloatingNavBar';
 import { QuickAddMenu } from '../../components/QuickAddMenu';
+import { NavBarScrollProvider } from '../../context/NavBarScrollContext';
 import { useTheme } from '../../hooks/useTheme';
 
 export default function TabsLayout() {
@@ -12,30 +12,27 @@ export default function TabsLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.background.primary }}>
-      <Tabs
-        initialRouteName="home"
-        screenOptions={{ headerShown: false, lazy: false }}
-        tabBar={(props) => (
-          <FloatingNavBar
-            {...props}
-            isMenuOpen={isMenuOpen}
-            onAddPress={() => setIsMenuOpen(!isMenuOpen)}
-          />
-        )}
-      >
-        <Tabs.Screen name="home" />
-        <Tabs.Screen name="accounts" />
-        <Tabs.Screen name="subscriptions" />
-        <Tabs.Screen name="owed" />
-        <Tabs.Screen name="spending" />
-      </Tabs>
+      <NavBarScrollProvider>
+        <Tabs
+          initialRouteName="home"
+          screenOptions={{ headerShown: false, lazy: false }}
+          tabBar={(props) => (
+            <FloatingNavBar
+              {...props}
+              isMenuOpen={isMenuOpen}
+              onAddPress={() => setIsMenuOpen((prev) => !prev)}
+            />
+          )}
+        >
+          <Tabs.Screen name="home" />
+          <Tabs.Screen name="accounts" />
+          <Tabs.Screen name="subscriptions" />
+          <Tabs.Screen name="owed" />
+          <Tabs.Screen name="spending" />
+        </Tabs>
 
-      <CenteredFAB
-        onPress={() => setIsMenuOpen(!isMenuOpen)}
-        isMenuOpen={isMenuOpen}
-      />
-
-      <QuickAddMenu visible={isMenuOpen} onClose={() => setIsMenuOpen(false)} />
+        <QuickAddMenu visible={isMenuOpen} onClose={() => setIsMenuOpen(false)} />
+      </NavBarScrollProvider>
     </GestureHandlerRootView>
   );
 }

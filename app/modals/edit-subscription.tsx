@@ -22,6 +22,7 @@ import { CancelSubscriptionModal } from '../../components/CancelSubscriptionModa
 import { useSubscriptions, BillingCycle } from '../../hooks/useSubscriptions';
 import { formatShortDate } from '../../utils/dateHelpers';
 import { IconKey } from '../../utils/subscriptionIcons';
+import { DEFAULT_REMINDER_OFFSETS_SUBSCRIPTION } from '../../constants/notifications';
 import { ItemReminderControls } from '../../components/notifications/ItemReminderControls';
 import { SubscriptionKind } from '../../types/notifications';
 import { getCalendarDateFromMs, getDeviceTimeZone, toDateKey } from '../../utils/notificationDate';
@@ -88,7 +89,7 @@ export default function EditSubscriptionModal() {
   const [cutoffTime, setCutoffTime] = useState('');
   const [reminderEnabled, setReminderEnabled] = useState(true);
   const [paymentMethod, setPaymentMethod] = useState('Card');
-  const [reminderDays, setReminderDays] = useState<number[]>([1]);
+  const [reminderDays, setReminderDays] = useState<number[]>(DEFAULT_REMINDER_OFFSETS_SUBSCRIPTION);
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [deletePopupVisible, setDeletePopupVisible] = useState(false);

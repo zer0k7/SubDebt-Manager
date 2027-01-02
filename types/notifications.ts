@@ -49,6 +49,7 @@ export interface NotificationPreferences {
   masterEnabled: boolean;
   categories: NotificationCategoryPreferences;
   reminderTime: string;
+  defaultLeadDays: number[];
   privatePreview: boolean;
   updatedAt: string;
 }
@@ -62,6 +63,7 @@ export interface PortableNotificationPreferences {
   monthlyBudget?: boolean;
   categoryBudgets?: boolean;
   reminderTime?: string;
+  defaultLeadDays?: number[];
   privatePreview?: boolean;
 }
 
@@ -270,6 +272,8 @@ export interface RegistryEntry {
   memberItemIds: string[];
   displayLabel: string;
   sourceLabel: string;
+  previewTitle?: string;
+  previewBody?: string;
   localDateKey: string;
   localTimeLabel: string;
   adjustedFromPreferred: boolean;
@@ -353,6 +357,8 @@ export interface NotificationDiagnostics {
     identifier: string;
     displayLabel: string;
     sourceLabel: string;
+    previewTitle?: string;
+    previewBody?: string;
     category: ReminderCategory;
     channelId: NotificationChannelId;
     fireAtMs: number;

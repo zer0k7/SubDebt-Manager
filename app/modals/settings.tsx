@@ -1,217 +1,203 @@
-import { useTheme, ACCENT_PALETTE, AccentColor } from '../../hooks/useTheme';
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  ActivityIndicator,
-  TextInput,
-  Switch,
-  Alert,
-  Image,
   Linking,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  useWindowDimensions,
+  View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { AmbientBackground } from '../../components/AmbientBackground';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import Constants from 'expo-constants';
+
 import { FormScrollView } from '../../components/FormScrollView';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { AppPopup } from '../../components/AppPopup';
+import { MasterPasswordModal } from '../../components/MasterPasswordModal';
+import { UpdatePrompt } from '../../components/UpdatePrompt';
+import { WhatsNewModal } from '../../components/WhatsNewModal';
+import { ReminderSettingsSection } from '../../components/notifications/ReminderSettingsSection';
+import { SettingsAppearanceSection } from '../../components/settings/SettingsAppearanceSection';
+import { SettingsSecuritySection } from '../../components/settings/SettingsSecuritySection';
+import { PinModalMode, PinSetupModal } from '../../components/settings/PinSetupModal';
+import { SettingsBudgetSection } from '../../components/settings/SettingsBudgetSection';
+import {
+  CloudConnectionSummary,
+  SettingsDataSection,
+} from '../../components/settings/SettingsDataSection';
+import { SettingsAboutSection } from '../../components/settings/SettingsAboutSection';
+
+import { useTheme } from '../../hooks/useTheme';
+import { useAuthLock } from '../../context/AuthLockContext';
 import { useCurrency } from '../../hooks/useCurrency';
 import { useBudget } from '../../hooks/useBudget';
 import { useSettings } from '../../context/SettingsContext';
-import { useDailySpending } from '../../hooks/useDailySpending';
 import { storage } from '../../storage/mmkv';
 import { STORAGE_KEYS } from '../../storage/keys';
-import { useAuthLock } from '../../context/AuthLockContext';
-import { MasterPasswordModal } from '../../components/MasterPasswordModal';
 import { checkForUpdate, UpdateInfo } from '../../utils/updateChecker';
-import { UpdatePrompt } from '../../components/UpdatePrompt';
-import { WhatsNewModal } from '../../components/WhatsNewModal';
 import { exportAllData } from '../../utils/exportData';
-import { exportSpendingCSV } from '../../utils/backupRestore';
-import { SPENDING_CATEGORIES, getCategoryIcon } from '../../constants/categories';
-import { hasBiometrics, toggleBiometricAuth } from '../../utils/authHelpers';
-import { ReminderSettingsSection } from '../../components/notifications/ReminderSettingsSection';
-import Constants from 'expo-constants';
+import { getHomePalette } from '../../utils/homeFormat';
+import { HOME_LAYOUT_BREAKPOINTS } from '../../constants/home';
+
+const PROVIDER_NAMES: Record<string, string> = {
+  googleDrive: 'Google Drive',
+  dropbox: 'Dropbox',
+  oneDrive: 'OneDrive',
+  webdav: 'WebDAV Server',
+};
+
+const WEB_PORTAL_URL = 'https://subdebt.zer0k7lab.tech/';
 
 export default function SettingsModal() {
-  const { colors, isDark, mode, setMode, accentColor, setAccentColor } = useTheme();
-  const styles = getStyles(colors, isDark);
+  const {
+    colors,
+    isDark,
+    mode,
+    setMode,
+    accentColor,
+    setAccentColor,
+    dynamicColorEnabled,
+    dynamicColorSupported,
+    setDynamicColorEnabled,
+  } = useTheme();
+  const palette = useMemo(() => getHomePalette(colors, isDark), [colors, isDark]);
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+
+  const isLandscape = windowWidth > windowHeight;
+  const isCompact = !isLandscape && windowWidth <= HOME_LAYOUT_BREAKPOINTS.compactPhoneMax;
+  const isTabletLandscape = isLandscape && windowWidth >= HOME_LAYOUT_BREAKPOINTS.tabletLandscapeMin;
+  const isTabletPortrait = !isLandscape && windowWidth >= HOME_LAYOUT_BREAKPOINTS.tabletPortraitMin;
+  const isPhoneLandscape =
+    isLandscape &&
+    windowWidth >= HOME_LAYOUT_BREAKPOINTS.phoneLandscapeMin &&
+    windowWidth < HOME_LAYOUT_BREAKPOINTS.tabletLandscapeMin;
+
+  const sidePad = isTabletLandscape ? 28 : isTabletPortrait ? 24 : isPhoneLandscape ? 20 : isCompact ? 14 : 16;
+  const leftSafePad = Math.max(sidePad, insets.left + 12);
+  const rightSafePad = Math.max(sidePad, insets.right + 12);
+  const maxWidth = isTabletLandscape ? 1180 : isTabletPortrait ? 780 : isPhoneLandscape ? 740 : undefined;
+  const sectionGap = isTabletLandscape ? 20 : isTabletPortrait ? 18 : 16;
 
   const {
-    numberFormat, setNumberFormat,
-    dateFormat, setDateFormat,
-    weekStartDay, setWeekStartDay,
-    cardDensityMode, setCardDensityMode,
+    numberFormat,
+    setNumberFormat,
+    weekStartDay,
+    setWeekStartDay,
+    cardDensityMode,
+    setCardDensityMode,
   } = useSettings();
 
-  const { enableLock, disableLock, removePin } = useAuthLock();
   const { currency, setCurrency: setSelectedCurrency } = useCurrency();
-  const { budget, setBudget, setCategoryLimit } = useBudget();
-  const { entries: spendingEntries } = useDailySpending();
+  const { budget, setBudget } = useBudget();
+  const {
+    isLockEnabled,
+    biometricEnabled,
+    biometricAvailable,
+    hasPin,
+    lockTimeout,
+    enableWithPin,
+    enableWithBiometric,
+    setBiometricEnabled,
+    updatePin,
+    removePin,
+    setLockTimeout,
+    disableLock,
+    verifyPin,
+    verifyBiometric,
+    lockApp,
+    refreshBiometricStatus,
+  } = useAuthLock();
+
+  const [pinModalState, setPinModalState] = useState<{
+    visible: boolean;
+    mode: PinModalMode;
+    purpose: 'enable' | 'change' | 'disable' | 'removePin';
+    title?: string;
+    subtitle?: string;
+  }>({ visible: false, mode: 'setup', purpose: 'enable' });
 
   const [showCurrencyPicker, setShowCurrencyPicker] = useState(false);
-  const [biometricEnabled, setBiometricEnabled] = useState(false);
-  const [biometricsSupported, setBiometricsSupported] = useState(false);
-  const [pinCode, setPinCode] = useState('');
-  const [showPinInput, setShowPinInput] = useState(false);
-
   const [budgetInput, setBudgetInput] = useState('');
-  const [categoryLimitsInput, setCategoryLimitsInput] = useState<Record<string, string>>({});
-  const [categoryLimitsExpanded, setCategoryLimitsExpanded] = useState(false);
-
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [showUpdatePrompt, setShowUpdatePrompt] = useState(false);
   const [showWhatsNew, setShowWhatsNew] = useState(false);
-
   const [privacyScreenEnabled, setPrivacyScreenEnabled] = useState(false);
   const [hasMasterPassword, setHasMasterPassword] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [passwordModalError, setPasswordModalError] = useState('');
-  const [cloudConnection, setCloudConnection] = useState<{ providerName: string; accountLabel: string; lastBackupAt: string } | null>(null);
-
+  const [cloudConnection, setCloudConnection] = useState<CloudConnectionSummary | null>(null);
   const [popupVisible, setPopupVisible] = useState(false);
-  const [popupConfig, setPopupConfig] = useState<any>({});
+  const [popupConfig, setPopupConfig] = useState<{
+    title?: string;
+    message?: string;
+    icon?: any;
+    iconColor?: string;
+    confirmText?: string;
+    cancelText?: string;
+    onConfirm?: () => void;
+    onCancel?: () => void;
+  }>({});
 
-  const showPopup = (config: any) => {
+  const showPopup = useCallback((config: typeof popupConfig) => {
     setPopupConfig(config);
     setPopupVisible(true);
-  };
-  const closePopup = () => setPopupVisible(false);
+  }, []);
+
+  const closePopup = useCallback(() => setPopupVisible(false), []);
 
   const refreshBackupStatus = useCallback(async () => {
     try {
       const masterPass = await storage.getString(STORAGE_KEYS.BACKUP_MASTER_PASSWORD);
-      setHasMasterPassword(!!masterPass);
+      setHasMasterPassword(Boolean(masterPass));
 
       const cloudRaw = await storage.getString(STORAGE_KEYS.CLOUD_BACKUP_CONNECTION);
       if (cloudRaw) {
-        try {
-          const parsed = JSON.parse(cloudRaw);
-          if (parsed && parsed.providerId) {
-            const names: Record<string, string> = {
-              googleDrive: 'Google Drive',
-              dropbox: 'Dropbox',
-              oneDrive: 'OneDrive',
-              webdav: 'WebDAV Server',
-            };
-            setCloudConnection({
-              providerName: names[parsed.providerId] || parsed.providerId,
-              accountLabel: parsed.accountLabel || '',
-              lastBackupAt: parsed.lastBackupAt || '',
-            });
-            return;
-          }
-        } catch {}
+        const parsed = JSON.parse(cloudRaw);
+        if (parsed?.providerId) {
+          setCloudConnection({
+            providerName: PROVIDER_NAMES[parsed.providerId] || parsed.providerId,
+            accountLabel: parsed.accountLabel || '',
+            lastBackupAt: parsed.lastBackupAt || '',
+          });
+          return;
+        }
       }
       setCloudConnection(null);
-    } catch {}
+    } catch {
+      setCloudConnection(null);
+    }
   }, []);
 
   useFocusEffect(
     useCallback(() => {
       refreshBackupStatus();
-    }, [refreshBackupStatus])
+      refreshBiometricStatus();
+    }, [refreshBackupStatus, refreshBiometricStatus])
   );
 
   useEffect(() => {
     async function loadData() {
       try {
-        const bioSupp = await hasBiometrics();
-        setBiometricsSupported(bioSupp);
-
-        const bioVal = await storage.getString(STORAGE_KEYS.IS_BIOMETRIC_AUTH_ENABLED);
-        setBiometricEnabled(bioVal === 'true');
-
-        const savedPin = await storage.getString(STORAGE_KEYS.SECURITY_PIN_CODE);
-        if (savedPin) setPinCode(savedPin);
-
         const privVal = await storage.getString(STORAGE_KEYS.PRIVACY_SCREEN_ENABLED);
         setPrivacyScreenEnabled(privVal === 'true');
-
         await refreshBackupStatus();
-
-        if (budget.amount > 0) {
-          setBudgetInput(budget.amount.toString());
-        }
-
-        if (budget.categoryLimits) {
-          const limitsStr: Record<string, string> = {};
-          Object.keys(budget.categoryLimits).forEach((cat) => {
-            if (budget.categoryLimits[cat] > 0) {
-              limitsStr[cat] = budget.categoryLimits[cat].toString();
-            }
-          });
-          setCategoryLimitsInput(limitsStr);
-        }
       } catch {}
     }
     loadData();
-  }, [budget, refreshBackupStatus]);
+  }, [refreshBackupStatus]);
 
-  // Handlers
-  const handleToggleBiometrics = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    const newVal = !biometricEnabled;
-    if (newVal) {
-      const success = await toggleBiometricAuth(true);
-      await enableLock(pinCode || undefined);
-      setBiometricEnabled(true);
-    } else {
-      await disableLock();
-      setBiometricEnabled(false);
-      setPinCode('');
-      setShowPinInput(false);
+  useEffect(() => {
+    if (budget.amount > 0) {
+      setBudgetInput(budget.amount.toString());
     }
-  };
-
-  const handleSavePin = async () => {
-    if (pinCode.length !== 4 || isNaN(Number(pinCode))) {
-      showPopup({
-        title: 'Invalid PIN',
-        message: 'Please enter a 4-digit numeric PIN code.',
-        icon: 'alert-circle-outline',
-        iconColor: colors.accent.red,
-        confirmText: 'OK',
-        onConfirm: closePopup,
-      });
-      return;
-    }
-    await enableLock(pinCode);
-    setBiometricEnabled(true);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    setShowPinInput(false);
-    showPopup({
-      title: 'PIN Saved',
-      message: 'Your 4-digit security PIN has been updated and App Lock is enabled.',
-      icon: 'shield-checkmark-outline',
-      iconColor: colors.accent.green,
-      confirmText: 'Done',
-      onConfirm: closePopup,
-    });
-  };
-
-  const handleRemovePin = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    await removePin();
-    setPinCode('');
-    setShowPinInput(false);
-    showPopup({
-      title: 'PIN Removed',
-      message: 'Your 4-digit security PIN code has been removed.',
-      icon: 'checkmark-circle-outline',
-      iconColor: colors.accent.purple,
-      confirmText: 'Done',
-      onConfirm: closePopup,
-    });
-  };
+  }, [budget.amount]);
 
   const handleTogglePrivacyScreen = async (value: boolean) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -226,10 +212,11 @@ export default function SettingsModal() {
     setShowPasswordModal(false);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     showPopup({
-      title: 'Master Password Active',
-      message: 'AES-256 Cloud Vault encryption is active. All future exports and snapshots will require this password.',
+      title: 'Master password active',
+      message:
+        'AES-256 vault encryption is active. Future exports and snapshots will require this password.',
       icon: 'shield-checkmark-outline',
-      iconColor: colors.accent.green,
+      iconColor: palette.pos,
       confirmText: 'Done',
       onConfirm: closePopup,
     });
@@ -245,50 +232,52 @@ export default function SettingsModal() {
 
   const handleSaveBudget = () => {
     const amount = parseFloat(budgetInput);
-    if (!isNaN(amount) && amount >= 0) {
-      setBudget(amount);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    if (Number.isNaN(amount) || amount < 0) {
       showPopup({
-        title: 'Budget Saved',
-        message: 'Monthly budget limit updated successfully.',
-        icon: 'checkmark-circle-outline',
-        iconColor: colors.accent.green,
-        confirmText: 'Done',
+        title: 'Invalid amount',
+        message: 'Enter a valid budget amount of 0 or more.',
+        icon: 'alert-circle-outline',
+        iconColor: palette.neg,
+        confirmText: 'OK',
         onConfirm: closePopup,
       });
+      return;
     }
-  };
-
-  const handleSaveCategoryLimit = (cat: string, val: string) => {
-    setCategoryLimitsInput((prev) => ({ ...prev, [cat]: val }));
-    const parsed = parseFloat(val) || 0;
-    setCategoryLimit(cat, parsed);
+    setBudget(amount);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    showPopup({
+      title: 'Budget saved',
+      message: 'Your monthly budget limit has been updated.',
+      icon: 'checkmark-circle-outline',
+      iconColor: palette.pos,
+      confirmText: 'Done',
+      onConfirm: closePopup,
+    });
   };
 
   const handleCheckUpdate = async () => {
     setCheckingUpdate(true);
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     try {
       const info = await checkForUpdate(true);
-      if (info && info.available) {
+      if (info?.available) {
         setUpdateInfo(info);
         setShowUpdatePrompt(true);
       } else {
         showPopup({
-          title: 'Up to Date',
+          title: 'Up to date',
           message: 'You are using the latest version of SubDebt Manager.',
           icon: 'checkmark-circle-outline',
-          iconColor: colors.accent.green,
+          iconColor: palette.pos,
           confirmText: 'OK',
           onConfirm: closePopup,
         });
       }
     } catch {
       showPopup({
-        title: 'Check Failed',
-        message: 'Unable to check for updates. Please check your network connection.',
+        title: 'Check failed',
+        message: 'Unable to check for updates. Verify your connection and try again.',
         icon: 'alert-circle-outline',
-        iconColor: colors.accent.red,
+        iconColor: palette.neg,
         confirmText: 'OK',
         onConfirm: closePopup,
       });
@@ -299,26 +288,25 @@ export default function SettingsModal() {
 
   const handleExportData = async () => {
     setExporting(true);
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     const success = await exportAllData();
     setExporting(false);
     if (success) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showPopup({
-        title: 'Export Complete',
-        message: 'Your full encrypted JSON ledger backup has been generated and exported successfully.',
+        title: 'Export complete',
+        message: 'Your encrypted JSON backup file has been exported.',
         icon: 'checkmark-circle-outline',
-        iconColor: colors.accent.green,
+        iconColor: palette.pos,
         confirmText: 'Done',
         onConfirm: closePopup,
       });
     } else {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       showPopup({
-        title: 'Export Failed',
-        message: 'Could not export the ledger backup. Please check file permissions.',
+        title: 'Export failed',
+        message: 'Could not export the backup file. Please try again.',
         icon: 'alert-circle-outline',
-        iconColor: colors.accent.red,
+        iconColor: palette.neg,
         confirmText: 'OK',
         onConfirm: closePopup,
       });
@@ -327,524 +315,315 @@ export default function SettingsModal() {
 
   const currentVersion = Constants.expoConfig?.version || '2.4.0';
 
+  const appearanceNode = (
+    <SettingsAppearanceSection
+      palette={palette}
+      isCompact={isCompact}
+      currencyCode={currency.code}
+      currencySymbol={currency.symbol}
+      currencyName={currency.name}
+      mode={mode}
+      accentColor={accentColor}
+      dynamicColorEnabled={dynamicColorEnabled}
+      dynamicColorSupported={dynamicColorSupported}
+      cardDensityMode={cardDensityMode}
+      numberFormat={numberFormat}
+      weekStartDay={weekStartDay}
+      onOpenCurrencyPicker={() => setShowCurrencyPicker(true)}
+      onChangeMode={setMode}
+      onChangeAccent={setAccentColor}
+      onToggleDynamicColor={setDynamicColorEnabled}
+      onChangeDensity={setCardDensityMode}
+      onChangeNumberFormat={setNumberFormat}
+      onChangeWeekStart={setWeekStartDay}
+    />
+  );
+
+  const handleToggleAppLock = async (next: boolean) => {
+    if (next) {
+      setPinModalState({
+        visible: true,
+        mode: 'setup',
+        purpose: 'enable',
+        title: 'Enable App lock',
+        subtitle: 'Create a 4-digit PIN to protect SubDebt',
+      });
+      return;
+    }
+
+    if (hasPin) {
+      setPinModalState({
+        visible: true,
+        mode: 'verify',
+        purpose: 'disable',
+        title: 'Turn off App lock',
+        subtitle: 'Enter your current PIN to disable',
+      });
+      return;
+    }
+
+    const ok = await verifyBiometric('Confirm to turn off App lock');
+    if (ok) {
+      await disableLock();
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showPopup({
+        title: 'App lock turned off',
+        message: 'SubDebt will open directly without asking to unlock.',
+        icon: 'lock-open-outline',
+        iconColor: palette.accent,
+        confirmText: 'Done',
+        onConfirm: closePopup,
+      });
+    }
+  };
+
+  const handleEnableWithBiometric = async () => {
+    const ok = await enableWithBiometric();
+    if (ok) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showPopup({
+        title: 'Biometric lock active',
+        message: 'You can add a 4-digit PIN anytime as a backup unlock method.',
+        icon: 'finger-print-outline',
+        iconColor: palette.pos,
+        confirmText: 'Done',
+        onConfirm: closePopup,
+      });
+    }
+  };
+
+  const handleToggleBiometric = async (next: boolean) => {
+    const res = await setBiometricEnabled(next);
+    if (!res.ok && res.error) {
+      showPopup({
+        title: 'Cannot update biometrics',
+        message: res.error,
+        icon: 'alert-circle-outline',
+        iconColor: palette.warn,
+        confirmText: 'OK',
+        onConfirm: closePopup,
+      });
+    }
+  };
+
+  const handlePinModalComplete = async (pin: string) => {
+    const purpose = pinModalState.purpose;
+    setPinModalState((prev) => ({ ...prev, visible: false }));
+
+    if (purpose === 'enable') {
+      await enableWithPin(pin, biometricAvailable);
+      showPopup({
+        title: 'App lock enabled',
+        message: biometricAvailable
+          ? 'Both your 4-digit PIN and biometrics can unlock SubDebt.'
+          : 'Your 4-digit PIN is active.',
+        icon: 'shield-checkmark-outline',
+        iconColor: palette.pos,
+        confirmText: 'Done',
+        onConfirm: closePopup,
+      });
+    } else if (purpose === 'change') {
+      await updatePin(pin);
+      showPopup({
+        title: 'PIN updated',
+        message: 'Your 4-digit PIN has been saved.',
+        icon: 'checkmark-circle-outline',
+        iconColor: palette.pos,
+        confirmText: 'Done',
+        onConfirm: closePopup,
+      });
+    } else if (purpose === 'disable') {
+      await disableLock();
+      showPopup({
+        title: 'App lock turned off',
+        message: 'SubDebt will open directly without asking to unlock.',
+        icon: 'lock-open-outline',
+        iconColor: palette.accent,
+        confirmText: 'Done',
+        onConfirm: closePopup,
+      });
+    } else if (purpose === 'removePin') {
+      const res = await removePin();
+      if (!res.ok && res.error) {
+        showPopup({
+          title: 'Cannot remove PIN',
+          message: res.error,
+          icon: 'alert-circle-outline',
+          iconColor: palette.warn,
+          confirmText: 'OK',
+          onConfirm: closePopup,
+        });
+      }
+    }
+  };
+
+  const securityNode = (
+    <SettingsSecuritySection
+      palette={palette}
+      isCompact={isCompact}
+      isLockEnabled={isLockEnabled}
+      biometricEnabled={biometricEnabled}
+      biometricAvailable={biometricAvailable}
+      hasPin={hasPin}
+      lockTimeout={lockTimeout}
+      privacyScreenEnabled={privacyScreenEnabled}
+      hasMasterPassword={hasMasterPassword}
+      onToggleAppLock={handleToggleAppLock}
+      onEnableWithBiometric={handleEnableWithBiometric}
+      onToggleBiometric={handleToggleBiometric}
+      onPressPin={() =>
+        setPinModalState({
+          visible: true,
+          mode: hasPin ? 'change' : 'setup',
+          purpose: hasPin ? 'change' : isLockEnabled ? 'change' : 'enable',
+          title: hasPin ? 'Enter current PIN' : 'Create 4-digit PIN',
+          subtitle: hasPin ? 'Verify before choosing a new PIN' : 'Used to unlock SubDebt',
+        })
+      }
+      onRemovePin={() =>
+        setPinModalState({
+          visible: true,
+          mode: 'verify',
+          purpose: 'removePin',
+          title: 'Remove PIN',
+          subtitle: 'Verify your current PIN to remove it',
+        })
+      }
+      onChangeTimeout={setLockTimeout}
+      onLockNow={lockApp}
+      onTogglePrivacyScreen={handleTogglePrivacyScreen}
+      onOpenMasterPassword={() => {
+        setPasswordModalError('');
+        setShowPasswordModal(true);
+      }}
+    />
+  );
+
+  const budgetNode = (
+    <SettingsBudgetSection
+      palette={palette}
+      isCompact={isCompact}
+      currentBudget={budget.amount}
+      currencyCode={currency.code}
+      budgetInput={budgetInput}
+      onChangeBudgetInput={setBudgetInput}
+      onSaveBudget={handleSaveBudget}
+      onOpenCategories={() => router.push('/modals/manage-categories')}
+    />
+  );
+
+  const remindersNode = (
+    <ReminderSettingsSection
+      isCompact={isCompact}
+      onShowMessage={(title, message, isError) =>
+        showPopup({
+          title,
+          message,
+          icon: isError ? 'alert-circle-outline' : 'checkmark-circle-outline',
+          iconColor: isError ? palette.neg : palette.pos,
+          confirmText: 'OK',
+          onConfirm: closePopup,
+        })
+      }
+    />
+  );
+
+  const dataNode = (
+    <SettingsDataSection
+      palette={palette}
+      isCompact={isCompact}
+      cloudConnection={cloudConnection}
+      exporting={exporting}
+      onOpenVault={() => router.push('/modals/tool-data-vault')}
+      onOpenCloudBackup={() => router.push('/modals/cloud-backup')}
+      onExportJson={handleExportData}
+      onOpenManual={() => router.push('/modals/user-manual')}
+      onOpenWebPortal={() => Linking.openURL(WEB_PORTAL_URL)}
+    />
+  );
+
+  const aboutNode = (
+    <SettingsAboutSection
+      palette={palette}
+      version={currentVersion}
+      checkingUpdate={checkingUpdate}
+      isCompact={isCompact}
+      onOpenWhatsNew={() => setShowWhatsNew(true)}
+      onCheckUpdates={handleCheckUpdate}
+      onOpenWebsite={() => Linking.openURL(WEB_PORTAL_URL)}
+    />
+  );
+
   return (
-    <SafeAreaView style={styles.container}>
-      <AmbientBackground />
+    <SafeAreaView
+      edges={['top', 'bottom']}
+      style={[styles.container, { backgroundColor: palette.bg }]}
+    >
+      <FormScrollView
+        contentContainerStyle={{
+          paddingLeft: leftSafePad,
+          paddingRight: rightSafePad,
+          paddingTop: 8,
+          paddingBottom: Math.max(36, insets.bottom + 20),
+          alignItems: 'center',
+        }}
+      >
+        <View style={[styles.innerWrap, { maxWidth, gap: sectionGap }]}>
+          <View style={styles.headerRow}>
+            <TouchableOpacity
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                router.back();
+              }}
+              style={[
+                styles.backBtn,
+                {
+                  backgroundColor: palette.surface,
+                  borderColor: palette.border,
+                },
+              ]}
+              activeOpacity={0.78}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityRole="button"
+              accessibilityLabel="Close settings"
+            >
+              <Ionicons name="chevron-back" size={20} color={colors.text.primary} />
+            </TouchableOpacity>
 
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.closeBtn}>
-          <Ionicons name="close" size={22} color={colors.text.secondary} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>SETTINGS & PREFERENCES</Text>
-        <View style={{ width: 36 }} />
-      </View>
-
-      <FormScrollView contentContainerStyle={styles.content}>
-        {/* Subtitle Badge */}
-        <View style={styles.topInfoBadge}>
-          <Ionicons name="shield-checkmark-outline" size={16} color={colors.accent.purple} />
-          <Text style={styles.topInfoText}>SubDebt Manager v{currentVersion} · 100% Offline Vault</Text>
-        </View>
-
-        {/* SECTION 1: DISPLAY & REGIONAL */}
-        <View style={styles.sectionCard}>
-          <View style={styles.sectionHeaderRow}>
-            <Ionicons name="options-outline" size={18} color={colors.accent.purple} />
-            <Text style={styles.sectionTitle}>DISPLAY & REGIONAL PREFERENCES</Text>
-          </View>
-
-          {/* Primary Base Currency */}
-          <TouchableOpacity style={styles.settingRow} onPress={() => setShowCurrencyPicker(true)} activeOpacity={0.8}>
-            <View style={styles.settingMeta}>
-              <Text style={styles.settingTitle}>Primary Base Currency</Text>
-              <Text style={styles.settingSub}>{currency.code} ({currency.symbol}) · {currency.name}</Text>
-            </View>
-            <View style={styles.rowRightPill}>
-              <Text style={styles.rowRightPillText}>{currency.code}</Text>
-              <Ionicons name="chevron-forward" size={16} color={colors.text.muted} />
-            </View>
-          </TouchableOpacity>
-
-          {/* Theme Mode Selector */}
-          <View style={styles.settingRow}>
-            <View style={styles.settingMeta}>
-              <Text style={styles.settingTitle}>Theme Mode</Text>
-              <Text style={styles.settingSub}>Select light or dark app theme</Text>
-            </View>
-            <View style={styles.segmentedRow}>
-              {(['dark', 'light'] as const).map((m) => (
-                <TouchableOpacity
-                  key={m}
-                  style={[styles.segBtn, mode === m && styles.segBtnActive]}
-                  onPress={() => { setMode(m); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
-                  activeOpacity={0.8}
-                >
-                  <Text style={[styles.segBtnText, mode === m && styles.segBtnTextActive]}>
-                    {m === 'dark' ? 'Dark' : 'Light'}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
-
-          {/* Accent Color */}
-          <View style={styles.settingRow}>
-            <View style={styles.settingMeta}>
-              <Text style={styles.settingTitle}>Accent Color</Text>
-              <Text style={styles.settingSub}>Customize app-wide highlight color</Text>
-            </View>
-            <View style={styles.accentRow}>
-              {(['blue', 'green', 'purple', 'amber', 'red'] as AccentColor[]).map((c) => {
-                const isSelected = accentColor === c;
-                const swatchColor = isDark ? ACCENT_PALETTE[c].dark.primary : ACCENT_PALETTE[c].light.primary;
-                return (
-                  <TouchableOpacity
-                    key={c}
-                    onPress={() => { setAccentColor(c); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
-                    activeOpacity={0.8}
-                    style={[
-                      styles.accentSwatch,
-                      { backgroundColor: swatchColor },
-                      isSelected && styles.accentSwatchSelected,
-                    ]}
-                  >
-                    {isSelected && (
-                      <Ionicons name="checkmark" size={14} color="#FFFFFF" />
-                    )}
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
-
-          {/* Card Density Mode */}
-          <View style={styles.settingRow}>
-            <View style={styles.settingMeta}>
-              <Text style={styles.settingTitle}>Card Density Mode</Text>
-              <Text style={styles.settingSub}>Choose card list layout padding</Text>
-            </View>
-            <View style={styles.segmentedRow}>
-              {(['comfortable', 'compact'] as const).map((d) => (
-                <TouchableOpacity
-                  key={d}
-                  style={[styles.segBtn, cardDensityMode === d && styles.segBtnActive]}
-                  onPress={() => { setCardDensityMode(d); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
-                  activeOpacity={0.8}
-                >
-                  <Text style={[styles.segBtnText, cardDensityMode === d && styles.segBtnTextActive]}>
-                    {d === 'comfortable' ? 'Comfort' : 'Compact'}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
-
-          {/* Number Format */}
-          <View style={styles.settingRow}>
-            <View style={styles.settingMeta}>
-              <Text style={styles.settingTitle}>Number Formatting</Text>
-              <Text style={styles.settingSub}>Standard (1,234) vs European (1.234) vs Space (1 234)</Text>
-            </View>
-            <View style={styles.segmentedRow}>
-              {(['standard', 'european', 'space'] as const).map((f) => (
-                <TouchableOpacity
-                  key={f}
-                  style={[styles.segBtn, numberFormat === f && styles.segBtnActive]}
-                  onPress={() => { setNumberFormat(f); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
-                  activeOpacity={0.8}
-                >
-                  <Text style={[styles.segBtnText, numberFormat === f && styles.segBtnTextActive]}>
-                    {f === 'standard' ? 'Std' : f === 'european' ? 'Euro' : 'Space'}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
-
-          {/* Week Start Day */}
-          <View style={[styles.settingRow, { borderBottomWidth: 0 }]}>
-            <View style={styles.settingMeta}>
-              <Text style={styles.settingTitle}>Week Start Day</Text>
-              <Text style={styles.settingSub}>Calendar matrix starting day</Text>
-            </View>
-            <View style={styles.segmentedRow}>
-              {(['monday', 'sunday', 'saturday'] as const).map((w) => (
-                <TouchableOpacity
-                  key={w}
-                  style={[styles.segBtn, weekStartDay === w && styles.segBtnActive]}
-                  onPress={() => { setWeekStartDay(w); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
-                  activeOpacity={0.8}
-                >
-                  <Text style={[styles.segBtnText, weekStartDay === w && styles.segBtnTextActive]}>
-                    {w === 'monday' ? 'Mon' : w === 'sunday' ? 'Sun' : 'Sat'}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
-        </View>
-
-        {/* SECTION 2: SECURITY & PRIVACY */}
-        <View style={styles.sectionCard}>
-          <View style={styles.sectionHeaderRow}>
-            <Ionicons name="shield-checkmark-outline" size={18} color={colors.accent.blue} />
-            <Text style={styles.sectionTitle}>SECURITY & PRIVACY LOCK</Text>
-            <View style={styles.betaHeaderBadge}>
-              <Ionicons name="flask-outline" size={11} color="#F59E0B" />
-              <Text style={styles.betaHeaderBadgeText}>BETA</Text>
-            </View>
-          </View>
-
-          {/* Beta Notice Banner */}
-          <View style={styles.betaBannerBox}>
-            <Ionicons name="information-circle-outline" size={16} color="#F59E0B" />
-            <Text style={styles.betaBannerText}>
-              Security Lock and PIN protection are currently in beta optimization and temporarily disabled.
-            </Text>
-          </View>
-
-          {/* Biometric / PIN Lock Toggle (Disabled in Beta) */}
-          <TouchableOpacity
-            style={[styles.settingRow, styles.disabledSettingRow]}
-            activeOpacity={0.7}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              showPopup({
-                title: 'Feature in Beta',
-                message: 'Biometric & PIN authentication is currently under testing and temporarily disabled for this release.',
-                icon: 'flask-outline',
-                iconColor: '#F59E0B',
-                confirmText: 'Got It',
-                onConfirm: closePopup,
-              });
-            }}
-          >
-            <View style={styles.settingMeta}>
-              <View style={styles.settingTitleRow}>
-                <Text style={[styles.settingTitle, styles.disabledText]}>App Lock (Biometric & PIN)</Text>
-                <View style={styles.inlineBetaPill}>
-                  <Text style={styles.inlineBetaPillText}>Beta</Text>
-                </View>
-              </View>
-              <Text style={[styles.settingSub, styles.disabledSubText]}>Require authentication upon launch · Currently disabled</Text>
-            </View>
-            <Switch
-              value={false}
-              disabled={true}
-              trackColor={{ false: isDark ? '#2A2A3C' : '#E2E8F0', true: colors.accent.purple }}
-              thumbColor={isDark ? '#4B5563' : '#9CA3AF'}
-            />
-          </TouchableOpacity>
-
-          {/* 4-Digit PIN Configuration (Disabled in Beta) */}
-          <TouchableOpacity
-            style={[styles.settingRow, styles.disabledSettingRow]}
-            activeOpacity={0.7}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              showPopup({
-                title: 'Feature in Beta',
-                message: '4-Digit Security PIN configuration is currently under testing and temporarily disabled.',
-                icon: 'flask-outline',
-                iconColor: '#F59E0B',
-                confirmText: 'Got It',
-                onConfirm: closePopup,
-              });
-            }}
-          >
-            <View style={styles.settingMeta}>
-              <View style={styles.settingTitleRow}>
-                <Text style={[styles.settingTitle, styles.disabledText]}>4-Digit Security PIN</Text>
-                <View style={styles.inlineBetaPill}>
-                  <Text style={styles.inlineBetaPillText}>Beta</Text>
-                </View>
-              </View>
-              <Text style={[styles.settingSub, styles.disabledSubText]}>Unavailable in Beta · Coming soon</Text>
-            </View>
-            <View style={styles.disabledLockBadge}>
-              <Ionicons name="lock-closed-outline" size={16} color={colors.text.muted} />
-            </View>
-          </TouchableOpacity>
-
-          <View style={styles.settingRow}>
-            <View style={styles.settingMeta}>
-              <View style={styles.settingTitleRow}>
-                <Text style={styles.settingTitle}>Privacy Shield (App Switcher)</Text>
-              </View>
-              <Text style={styles.settingSub}>Obscure balances and ledger records in recent apps task view</Text>
-            </View>
-            <Switch
-              value={privacyScreenEnabled}
-              onValueChange={handleTogglePrivacyScreen}
-              trackColor={{ false: isDark ? '#2A2A3C' : '#E2E8F0', true: colors.accent.purple }}
-              thumbColor="#FFFFFF"
-            />
-          </View>
-
-          <TouchableOpacity
-            style={[styles.settingRow, { borderBottomWidth: 0 }]}
-            activeOpacity={0.8}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setPasswordModalError('');
-              setShowPasswordModal(true);
-            }}
-          >
-            <View style={styles.settingMeta}>
-              <View style={styles.settingTitleRow}>
-                <Text style={styles.settingTitle}>Master Password (AES-256)</Text>
-                <View style={{ backgroundColor: hasMasterPassword ? 'rgba(16, 185, 129, 0.15)' : (isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)'), paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
-                  <Text style={{ color: hasMasterPassword ? colors.accent.green : colors.text.muted, fontSize: 10, fontWeight: '800' }}>
-                    {hasMasterPassword ? 'Configured' : 'Not Set'}
-                  </Text>
-                </View>
-              </View>
-              <Text style={styles.settingSub}>
-                {hasMasterPassword ? 'Local exports, snapshots, and cloud backups encrypted with AES-256-GCM' : 'Set a master password to encrypt local and cloud backups'}
+            <View style={styles.headerTitleWrap}>
+              <Text style={[styles.headerTitle, { color: colors.text.primary }]}>Settings</Text>
+              <Text style={[styles.headerSub, { color: colors.text.muted }]} numberOfLines={1}>
+                v{currentVersion} · Offline preferences & vault
               </Text>
             </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.text.muted} />
-          </TouchableOpacity>
-        </View>
-
-        <ReminderSettingsSection
-          onShowMessage={(title, message, isError) =>
-            showPopup({
-              title,
-              message,
-              icon: isError ? 'alert-circle-outline' : 'checkmark-circle-outline',
-              iconColor: isError ? colors.accent.red : colors.accent.green,
-              confirmText: 'OK',
-              onConfirm: closePopup,
-            })
-          }
-        />
-
-        {/* SECTION 4: BUDGET & CATEGORY MANAGER */}
-        <View style={styles.sectionCard}>
-          <View style={styles.sectionHeaderRow}>
-            <Ionicons name="pie-chart-outline" size={18} color={colors.accent.green} />
-            <Text style={styles.sectionTitle}>BUDGET CAPS & CATEGORIES</Text>
           </View>
 
-          {/* Monthly Budget Input */}
-          <View style={styles.settingRow}>
-            <View style={styles.settingMeta}>
-              <Text style={styles.settingTitle}>Overall Monthly Budget Cap</Text>
-              <Text style={styles.settingSub}>Current: {budget.amount > 0 ? `${budget.amount} ${currency.code}` : 'None Set'}</Text>
-            </View>
-            <View style={styles.budgetInputWrap}>
-              <TextInput
-                style={styles.budgetTextInput}
-                value={budgetInput}
-                onChangeText={setBudgetInput}
-                keyboardType="numeric"
-                placeholder="Amount"
-                placeholderTextColor={colors.text.muted}
-              />
-              <TouchableOpacity style={styles.saveBudgetBtn} onPress={handleSaveBudget}>
-                <Ionicons name="checkmark" size={16} color="#FFFFFF" />
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          {/* Manage Custom Categories Route */}
-          <TouchableOpacity
-            style={[styles.settingRow, { borderBottomWidth: 0 }]}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              router.push('/modals/manage-categories');
-            }}
-            activeOpacity={0.8}
-          >
-            <View style={styles.settingMeta}>
-              <Text style={styles.settingTitle}>Manage Custom Categories</Text>
-              <Text style={styles.settingSub}>Create custom category icons, colors, and groups</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.text.muted} />
-          </TouchableOpacity>
-        </View>
-
-        {/* SECTION 5: DATA VAULT & SYSTEM INFO */}
-        <View style={styles.sectionCard}>
-          <View style={styles.sectionHeaderRow}>
-            <Ionicons name="file-tray-full-outline" size={18} color={colors.accent.purple} />
-            <Text style={styles.sectionTitle}>DATA VAULT & SYSTEM BUILD</Text>
-          </View>
-
-          {/* Data Vault CTA */}
-          <TouchableOpacity
-            style={styles.settingRow}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              router.push('/modals/tool-data-vault');
-            }}
-            activeOpacity={0.8}
-          >
-            <View style={styles.settingMeta}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Text style={styles.settingTitle}>Local Data Vault & Snapshots</Text>
-                <View style={{ backgroundColor: 'rgba(168, 85, 247, 0.15)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
-                  <Text style={{ color: colors.accent.purple, fontSize: 10, fontWeight: '800' }}>10PM Auto</Text>
-                </View>
+          {isTabletLandscape ? (
+            <View style={[styles.twoCol, { gap: sectionGap }]}>
+              <View style={[styles.col, { gap: sectionGap }]}>
+                {appearanceNode}
+                {securityNode}
+                {budgetNode}
               </View>
-              <Text style={styles.settingSub}>On-device snapshots, device folder mirror & CSV export</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.text.muted} />
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.settingRow}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              router.push('/modals/cloud-backup');
-            }}
-            activeOpacity={0.8}
-          >
-            <View style={styles.settingMeta}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Text style={styles.settingTitle}>Cloud Backup & Sync</Text>
-                <View style={{ backgroundColor: cloudConnection ? 'rgba(16, 185, 129, 0.15)' : 'rgba(245, 158, 11, 0.15)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
-                  <Text style={{ color: cloudConnection ? colors.accent.green : colors.accent.amber, fontSize: 10, fontWeight: '800' }}>
-                    {cloudConnection ? 'Connected' : 'Not Connected'}
-                  </Text>
-                </View>
+              <View style={[styles.col, { gap: sectionGap }]}>
+                {remindersNode}
+                {dataNode}
+                {aboutNode}
               </View>
-              <Text style={styles.settingSub}>
-                {cloudConnection
-                  ? `${cloudConnection.providerName} · ${cloudConnection.accountLabel}`
-                  : 'Sync encrypted vault backups with Google Drive or WebDAV'}
-              </Text>
             </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.text.muted} />
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.settingRow}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              router.push('/modals/user-manual');
-            }}
-            activeOpacity={0.8}
-          >
-            <View style={styles.settingMeta}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Text style={styles.settingTitle}>User Handbook & Operational Wiki</Text>
-                <View style={{ backgroundColor: 'rgba(13, 148, 136, 0.15)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
-                  <Text style={{ color: '#0D9488', fontSize: 10, fontWeight: '800' }}>9 Chapters</Text>
-                </View>
-              </View>
-              <Text style={styles.settingSub}>Complete offline guide to SubDebt system mechanics</Text>
-            </View>
-            <Ionicons name="book-outline" size={18} color="#0D9488" />
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.settingRow}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              Linking.openURL('https://subdebt.zer0k7lab.tech/');
-            }}
-            activeOpacity={0.8}
-          >
-            <View style={styles.settingMeta}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Text style={styles.settingTitle}>Official Web Portal & Online Wiki</Text>
-                <View style={{ backgroundColor: 'rgba(59, 130, 246, 0.15)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
-                  <Text style={{ color: colors.accent.blue, fontSize: 10, fontWeight: '800' }}>Live Web</Text>
-                </View>
-              </View>
-              <Text style={styles.settingSub}>subdebt.zer0k7lab.tech · Documentation, security & guides</Text>
-            </View>
-            <Ionicons name="globe-outline" size={18} color={colors.accent.blue} />
-          </TouchableOpacity>
-
-          <TouchableOpacity style={[styles.settingRow, { borderBottomWidth: 0 }]} onPress={handleExportData} activeOpacity={0.8} disabled={exporting}>
-            <View style={styles.settingMeta}>
-              <Text style={styles.settingTitle}>Export Ledger JSON File</Text>
-              <Text style={styles.settingSub}>Generate encrypted backup file</Text>
-            </View>
-            {exporting ? <ActivityIndicator size="small" color={colors.accent.purple} /> : <Ionicons name="share-outline" size={18} color={colors.text.muted} />}
-          </TouchableOpacity>
-        </View>
-
-        {/* ABOUT FOOTER */}
-        <View style={styles.aboutFooter}>
-          <Image
-            source={require('../../assets/icon.png')}
-            style={styles.aboutLogo}
-          />
-          <Text style={styles.aboutAppName}>SubDebt Manager</Text>
-          <Text style={styles.aboutVersion}>v{currentVersion}</Text>
-
-          <View style={styles.aboutBadgeRow}>
-            {[
-              { icon: 'shield-checkmark', label: '100% Offline' },
-              { icon: 'lock-closed', label: 'On-Device Vault' },
-              { icon: 'logo-github', label: 'Open Source' },
-              { icon: 'ban', label: 'Zero Ads' },
-            ].map((item) => (
-              <View key={item.label} style={styles.aboutBadge}>
-                <Ionicons name={item.icon as any} size={12} color={colors.accent.purple} />
-                <Text style={styles.aboutBadgeText}>{item.label}</Text>
-              </View>
-            ))}
-          </View>
-
-          <TouchableOpacity
-            style={[styles.aboutCheckUpdateBtn, { marginBottom: 10, borderColor: '#0D9488' }]}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setShowWhatsNew(true);
-            }}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="newspaper-outline" size={16} color="#0D9488" />
-            <Text style={[styles.aboutCheckUpdateText, { color: '#0D9488' }]}>What's New in v{currentVersion}</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.aboutCheckUpdateBtn}
-            onPress={handleCheckUpdate}
-            activeOpacity={0.8}
-            disabled={checkingUpdate}
-          >
-            {checkingUpdate ? (
-              <ActivityIndicator size="small" color={colors.accent.purple} />
-            ) : (
-              <>
-                <Ionicons name="refresh-outline" size={16} color={colors.accent.purple} />
-                <Text style={styles.aboutCheckUpdateText}>Check for Updates</Text>
-              </>
-            )}
-          </TouchableOpacity>
-
-          <View style={styles.telemetryCard}>
-            <View style={styles.telemetryHeader}>
-              <Ionicons name="shield-checkmark-outline" size={13} color="#10B981" />
-              <Text style={styles.telemetryTitle}>Privacy & Anonymous Diagnostics</Text>
-            </View>
-            <Text style={styles.telemetryText}>
-              SubDebt only logs minimal anonymous device stats (app version and device model) to help verify app stability and prevent crashes. We never collect or see your financial records, transactions, names, or balances.
-            </Text>
-          </View>
-
-          <TouchableOpacity
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              Linking.openURL('https://subdebt.zer0k7lab.tech/');
-            }}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.aboutMadeWith}>
-              Built by zer0k7 Lab · subdebt.zer0k7lab.tech
-            </Text>
-          </TouchableOpacity>
+          ) : (
+            <>
+              {appearanceNode}
+              {securityNode}
+              {budgetNode}
+              {remindersNode}
+              {dataNode}
+              {aboutNode}
+            </>
+          )}
         </View>
       </FormScrollView>
 
-      {/* Currency Picker Modal */}
       <CurrencyPicker
         visible={showCurrencyPicker}
         onClose={() => setShowCurrencyPicker(false)}
@@ -876,10 +655,7 @@ export default function SettingsModal() {
         />
       )}
 
-      <WhatsNewModal
-        visible={showWhatsNew}
-        onDismiss={() => setShowWhatsNew(false)}
-      />
+      <WhatsNewModal visible={showWhatsNew} onDismiss={() => setShowWhatsNew(false)} />
 
       <MasterPasswordModal
         visible={showPasswordModal}
@@ -893,413 +669,63 @@ export default function SettingsModal() {
         error={passwordModalError}
         hasExistingPassword={hasMasterPassword}
       />
+
+      <PinSetupModal
+        visible={pinModalState.visible}
+        mode={pinModalState.mode}
+        title={pinModalState.title}
+        subtitle={pinModalState.subtitle}
+        onClose={() => setPinModalState((prev) => ({ ...prev, visible: false }))}
+        onVerifyCurrent={verifyPin}
+        onComplete={handlePinModalComplete}
+      />
     </SafeAreaView>
   );
 }
 
-const getStyles = (colors: any, isDark: boolean) =>
-  StyleSheet.create({
-    container: { flex: 1, backgroundColor: colors.bg },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: 20,
-      paddingVertical: 14,
-    },
-    closeBtn: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
-      backgroundColor: colors.glass.card,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 0.5,
-      borderColor: colors.glass.cardBorder,
-    },
-    headerTitle: {
-      color: colors.text.primary,
-      fontSize: 13,
-      fontWeight: '800',
-      letterSpacing: 0.8,
-    },
-    content: { paddingHorizontal: 20, paddingBottom: 40, gap: 16 },
-    topInfoBadge: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 6,
-      paddingVertical: 8,
-      borderRadius: 12,
-      backgroundColor: colors.accent.alpha(isDark ? 0.12 : 0.06),
-      borderWidth: 0.5,
-      borderColor: colors.accent.alpha(0.2),
-    },
-    topInfoText: {
-      color: colors.accent.purple,
-      fontSize: 11,
-      fontWeight: '700',
-    },
-    sectionCard: {
-      padding: 16,
-      borderRadius: 22,
-      backgroundColor: colors.glass.card,
-      borderWidth: 0.5,
-      borderColor: colors.glass.cardBorder,
-      gap: 10,
-    },
-    sectionHeaderRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-      paddingBottom: 6,
-      borderBottomWidth: 0.5,
-      borderBottomColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)',
-    },
-    sectionTitle: {
-      color: colors.text.tertiary,
-      fontSize: 11,
-      fontWeight: '800',
-      letterSpacing: 0.8,
-    },
-    settingRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingVertical: 10,
-      borderBottomWidth: 0.5,
-      borderBottomColor: isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.04)',
-    },
-    settingMeta: { flex: 1, paddingRight: 10 },
-    settingTitle: {
-      color: colors.text.primary,
-      fontSize: 13,
-      fontWeight: '700',
-    },
-    settingSub: {
-      color: colors.text.secondary,
-      fontSize: 11,
-      marginTop: 2,
-    },
-    rowRightPill: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-      paddingHorizontal: 10,
-      paddingVertical: 4,
-      borderRadius: 10,
-      backgroundColor: isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.04)',
-    },
-    rowRightPillText: {
-      color: colors.text.primary,
-      fontSize: 12,
-      fontWeight: '700',
-    },
-    segmentedRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.05)',
-      borderRadius: 10,
-      padding: 2,
-      gap: 2,
-      height: 36,
-    },
-    segBtn: {
-      height: 32,
-      paddingHorizontal: 10,
-      minWidth: 48,
-      borderRadius: 8,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    segBtnActive: {
-      backgroundColor: colors.accent.purple,
-    },
-    segBtnText: {
-      color: colors.text.secondary,
-      fontSize: 11,
-      fontWeight: '700',
-      textAlign: 'center',
-    },
-    segBtnTextActive: {
-      color: '#FFFFFF',
-      fontWeight: '800',
-    },
-    pinFormBox: {
-      padding: 12,
-      borderRadius: 14,
-      backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.03)',
-      gap: 8,
-    },
-    pinFormLabel: { color: colors.text.secondary, fontSize: 11, fontWeight: '700' },
-    pinInputRow: { flexDirection: 'row', gap: 10, alignItems: 'center' },
-    pinInput: {
-      flex: 1,
-      height: 40,
-      borderRadius: 10,
-      backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#FFFFFF',
-      paddingHorizontal: 12,
-      color: colors.text.primary,
-      fontSize: 16,
-      fontWeight: '800',
-      letterSpacing: 4,
-      textAlign: 'center',
-    },
-    savePinBtn: {
-      paddingHorizontal: 12,
-      height: 40,
-      borderRadius: 10,
-      backgroundColor: colors.accent.purple,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    savePinBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
-    removePinBtn: {
-      paddingHorizontal: 12,
-      height: 40,
-      borderRadius: 10,
-      backgroundColor: 'rgba(239, 68, 68, 0.15)',
-      borderWidth: 1,
-      borderColor: 'rgba(239, 68, 68, 0.3)',
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    removePinBtnText: { color: colors.accent.red, fontSize: 12, fontWeight: '700' },
-    betaHeaderBadge: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-      marginLeft: 'auto',
-      backgroundColor: isDark ? 'rgba(245, 158, 11, 0.15)' : 'rgba(245, 158, 11, 0.12)',
-      paddingHorizontal: 8,
-      paddingVertical: 2,
-      borderRadius: 8,
-      borderWidth: 0.5,
-      borderColor: isDark ? 'rgba(245, 158, 11, 0.35)' : 'rgba(245, 158, 11, 0.25)',
-    },
-    betaHeaderBadgeText: {
-      color: isDark ? '#FBBF24' : '#D97706',
-      fontSize: 10,
-      fontWeight: '800',
-      letterSpacing: 0.5,
-    },
-    betaBannerBox: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-      padding: 10,
-      borderRadius: 12,
-      backgroundColor: isDark ? 'rgba(245, 158, 11, 0.08)' : 'rgba(245, 158, 11, 0.06)',
-      borderWidth: 0.5,
-      borderColor: isDark ? 'rgba(245, 158, 11, 0.2)' : 'rgba(245, 158, 11, 0.15)',
-      marginVertical: 2,
-    },
-    betaBannerText: {
-      flex: 1,
-      color: isDark ? '#FCD34D' : '#B45309',
-      fontSize: 11,
-      lineHeight: 15,
-      fontWeight: '600',
-    },
-    settingTitleRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-    },
-    inlineBetaPill: {
-      backgroundColor: isDark ? 'rgba(245, 158, 11, 0.15)' : 'rgba(245, 158, 11, 0.1)',
-      paddingHorizontal: 6,
-      paddingVertical: 1.5,
-      borderRadius: 6,
-    },
-    inlineBetaPillText: {
-      color: isDark ? '#FBBF24' : '#D97706',
-      fontSize: 9,
-      fontWeight: '700',
-    },
-    disabledSettingRow: {
-      opacity: 0.65,
-    },
-    disabledText: {
-      color: colors.text.secondary,
-    },
-    disabledSubText: {
-      color: colors.text.muted,
-    },
-    disabledLockBadge: {
-      width: 32,
-      height: 32,
-      borderRadius: 8,
-      backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.03)',
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-    budgetInputWrap: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    budgetTextInput: {
-      width: 80,
-      height: 36,
-      borderRadius: 10,
-      backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.04)',
-      paddingHorizontal: 10,
-      color: colors.text.primary,
-      fontSize: 13,
-      fontWeight: '700',
-      textAlign: 'center',
-    },
-    saveBudgetBtn: {
-      width: 36,
-      height: 36,
-      borderRadius: 10,
-      backgroundColor: colors.accent.purple,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    accentRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-    },
-    accentSwatch: {
-      width: 28,
-      height: 28,
-      borderRadius: 14,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 2,
-      borderColor: 'transparent',
-    },
-    accentSwatchSelected: {
-      borderColor: '#FFFFFF',
-      transform: [{ scale: 1.15 }],
-    },
-    subNotificationContainer: {
-      marginTop: 4,
-      paddingTop: 4,
-      borderTopWidth: 0.5,
-      borderTopColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)',
-      gap: 2,
-    },
-    subNotifRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingVertical: 10,
-      borderBottomWidth: 0.5,
-      borderBottomColor: isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.03)',
-      gap: 10,
-    },
-    subNotifIconBox: {
-      width: 32,
-      height: 32,
-      borderRadius: 10,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    subNotifTitle: {
-      color: colors.text.primary,
-      fontSize: 12.5,
-      fontWeight: '700',
-    },
-    subNotifSub: {
-      color: colors.text.secondary,
-      fontSize: 10.5,
-      marginTop: 2,
-      lineHeight: 14,
-    },
-    aboutFooter: {
-      alignItems: 'center',
-      paddingVertical: 28,
-      paddingHorizontal: 20,
-      gap: 6,
-    },
-    aboutLogo: {
-      width: 56,
-      height: 56,
-      borderRadius: 16,
-      marginBottom: 8,
-    },
-    aboutAppName: {
-      color: colors.text.primary,
-      fontSize: 17,
-      fontWeight: '800',
-      letterSpacing: -0.3,
-    },
-    aboutVersion: {
-      color: colors.text.tertiary,
-      fontSize: 12,
-      fontWeight: '600',
-      marginBottom: 12,
-    },
-    aboutBadgeRow: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      justifyContent: 'center',
-      gap: 6,
-      marginBottom: 16,
-    },
-    aboutBadge: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-      paddingHorizontal: 8,
-      paddingVertical: 4,
-      borderRadius: 8,
-      backgroundColor: colors.accent.alpha(isDark ? 0.1 : 0.06),
-      borderWidth: 0.5,
-      borderColor: colors.accent.alpha(isDark ? 0.2 : 0.12),
-    },
-    aboutBadgeText: {
-      color: colors.text.secondary,
-      fontSize: 10,
-      fontWeight: '700',
-    },
-    aboutCheckUpdateBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 6,
-      paddingHorizontal: 20,
-      paddingVertical: 10,
-      borderRadius: 12,
-      backgroundColor: colors.accent.alpha(isDark ? 0.12 : 0.08),
-      borderWidth: 0.5,
-      borderColor: colors.accent.alpha(isDark ? 0.25 : 0.15),
-      marginBottom: 12,
-    },
-    aboutCheckUpdateText: {
-      color: colors.accent.purple,
-      fontSize: 13,
-      fontWeight: '700',
-    },
-    aboutMadeWith: {
-      color: colors.text.muted,
-      fontSize: 11,
-      fontWeight: '500',
-    },
-    telemetryCard: {
-      marginTop: 6,
-      marginBottom: 16,
-      paddingHorizontal: 14,
-      paddingVertical: 12,
-      borderRadius: 12,
-      backgroundColor: colors.accent.alpha(isDark ? 0.06 : 0.04),
-      borderWidth: 0.5,
-      borderColor: colors.accent.alpha(isDark ? 0.15 : 0.1),
-      width: '100%',
-    },
-    telemetryHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      marginBottom: 6,
-    },
-    telemetryTitle: {
-      color: colors.text.primary,
-      fontSize: 12,
-      fontWeight: '700',
-    },
-    telemetryText: {
-      color: colors.text.muted,
-      fontSize: 11,
-      lineHeight: 16,
-    },
-  });
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  innerWrap: {
+    width: '100%',
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingTop: 4,
+    paddingBottom: 2,
+  },
+  backBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  headerTitleWrap: {
+    flex: 1,
+    minWidth: 0,
+    gap: 1,
+  },
+  headerTitle: {
+    fontSize: 26,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+  },
+  headerSub: {
+    fontSize: 12.5,
+    fontWeight: '500',
+  },
+  twoCol: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+  },
+  col: {
+    flex: 1,
+    minWidth: 0,
+  },
+});

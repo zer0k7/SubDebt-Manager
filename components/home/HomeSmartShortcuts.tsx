@@ -1,173 +1,191 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, useWindowDimensions } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '../../hooks/useTheme';
+import { HomePalette, formatRelativeBackup } from '../../utils/homeFormat';
 
 interface HomeSmartShortcutsProps {
+  palette: HomePalette;
   walletCount: number;
   cloudProviderLabel?: string;
   cloudAutoEnabled: boolean;
   localAutoEnabled: boolean;
   lastBackupIso?: string;
+  isCompact: boolean;
+  gap: number;
   onOpenWallet: () => void;
   onOpenSettings: () => void;
 }
 
-const formatRelativeBackup = (iso?: string): string => {
-  if (!iso) return 'Preferences, Security & Sync';
-  const date = new Date(iso);
-  if (isNaN(date.getTime())) return 'Preferences, Security & Sync';
-  const diffMs = Date.now() - date.getTime();
-  const diffMins = Math.floor(diffMs / 60000);
-  if (diffMins < 1) return 'Synced just now';
-  if (diffMins < 60) return `Synced ${diffMins}m ago`;
-  const diffHours = Math.floor(diffMins / 60);
-  if (diffHours < 24) return `Synced ${diffHours}h ago`;
-  return `Last sync ${date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`;
-};
-
 export const HomeSmartShortcuts: React.FC<HomeSmartShortcutsProps> = ({
+  palette,
   walletCount,
   cloudProviderLabel,
   cloudAutoEnabled,
   localAutoEnabled,
   lastBackupIso,
+  isCompact,
+  gap,
   onOpenWallet,
   onOpenSettings,
 }) => {
-  const { colors, isDark } = useTheme();
-  const { width } = useWindowDimensions();
-  const isCompact = width < 365;
-  const styles = getStyles(colors, isDark, isCompact);
-
-  const hasAnyAutoProtection = Boolean(cloudProviderLabel && cloudAutoEnabled) || localAutoEnabled;
-  const settingsBadgeText = cloudProviderLabel
-    ? cloudAutoEnabled
-      ? 'Cloud Synced'
-      : 'Drive Linked'
-    : localAutoEnabled
-    ? 'Local Auto'
-    : 'Setup Backup';
-
-  const settingsTone = hasAnyAutoProtection ? colors.accent.green : colors.accent.amber;
-  const settingsSub = cloudProviderLabel
+  const { colors } = useTheme();
+  const isProtected = Boolean(cloudProviderLabel && cloudAutoEnabled) || localAutoEnabled;
+  const syncColor = isProtected ? palette.pos : palette.warn;
+  const syncBg = isProtected ? palette.posBg : palette.warnBg;
+  const syncLabel = cloudProviderLabel
     ? `${cloudProviderLabel} · ${formatRelativeBackup(lastBackupIso)}`
-    : formatRelativeBackup(lastBackupIso);
+    : localAutoEnabled
+    ? `Local auto · ${formatRelativeBackup(lastBackupIso)}`
+    : 'Setup backup';
 
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, { gap: isCompact ? 8 : gap }]}>
       <TouchableOpacity
-        style={styles.card}
+        style={[
+          styles.card,
+          {
+            backgroundColor: palette.surface,
+            borderColor: palette.border,
+            padding: isCompact ? 11 : 13,
+          },
+        ]}
         onPress={() => {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
           onOpenWallet();
         }}
-        activeOpacity={0.82}
+        activeOpacity={0.78}
+        accessibilityRole="button"
+        accessibilityLabel="Open ID and Card Wallet"
       >
-        <View style={styles.cardTop}>
-          <View style={[styles.iconBox, { backgroundColor: 'rgba(14, 165, 233, 0.14)' }]}>
-            <Ionicons name="card-outline" size={isCompact ? 17 : 19} color="#0EA5E9" />
-          </View>
-          <View style={[styles.statusPill, { backgroundColor: 'rgba(14, 165, 233, 0.14)' }]}>
-            <Text style={[styles.statusPillText, { color: '#0EA5E9' }]} numberOfLines={1}>
-              {walletCount > 0 ? `${walletCount} Saved` : 'Add Card'}
-            </Text>
-          </View>
+        <View
+          style={[
+            styles.iconBox,
+            {
+              width: isCompact ? 34 : 38,
+              height: isCompact ? 34 : 38,
+              borderRadius: isCompact ? 11 : 13,
+              backgroundColor: palette.accentSoft,
+            },
+          ]}
+        >
+          <Ionicons name="wallet-outline" size={isCompact ? 17 : 19} color={palette.accent} />
         </View>
-
         <View style={styles.textBlock}>
-          <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82}>
-            Card & ID Wallet
+          <Text
+            style={[styles.title, { color: colors.text.primary, fontSize: isCompact ? 12.5 : 13.5 }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
+          >
+            {isCompact ? 'Card Wallet' : 'ID & Card Wallet'}
           </Text>
-          <Text style={styles.subtitle} numberOfLines={1}>
-            {walletCount > 0 ? 'Cards, CVV, ATM PINs & IDs' : 'Store Debit, Credit & IDs offline'}
+          <Text
+            style={[styles.subtitle, { color: colors.text.muted }]}
+            numberOfLines={1}
+          >
+            {walletCount > 0 ? `${walletCount} saved offline` : 'Add cards or IDs'}
           </Text>
         </View>
       </TouchableOpacity>
 
       <TouchableOpacity
-        style={styles.card}
+        style={[
+          styles.card,
+          {
+            backgroundColor: palette.surface,
+            borderColor: palette.border,
+            padding: isCompact ? 11 : 13,
+          },
+        ]}
         onPress={() => {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
           onOpenSettings();
         }}
-        activeOpacity={0.82}
+        activeOpacity={0.78}
+        accessibilityRole="button"
+        accessibilityLabel="Open Backup and Sync settings"
       >
-        <View style={styles.cardTop}>
-          <View style={[styles.iconBox, { backgroundColor: `${settingsTone}1F` }]}>
-            <Ionicons name="settings-outline" size={isCompact ? 17 : 19} color={settingsTone} />
-          </View>
-          <View style={[styles.statusPill, { backgroundColor: `${settingsTone}1F` }]}>
-            <Text style={[styles.statusPillText, { color: settingsTone }]} numberOfLines={1}>
-              {settingsBadgeText}
+        <View
+          style={[
+            styles.iconBox,
+            {
+              width: isCompact ? 34 : 38,
+              height: isCompact ? 34 : 38,
+              borderRadius: isCompact ? 11 : 13,
+              backgroundColor: syncBg,
+            },
+          ]}
+        >
+          <Ionicons
+            name={isProtected ? 'cloud-done-outline' : 'cloud-offline-outline'}
+            size={isCompact ? 17 : 19}
+            color={syncColor}
+          />
+        </View>
+        <View style={styles.textBlock}>
+          <Text
+            style={[styles.title, { color: colors.text.primary, fontSize: isCompact ? 12.5 : 13.5 }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
+          >
+            Backup & Sync
+          </Text>
+          <View style={styles.statusLine}>
+            <View style={[styles.dot, { backgroundColor: syncColor }]} />
+            <Text style={[styles.subtitle, { color: colors.text.muted }]} numberOfLines={1}>
+              {syncLabel}
             </Text>
           </View>
-        </View>
-
-        <View style={styles.textBlock}>
-          <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82}>
-            Settings & Sync
-          </Text>
-          <Text style={styles.subtitle} numberOfLines={1}>
-            {settingsSub}
-          </Text>
         </View>
       </TouchableOpacity>
     </View>
   );
 };
 
-const getStyles = (colors: any, isDark: boolean, isCompact: boolean) =>
-  StyleSheet.create({
-    row: {
-      flexDirection: 'row',
-      gap: isCompact ? 8 : 10,
-    },
-    card: {
-      flex: 1,
-      minWidth: 0,
-      padding: isCompact ? 11 : 13,
-      borderRadius: 18,
-      backgroundColor: colors.glass.card,
-      borderWidth: 0.5,
-      borderColor: colors.glass.cardBorder,
-      gap: 10,
-    },
-    cardTop: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: 6,
-    },
-    iconBox: {
-      width: isCompact ? 30 : 34,
-      height: isCompact ? 30 : 34,
-      borderRadius: isCompact ? 9 : 11,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    statusPill: {
-      paddingHorizontal: 7,
-      paddingVertical: 3,
-      borderRadius: 8,
-      maxWidth: '62%',
-    },
-    statusPillText: {
-      fontSize: isCompact ? 9.5 : 10,
-      fontWeight: '700',
-    },
-    textBlock: {
-      gap: 2,
-    },
-    title: {
-      color: colors.text.primary,
-      fontSize: isCompact ? 12.5 : 13.5,
-      fontWeight: '800',
-    },
-    subtitle: {
-      color: colors.text.muted,
-      fontSize: isCompact ? 10 : 10.5,
-      fontWeight: '500',
-    },
-  });
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+  },
+  card: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderRadius: 22,
+    borderWidth: 1,
+  },
+  iconBox: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  textBlock: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  title: {
+    fontWeight: '700',
+  },
+  statusLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    minWidth: 0,
+  },
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    flexShrink: 0,
+  },
+  subtitle: {
+    fontSize: 11.5,
+    fontWeight: '500',
+    flexShrink: 1,
+  },
+});

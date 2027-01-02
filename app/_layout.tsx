@@ -11,11 +11,10 @@ SplashScreen.preventAutoHideAsync();
 
 import { StatusBar } from 'expo-status-bar';
 import { ThemeProvider, useTheme } from '../hooks/useTheme';
-import { AuthLockProvider } from '../context/AuthLockContext';
+import { AuthLockProvider, useAuthLock } from '../context/AuthLockContext';
 import * as Notifications from 'expo-notifications';
 import { initNotificationSystem, syncNotifications } from '../utils/notificationHelpers';
 import { resolveNotificationTap } from '../utils/notificationRouting';
-import { authenticate } from '../utils/authHelpers';
 import { checkForUpdate, UpdateInfo } from '../utils/updateChecker';
 import { checkAndRunScheduledSnapshot } from '../utils/vaultSnapshots';
 import { registerDailyBackupBackgroundTask } from '../utils/backgroundBackupTask';
@@ -25,40 +24,23 @@ import { initTelemetry, logEvent } from '../utils/telemetry';
 
 function AppLayout() {
   const { colors, isDark } = useTheme();
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [initialAuthDone, setInitialAuthDone] = useState(false);
-  const [showLockOverlay, setShowLockOverlay] = useState(false);
+  const { isLoaded: authLoaded, isLocked } = useAuthLock();
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [showUpdatePrompt, setShowUpdatePrompt] = useState(false);
-  
-  const handleAuth = async (isResume = false) => {
-    if (isResume) {
-      setShowLockOverlay(true);
-    }
-    const success = await authenticate();
-    setIsAuthenticated(success);
-    if (isResume) {
-      setShowLockOverlay(!success);
-    } else {
-      setInitialAuthDone(true);
-    }
-  };
 
   const appStateRef = useRef<string>('active');
   const authReadyRef = useRef<boolean>(false);
-  const showLockRef = useRef<boolean>(false);
+  const hasNavigatedRef = useRef<boolean>(false);
   const pendingTapRef = useRef<{ responseKey: string; data: Record<string, unknown> | null } | null>(null);
 
   useEffect(() => {
-    authReadyRef.current = initialAuthDone && isAuthenticated && !showLockOverlay;
-    showLockRef.current = showLockOverlay;
-  }, [initialAuthDone, isAuthenticated, showLockOverlay]);
+    authReadyRef.current = authLoaded && !isLocked;
+  }, [authLoaded, isLocked]);
 
   useEffect(() => {
     initTelemetry();
     logEvent('app_started');
     initNotificationSystem();
-    handleAuth(false);
     registerDailyBackupBackgroundTask();
     checkAndRunScheduledSnapshot();
 
@@ -102,7 +84,6 @@ function AppLayout() {
       const prev = appStateRef.current;
       appStateRef.current = nextAppState;
       if (prev === 'background' && nextAppState === 'active') {
-        handleAuth(true);
         checkAndRunScheduledSnapshot();
         syncNotifications('app_resume');
       }
@@ -117,7 +98,7 @@ function AppLayout() {
   const router = useRouter();
 
   useEffect(() => {
-    if (!initialAuthDone || !isAuthenticated || showLockOverlay) return;
+    if (!authLoaded || isLocked) return;
     if (!pendingTapRef.current) return;
     const pending = pendingTapRef.current;
     pendingTapRef.current = null;
@@ -130,10 +111,11 @@ function AppLayout() {
         }
       })
       .catch(() => {});
-  }, [initialAuthDone, isAuthenticated, showLockOverlay]);
+  }, [authLoaded, isLocked]);
 
   useEffect(() => {
-    if (!initialAuthDone || !isAuthenticated) return;
+    if (!authLoaded || isLocked || hasNavigatedRef.current) return;
+    hasNavigatedRef.current = true;
 
     const navigate = async () => {
       const hasSeen = await storage.getString(STORAGE_KEYS.HAS_SEEN_ONBOARDING);
@@ -145,7 +127,7 @@ function AppLayout() {
         router.replace(`/(tabs)/${tab}` as any);
       }
 
-      if (pendingTapRef.current && !showLockRef.current) {
+      if (pendingTapRef.current) {
         const pending = pendingTapRef.current;
         pendingTapRef.current = null;
         const dest = await resolveNotificationTap(pending, storage).catch(() => null);
@@ -163,32 +145,12 @@ function AppLayout() {
       }
     };
     navigate();
-  }, [initialAuthDone, isAuthenticated]);
+  }, [authLoaded, isLocked]);
 
-  if (!initialAuthDone) {
+  if (!authLoaded) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: colors.background.primary }]}>
-        <ActivityIndicator size="large" color={colors.accent.blue} />
-      </View>
-    );
-  }
-
-  if (!isAuthenticated && !showLockOverlay) {
-    return (
-      <View style={[styles.loadingContainer, { backgroundColor: colors.background.primary }]}>
-        <Ionicons name="lock-closed" size={64} color={colors.accent.blue} style={{ marginBottom: 20 }} />
-        <Text style={{ color: colors.text.primary, fontSize: 18, marginBottom: 30 }}>App Locked</Text>
-        <TouchableOpacity 
-          onPress={() => handleAuth(false)}
-          style={{ 
-            backgroundColor: colors.accent.blue, 
-            paddingHorizontal: 30, 
-            paddingVertical: 12, 
-            borderRadius: 25 
-          }}
-        >
-          <Text style={{ color: '#fff', fontWeight: 'bold' }}>Unlock</Text>
-        </TouchableOpacity>
+        <ActivityIndicator size="large" color={colors.accent.primary} />
       </View>
     );
   }
@@ -232,24 +194,6 @@ function AppLayout() {
       <Stack.Screen name="modals/person-ledger" options={{ animation: 'slide_from_right' }} />
     </Stack>
 
-      {showLockOverlay && (
-        <View style={[styles.lockOverlay, { backgroundColor: colors.background.primary }]}>
-          <Ionicons name="lock-closed" size={64} color={colors.accent.blue} style={{ marginBottom: 20 }} />
-          <Text style={{ color: colors.text.primary, fontSize: 18, marginBottom: 30 }}>App Locked</Text>
-          <TouchableOpacity 
-            onPress={() => handleAuth(true)}
-            style={{ 
-              backgroundColor: colors.accent.blue, 
-              paddingHorizontal: 30, 
-              paddingVertical: 12, 
-              borderRadius: 25 
-            }}
-          >
-            <Text style={{ color: '#fff', fontWeight: 'bold' }}>Unlock</Text>
-          </TouchableOpacity>
-        </View>
-      )}
-
       {updateInfo && (
         <UpdatePrompt
           visible={showUpdatePrompt}
@@ -287,7 +231,7 @@ export default function RootLayout() {
         <ThemeProvider>
           <SettingsProvider>
             <CategoryProvider>
-              <AuthLockProvider>
+              <AuthLockProvider isAppReady={splashFinished}>
                 {!splashFinished ? (
                   <CustomSplashScreen
                     onReady={handleSplashReady}

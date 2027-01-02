@@ -145,37 +145,49 @@ export function buildGroupCopy(
     };
   }
 
+  const uniqueNames = Array.from(
+    new Set(
+      occurrences
+        .map((occ) => occ.displayLabel.trim())
+        .filter((name) => Boolean(name))
+    )
+  );
+  const nameSummary =
+    uniqueNames.length > 2
+      ? `${uniqueNames[0]}, ${uniqueNames[1]} +${uniqueNames.length - 2} more`
+      : uniqueNames.join(' & ');
+
   if (category === 'bills_recharges') {
     return {
-      title: `${count} bills & plans coming up`,
-      body: 'Open SubDebt to review due bills and expiring plans.',
+      title: `${count} bills & recharges due`,
+      body: nameSummary || 'Open SubDebt to review due bills and expiring plans.',
     };
   }
 
   if (category === 'subscriptions_trials') {
     return {
-      title: `${count} subscriptions & trials`,
-      body: 'Open SubDebt to review upcoming renewals and trials.',
+      title: `${count} subscriptions renewing`,
+      body: nameSummary || 'Open SubDebt to review upcoming renewals and trials.',
     };
   }
 
   if (category === 'debts') {
     return {
       title: `${count} payments due`,
-      body: 'Open SubDebt to review amounts you owe.',
+      body: nameSummary || 'Open SubDebt to review amounts you owe.',
     };
   }
 
   if (category === 'credits') {
     return {
       title: `${count} repayments expected`,
-      body: 'Open SubDebt to review amounts owed to you.',
+      body: nameSummary || 'Open SubDebt to review amounts owed to you.',
     };
   }
 
   return {
     title: `${count} SubDebt reminders`,
-    body: 'Open SubDebt to review upcoming payments.',
+    body: nameSummary || 'Open SubDebt to review upcoming payments.',
   };
 }
 

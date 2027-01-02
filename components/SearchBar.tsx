@@ -17,6 +17,7 @@ interface SearchBarProps {
   placeholder?: string;
   accentColor?: string;
   accessibilityLabel?: string;
+  noMargin?: boolean;
 }
 
 export const SearchBar: React.FC<SearchBarProps> = ({
@@ -25,6 +26,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   placeholder = 'Search...',
   accentColor,
   accessibilityLabel,
+  noMargin = false,
 }) => {
   const { colors } = useTheme();
   const { reduceMotion } = useMotionConfig();
@@ -52,7 +54,13 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   }));
 
   return (
-    <Animated.View style={[styles.container, containerAnimatedStyle]}>
+    <Animated.View
+      style={[
+        styles.container,
+        noMargin && styles.noMargin,
+        containerAnimatedStyle,
+      ]}
+    >
       <Ionicons
         name="search-outline"
         size={18}
@@ -97,12 +105,16 @@ const getStyles = (colors: any) =>
       alignItems: 'center',
       backgroundColor: colors.glass.card,
       borderWidth: 1,
-      borderRadius: 14,
+      borderRadius: 12,
       marginHorizontal: 20,
       marginBottom: 12,
-      paddingHorizontal: 14,
-      height: 44,
-      gap: 10,
+      paddingHorizontal: 12,
+      height: 40,
+      gap: 8,
+    },
+    noMargin: {
+      marginHorizontal: 0,
+      marginBottom: 0,
     },
     input: {
       flex: 1,

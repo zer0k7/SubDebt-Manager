@@ -16,12 +16,28 @@ interface SettingsCoachMarkProps {
   visible: boolean;
   onDismiss: () => void;
   onPressSettings: () => void;
+  topOffset?: number;
+  rightOffset?: number;
 }
+
+const getContrastBadgeInk = (hex: string): string => {
+  if (!hex || !hex.startsWith('#')) return '#FFFFFF';
+  const c = hex.slice(1);
+  const full = c.length === 3 ? c.split('').map((x) => x + x).join('') : c;
+  if (full.length !== 6) return '#FFFFFF';
+  const r = parseInt(full.slice(0, 2), 16) / 255;
+  const g = parseInt(full.slice(2, 4), 16) / 255;
+  const b = parseInt(full.slice(4, 6), 16) / 255;
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return lum > 0.56 ? '#0A0D12' : '#FFFFFF';
+};
 
 export const SettingsCoachMark: React.FC<SettingsCoachMarkProps> = ({
   visible,
   onDismiss,
   onPressSettings,
+  topOffset,
+  rightOffset,
 }) => {
   const { colors, isDark } = useTheme();
   const styles = getStyles(colors, isDark);
@@ -89,6 +105,8 @@ export const SettingsCoachMark: React.FC<SettingsCoachMarkProps> = ({
     <Animated.View
       style={[
         styles.container,
+        topOffset !== undefined ? { top: topOffset } : null,
+        rightOffset !== undefined ? { right: rightOffset } : null,
         {
           opacity: opacityAnim,
           transform: [{ translateY: Animated.add(slideAnim, floatAnim) }],
@@ -179,13 +197,13 @@ const getStyles = (colors: any, isDark: boolean) =>
       letterSpacing: -0.2,
     },
     newBadge: {
-      backgroundColor: '#8B5CF6',
+      backgroundColor: colors.accent.primary,
       paddingHorizontal: 8,
       paddingVertical: 2,
       borderRadius: 999,
     },
     newBadgeText: {
-      color: '#FFFFFF',
+      color: getContrastBadgeInk(colors.accent.primary),
       fontSize: 10,
       fontWeight: '800',
       textTransform: 'uppercase',

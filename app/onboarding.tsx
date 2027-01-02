@@ -1,138 +1,318 @@
-import { useTheme } from '../hooks/useTheme';
-import React, { useRef, useState, useEffect } from 'react';
-import { 
-  View, Text, StyleSheet, FlatList, Dimensions, 
-  Animated, TouchableOpacity, SafeAreaView, Platform
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Animated,
+  FlatList,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  useWindowDimensions,
+  View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { AmbientBackground } from '../components/AmbientBackground';
-import { GlassButton } from '../components/GlassButton';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTheme } from '../hooks/useTheme';
 import { storage } from '../storage/mmkv';
 import { STORAGE_KEYS } from '../storage/keys';
+import { getContrastInk, getHomePalette } from '../utils/homeFormat';
 
-const { width, height } = Dimensions.get('window');
+interface OnboardingSlide {
+  id: string;
+  title: string;
+  description: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  tag: string;
+}
 
-const SLIDES = [
+const SLIDES: readonly OnboardingSlide[] = [
   {
     id: '1',
-    title: 'Track Your\nSubscriptions',
-    description: 'Never get caught off guard by a surprise renewal again. Monitor all your recurring expenses in one beautiful dashboard.',
-    icon: 'card-outline',
-    color: '#4FC3F7',
+    tag: 'Overview',
+    title: 'Your money,\nall in one place',
+    description:
+      'See net position, cashflow, budgets, and upcoming renewals clearly from one fast screen.',
+    icon: 'pie-chart-outline',
   },
   {
     id: '2',
-    title: 'Monitor Daily\nSpending',
-    description: 'Keep a close eye on your daily expenses, visualize your habits, and build a streak for tracking every day.',
-    icon: 'receipt-outline',
-    color: '#7c3aed',
+    tag: 'Subscriptions',
+    title: 'Never miss a\nrenewal or recharge',
+    description:
+      'Track recurring plans, prepaid expiries, and free trials with clear one-time reminders.',
+    icon: 'repeat-outline',
   },
   {
     id: '3',
-    title: 'Manage Debts\n& Lent Money',
-    description: 'Keep track of who owes you money and who you owe. Settle up seamlessly with smart tracking and celebrations.',
-    icon: 'wallet-outline',
-    color: '#FFB74D',
+    tag: 'Ledger',
+    title: 'Simple khata for\ndebts & lent money',
+    description:
+      'Record money given or received per person with partial settlements and clean running totals.',
+    icon: 'people-outline',
   },
   {
     id: '4',
-    title: '101% Offline\n& Private',
-    description: 'Your financial data never leaves your device. No servers, no tracking, just blazing fast local storage.',
+    tag: 'Privacy',
+    title: '100% offline\nand private',
+    description:
+      'Everything stays on your device with optional PIN or biometric lock and encrypted backups.',
     icon: 'shield-checkmark-outline',
-    color: '#66BB6A',
-  }
+  },
 ];
 
 export default function OnboardingScreen() {
-  const { colors } = useTheme();
-  const styles = getStyles(colors);
+  const { colors, isDark } = useTheme();
+  const palette = useMemo(() => getHomePalette(colors, isDark), [colors, isDark]);
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+
+  const isLandscape = width > height;
+  const isCompactPhone = !isLandscape && width <= 379;
+  const isShortScreen = height < 680;
+  const isTabletPortrait = !isLandscape && width >= 700;
+  const isWideHorizontal = isLandscape && width >= 620;
+
+  const leftSafePad = Math.max(20, insets.left + 12);
+  const rightSafePad = Math.max(20, insets.right + 12);
+  const topSafePad = insets.top + (isShortScreen ? 8 : 12);
+  const bottomSafePad = Math.max(insets.bottom, 16) + (isShortScreen ? 8 : 16);
+
+  const iconBoxSize = isWideHorizontal
+    ? 112
+    : isTabletPortrait
+    ? 132
+    : isCompactPhone || isShortScreen
+    ? 88
+    : 112;
+  const iconSize = Math.round(iconBoxSize * 0.44);
+  const titleSize = isTabletPortrait ? 34 : isCompactPhone || isShortScreen ? 26 : 31;
+  const titleLineHeight = Math.round(titleSize * 1.18);
+  const descSize = isTabletPortrait ? 16.5 : isCompactPhone || isShortScreen ? 14 : 15.5;
+  const contentMaxWidth = isWideHorizontal ? 760 : isTabletPortrait ? 560 : 420;
+  const footerMaxWidth = isTabletPortrait || isWideHorizontal ? 420 : undefined;
+
   const scrollX = useRef(new Animated.Value(0)).current;
-  const flatListRef = useRef<FlatList>(null);
+  const flatListRef = useRef<FlatList<OnboardingSlide>>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
 
-  // Animations for content elements
-  const slideAnim = useRef(new Animated.Value(50)).current;
-  const opacityAnim = useRef(new Animated.Value(0)).current;
-
   useEffect(() => {
-    Animated.parallel([
-      Animated.timing(opacityAnim, { toValue: 1, duration: 600, useNativeDriver: true }),
-      Animated.spring(slideAnim, { toValue: 0, friction: 8, tension: 40, useNativeDriver: true }),
-    ]).start();
-  }, [currentIndex]);
+    const offset = currentIndex * width;
+    scrollX.setValue(offset);
+    flatListRef.current?.scrollToOffset({ offset, animated: false });
+  }, [width]);
 
-  const viewableItemsChanged = useRef(({ viewableItems }: any) => {
-    if (viewableItems[0]) {
-      setCurrentIndex(viewableItems[0].index);
-      opacityAnim.setValue(0);
-      slideAnim.setValue(50);
-    }
-  }).current;
-
-  const viewConfig = useRef({ viewAreaCoveragePercentThreshold: 50 }).current;
-
-  const scrollToNext = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    if (currentIndex < SLIDES.length - 1) {
-      flatListRef.current?.scrollToIndex({ index: currentIndex + 1, animated: true });
-    } else {
-      finishOnboarding();
-    }
-  };
-
-  const finishOnboarding = async () => {
+  const finishOnboarding = useCallback(async () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     await storage.set(STORAGE_KEYS.HAS_SEEN_ONBOARDING, 'true');
-    router.replace('/(tabs)/subscriptions');
-  };
+    router.replace('/(tabs)/home');
+  }, [router]);
 
-  const renderItem = ({ item, index }: { item: typeof SLIDES[0], index: number }) => {
-    // Parallax effect for icon
-    const inputRange = [(index - 1) * width, index * width, (index + 1) * width];
-    const scale = scrollX.interpolate({
-      inputRange,
-      outputRange: [0.5, 1, 0.5],
-      extrapolate: 'clamp',
-    });
-    
-    const translateY = scrollX.interpolate({
-      inputRange,
-      outputRange: [100, 0, 100],
-      extrapolate: 'clamp',
-    });
+  const handleNext = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (currentIndex < SLIDES.length - 1) {
+      const nextIndex = currentIndex + 1;
+      setCurrentIndex(nextIndex);
+      flatListRef.current?.scrollToIndex({ index: nextIndex, animated: true });
+      return;
+    }
+    finishOnboarding();
+  }, [currentIndex, finishOnboarding]);
 
-    return (
-      <View style={styles.slide}>
-        <Animated.View style={[styles.iconContainer, { transform: [{ scale }, { translateY }] }]}>
-          <View style={[styles.iconGlow, { backgroundColor: item.color }]} />
-          <Ionicons name={item.icon as any} size={100} color={item.color} />
-        </Animated.View>
+  const handleBack = useCallback(() => {
+    if (currentIndex <= 0) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const prevIndex = currentIndex - 1;
+    setCurrentIndex(prevIndex);
+    flatListRef.current?.scrollToIndex({ index: prevIndex, animated: true });
+  }, [currentIndex]);
 
-        <Animated.View style={[styles.textContainer, { 
-          opacity: opacityAnim,
-          transform: [{ translateY: slideAnim }]
-        }]}>
-          <Text style={styles.title}>{item.title}</Text>
-          <Text style={styles.description}>{item.description}</Text>
-        </Animated.View>
-      </View>
-    );
-  };
+  const handleMomentumEnd = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      if (width <= 0) return;
+      const nextIndex = Math.round(event.nativeEvent.contentOffset.x / width);
+      const clamped = Math.max(0, Math.min(SLIDES.length - 1, nextIndex));
+      setCurrentIndex(clamped);
+    },
+    [width]
+  );
+
+  const getItemLayout = useCallback(
+    (_: ArrayLike<OnboardingSlide> | null | undefined, index: number) => ({
+      length: width,
+      offset: width * index,
+      index,
+    }),
+    [width]
+  );
+
+  const accentInk = getContrastInk(palette.accent);
+  const isLast = currentIndex === SLIDES.length - 1;
+
+  const renderItem = useCallback(
+    ({ item, index }: { item: OnboardingSlide; index: number }) => {
+      const inputRange = [(index - 1) * width, index * width, (index + 1) * width];
+      const scale = scrollX.interpolate({
+        inputRange,
+        outputRange: [0.88, 1, 0.88],
+        extrapolate: 'clamp',
+      });
+      const opacity = scrollX.interpolate({
+        inputRange,
+        outputRange: [0.35, 1, 0.35],
+        extrapolate: 'clamp',
+      });
+
+      return (
+        <View
+          style={[
+            styles.slide,
+            {
+              width,
+              paddingLeft: leftSafePad,
+              paddingRight: rightSafePad,
+            },
+          ]}
+        >
+          <Animated.View
+            style={[
+              styles.slideInner,
+              isWideHorizontal ? styles.slideRow : styles.slideColumn,
+              {
+                maxWidth: contentMaxWidth,
+                opacity,
+                transform: [{ scale }],
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.iconTile,
+                {
+                  width: iconBoxSize,
+                  height: iconBoxSize,
+                  borderRadius: Math.round(iconBoxSize * 0.28),
+                  backgroundColor: palette.accentSoft,
+                  borderColor: palette.border,
+                },
+              ]}
+            >
+              <Ionicons name={item.icon} size={iconSize} color={palette.accent} />
+            </View>
+
+            <View
+              style={[
+                styles.copyBlock,
+                isWideHorizontal ? styles.copyLeft : styles.copyCenter,
+              ]}
+            >
+              <View style={[styles.tagPill, { backgroundColor: palette.surfaceMuted }]}>
+                <Text style={[styles.tagText, { color: palette.accent }]}>{item.tag}</Text>
+              </View>
+
+              <Text
+                style={[
+                  styles.title,
+                  {
+                    color: colors.text.primary,
+                    fontSize: titleSize,
+                    lineHeight: titleLineHeight,
+                    textAlign: isWideHorizontal ? 'left' : 'center',
+                  },
+                ]}
+              >
+                {item.title}
+              </Text>
+
+              <Text
+                style={[
+                  styles.description,
+                  {
+                    color: colors.text.secondary,
+                    fontSize: descSize,
+                    lineHeight: Math.round(descSize * 1.48),
+                    textAlign: isWideHorizontal ? 'left' : 'center',
+                  },
+                ]}
+              >
+                {item.description}
+              </Text>
+            </View>
+          </Animated.View>
+        </View>
+      );
+    },
+    [
+      colors.text.primary,
+      colors.text.secondary,
+      contentMaxWidth,
+      descSize,
+      iconBoxSize,
+      iconSize,
+      isWideHorizontal,
+      leftSafePad,
+      palette.accent,
+      palette.accentSoft,
+      palette.border,
+      palette.surfaceMuted,
+      rightSafePad,
+      scrollX,
+      titleLineHeight,
+      titleSize,
+      width,
+    ]
+  );
 
   return (
-    <SafeAreaView style={styles.container}>
-      <AmbientBackground />
-      
-      {/* Skip Button */}
-      <View style={styles.header}>
-        {currentIndex < SLIDES.length - 1 ? (
-          <TouchableOpacity onPress={finishOnboarding} style={styles.skipBtn}>
-            <Text style={styles.skipText}>Skip</Text>
+    <View
+      style={[
+        styles.container,
+        {
+          backgroundColor: palette.bg,
+          paddingTop: topSafePad,
+          paddingBottom: bottomSafePad,
+        },
+      ]}
+    >
+      <View
+        style={[
+          styles.header,
+          { paddingLeft: leftSafePad, paddingRight: rightSafePad },
+        ]}
+      >
+        {currentIndex > 0 ? (
+          <TouchableOpacity
+            onPress={handleBack}
+            style={[
+              styles.headerBtn,
+              { backgroundColor: palette.surface, borderColor: palette.border },
+            ]}
+            activeOpacity={0.76}
+            accessibilityRole="button"
+            accessibilityLabel="Previous slide"
+          >
+            <Ionicons name="chevron-back" size={19} color={colors.text.primary} />
           </TouchableOpacity>
-        ) : <View />}
+        ) : (
+          <View style={styles.headerSpacer} />
+        )}
+
+        {!isLast ? (
+          <TouchableOpacity
+            onPress={finishOnboarding}
+            style={styles.skipBtn}
+            activeOpacity={0.72}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityRole="button"
+            accessibilityLabel="Skip onboarding"
+          >
+            <Text style={[styles.skipText, { color: colors.text.muted }]}>Skip</Text>
+          </TouchableOpacity>
+        ) : (
+          <View style={styles.headerSpacer} />
+        )}
       </View>
 
       <FlatList
@@ -144,133 +324,189 @@ export default function OnboardingScreen() {
         pagingEnabled
         showsHorizontalScrollIndicator={false}
         bounces={false}
+        getItemLayout={getItemLayout}
+        onMomentumScrollEnd={handleMomentumEnd}
         onScroll={Animated.event(
           [{ nativeEvent: { contentOffset: { x: scrollX } } }],
           { useNativeDriver: false }
         )}
-        onViewableItemsChanged={viewableItemsChanged}
-        viewabilityConfig={viewConfig}
-        scrollEventThrottle={32}
+        scrollEventThrottle={16}
+        style={styles.list}
       />
 
-      <View style={styles.footer}>
-        {/* Pagination Dots */}
-        <View style={styles.pagination}>
-          {SLIDES.map((_, i) => {
-            const inputRange = [(i - 1) * width, i * width, (i + 1) * width];
-            const dotWidth = scrollX.interpolate({
-              inputRange,
-              outputRange: [8, 24, 8],
-              extrapolate: 'clamp',
-            });
-            const opacity = scrollX.interpolate({
-              inputRange,
-              outputRange: [0.3, 1, 0.3],
-              extrapolate: 'clamp',
-            });
-            return (
-              <Animated.View 
-                key={i} 
-                style={[styles.dot, { width: dotWidth, opacity }]} 
-              />
-            );
-          })}
-        </View>
+      <View
+        style={[
+          styles.footerOuter,
+          { paddingLeft: leftSafePad, paddingRight: rightSafePad },
+        ]}
+      >
+        <View style={[styles.footerInner, footerMaxWidth ? { maxWidth: footerMaxWidth } : null]}>
+          <View style={styles.pagination}>
+            {SLIDES.map((slide, i) => {
+              const inputRange = [(i - 1) * width, i * width, (i + 1) * width];
+              const dotWidth = scrollX.interpolate({
+                inputRange,
+                outputRange: [8, 24, 8],
+                extrapolate: 'clamp',
+              });
+              const dotOpacity = scrollX.interpolate({
+                inputRange,
+                outputRange: [0.28, 1, 0.28],
+                extrapolate: 'clamp',
+              });
+              return (
+                <Animated.View
+                  key={slide.id}
+                  style={[
+                    styles.dot,
+                    {
+                      width: dotWidth,
+                      opacity: dotOpacity,
+                      backgroundColor: palette.accent,
+                    },
+                  ]}
+                />
+              );
+            })}
+          </View>
 
-        {/* Next/Start Button */}
-        <View style={styles.buttonContainer}>
-          <GlassButton 
-            title={currentIndex === SLIDES.length - 1 ? "Get Started" : "Continue"} 
-            onPress={scrollToNext} 
-            size="large"
-          />
+          <TouchableOpacity
+            style={[styles.primaryBtn, { backgroundColor: palette.accent }]}
+            onPress={handleNext}
+            activeOpacity={0.82}
+            accessibilityRole="button"
+            accessibilityLabel={isLast ? 'Get Started' : 'Continue'}
+          >
+            <Text style={[styles.primaryBtnText, { color: accentInk }]}>
+              {isLast ? 'Get Started' : 'Continue'}
+            </Text>
+            <Ionicons
+              name={isLast ? 'checkmark' : 'arrow-forward'}
+              size={18}
+              color={accentInk}
+            />
+          </TouchableOpacity>
         </View>
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 
-const getStyles = (colors: any) => StyleSheet.create({
+const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background.primary,
   },
   header: {
-    height: 80,
-    justifyContent: 'flex-end',
-    alignItems: 'flex-end',
-    paddingHorizontal: 24,
-    paddingBottom: 10,
-    zIndex: 10,
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  headerBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerSpacer: {
+    width: 38,
+    height: 38,
   },
   skipBtn: {
-    padding: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
   },
   skipText: {
-    color: colors.text.muted,
-    fontSize: 15,
+    fontSize: 14.5,
     fontWeight: '600',
   },
+  list: {
+    flex: 1,
+  },
   slide: {
-    width,
+    flex: 1,
     alignItems: 'center',
-    paddingTop: height * 0.1,
-  },
-  iconContainer: {
-    width: 200,
-    height: 200,
     justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 40,
   },
-  iconGlow: {
-    position: 'absolute',
-    width: 140,
-    height: 140,
-    borderRadius: 70,
-    opacity: 0.15,
-    transform: [{ scale: 1.5 }],
-  },
-  textContainer: {
-    paddingHorizontal: 32,
+  slideInner: {
+    width: '100%',
     alignItems: 'center',
+    justifyContent: 'center',
+  },
+  slideColumn: {
+    flexDirection: 'column',
+    gap: 24,
+  },
+  slideRow: {
+    flexDirection: 'row',
+    gap: 36,
+  },
+  iconTile: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    flexShrink: 0,
+  },
+  copyBlock: {
+    gap: 12,
+    flexShrink: 1,
+  },
+  copyCenter: {
+    alignItems: 'center',
+    paddingHorizontal: 8,
+  },
+  copyLeft: {
+    alignItems: 'flex-start',
+    flex: 1,
+    minWidth: 0,
+  },
+  tagPill: {
+    paddingHorizontal: 11,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  tagText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
   title: {
-    color: colors.text.primary,
-    fontSize: 34,
     fontWeight: '800',
-    textAlign: 'center',
-    marginBottom: 16,
-    lineHeight: 42,
-    letterSpacing: -0.5,
+    letterSpacing: -0.7,
   },
   description: {
-    color: colors.text.secondary,
-    fontSize: 16,
-    textAlign: 'center',
-    lineHeight: 24,
-    paddingHorizontal: 16,
+    fontWeight: '500',
+    maxWidth: 360,
   },
-  footer: {
-    paddingHorizontal: 24,
-    paddingBottom: Platform.OS === 'ios' ? 0 : 24,
-    position: 'absolute',
-    bottom: 40,
+  footerOuter: {
+    alignItems: 'center',
+    paddingTop: 12,
+  },
+  footerInner: {
     width: '100%',
+    gap: 18,
   },
   pagination: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 32,
+    gap: 6,
   },
   dot: {
-    height: 8,
+    height: 7,
     borderRadius: 4,
-    backgroundColor: colors.accent.blue,
-    marginHorizontal: 4,
   },
-  buttonContainer: {
-    width: '100%',
+  primaryBtn: {
+    height: 48,
+    borderRadius: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  primaryBtnText: {
+    fontSize: 15,
+    fontWeight: '700',
   },
 });

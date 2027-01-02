@@ -2,8 +2,9 @@ import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   LayoutChangeEvent,
   Platform,
+  Pressable,
   StyleSheet,
-  TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import Animated, {
@@ -17,7 +18,12 @@ import * as Haptics from 'expo-haptics';
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MOTION_DISTANCES, MOTION_DURATIONS, MOTION_SPRINGS } from '../constants/motion';
-import { FLOATING_NAV_METRICS } from '../constants/navigation';
+import {
+  FLOATING_NAV_METRICS,
+  getFloatingNavBottom,
+  getFloatingNavSideInset,
+} from '../constants/navigation';
+import { useNavBarScroll } from '../context/NavBarScrollContext';
 import { useMotionConfig } from '../hooks/useMotionConfig';
 import { useTheme } from '../hooks/useTheme';
 import { NavSlotRect, SlidingNavCapsule } from './SlidingNavCapsule';
@@ -30,7 +36,7 @@ interface TabConfig {
   activeIcon: string;
 }
 
-const tabs: TabConfig[] = [
+const TABS: TabConfig[] = [
   { key: 'home', name: 'home', label: 'Home', icon: 'home-outline', activeIcon: 'home' },
   { key: 'accounts', name: 'accounts', label: 'Banks', icon: 'business-outline', activeIcon: 'business' },
   { key: 'subscriptions', name: 'subscriptions', label: 'Subs', icon: 'card-outline', activeIcon: 'card' },
@@ -43,9 +49,28 @@ export interface CustomTabBarProps extends BottomTabBarProps {
   isMenuOpen?: boolean;
 }
 
+function getContrastInk(hex: string): string {
+  if (!hex || !hex.startsWith('#')) {
+    return '#FFFFFF';
+  }
+  const clean = hex.slice(1);
+  const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
+  if (full.length !== 6) {
+    return '#FFFFFF';
+  }
+  const r = parseInt(full.slice(0, 2), 16) / 255;
+  const g = parseInt(full.slice(2, 4), 16) / 255;
+  const b = parseInt(full.slice(4, 6), 16) / 255;
+  const toLinear = (v: number) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+  const lum = 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+  return lum > 0.36 ? '#0A0D12' : '#FFFFFF';
+}
+
 interface NavTabButtonProps {
   tabConfig: TabConfig;
   isFocused: boolean;
+  showLabel: boolean;
+  isMini: boolean;
   activeColor: string;
   inactiveColor: string;
   onPress: () => void;
@@ -55,6 +80,8 @@ interface NavTabButtonProps {
 const NavTabButton = memo(function NavTabButton({
   tabConfig,
   isFocused,
+  showLabel,
+  isMini,
   activeColor,
   inactiveColor,
   onPress,
@@ -62,6 +89,7 @@ const NavTabButton = memo(function NavTabButton({
 }: NavTabButtonProps) {
   const { reduceMotion } = useMotionConfig();
   const focusProgress = useSharedValue(isFocused ? 1 : 0);
+  const labelProgress = useSharedValue(showLabel ? 1 : 0);
   const pressScale = useSharedValue(1);
 
   useEffect(() => {
@@ -72,26 +100,45 @@ const NavTabButton = memo(function NavTabButton({
     focusProgress.value = withSpring(isFocused ? 1 : 0, FLOATING_NAV_METRICS.iconSpring);
   }, [focusProgress, isFocused, reduceMotion]);
 
+  useEffect(() => {
+    if (reduceMotion) {
+      labelProgress.value = showLabel ? 1 : 0;
+      return;
+    }
+    labelProgress.value = withTiming(showLabel ? 1 : 0, {
+      duration: FLOATING_NAV_METRICS.fadeDuration,
+    });
+  }, [labelProgress, reduceMotion, showLabel]);
+
   const iconAnimatedStyle = useAnimatedStyle(() => ({
     transform: [
-      { translateY: -1.5 * focusProgress.value },
-      { scale: (1 + 0.12 * focusProgress.value) * pressScale.value },
+      { translateY: -1 * focusProgress.value * labelProgress.value },
+      { scale: (1 + 0.08 * focusProgress.value) * pressScale.value },
     ],
   }));
 
   const labelAnimatedStyle = useAnimatedStyle(() => ({
-    opacity: 0.72 + 0.28 * focusProgress.value,
-    transform: [{ scale: (0.96 + 0.04 * focusProgress.value) * pressScale.value }],
+    opacity: labelProgress.value,
+    maxHeight: 14 * labelProgress.value,
+    marginTop: 2 * labelProgress.value,
+    transform: [{ scale: 0.86 + 0.14 * labelProgress.value }],
   }));
 
+  const visible = !isMini || isFocused;
+  if (!visible) {
+    return null;
+  }
+
+  const iconColor = isFocused ? activeColor : inactiveColor;
+
   return (
-    <TouchableOpacity
-      style={tabStyles.tab}
+    <Pressable
+      style={styles.tab}
       onLayout={onSlotLayout}
       onPress={onPress}
       onPressIn={() => {
         if (!reduceMotion) {
-          pressScale.value = withTiming(0.92, { duration: MOTION_DURATIONS.pressIn });
+          pressScale.value = withTiming(0.9, { duration: MOTION_DURATIONS.pressIn });
         }
       }}
       onPressOut={() => {
@@ -99,24 +146,23 @@ const NavTabButton = memo(function NavTabButton({
           pressScale.value = withSpring(1, FLOATING_NAV_METRICS.iconSpring);
         }
       }}
-      activeOpacity={0.9}
       accessibilityRole="tab"
       accessibilityLabel={tabConfig.label}
       accessibilityState={{ selected: isFocused }}
     >
-      <View style={tabStyles.tabContent}>
+      <View style={styles.tabContent}>
         <Animated.View style={iconAnimatedStyle}>
           <Ionicons
-            name={(isFocused ? tabConfig.activeIcon : tabConfig.icon) as any}
+            name={(isFocused ? tabConfig.activeIcon : tabConfig.icon) as keyof typeof Ionicons.glyphMap}
             size={21}
-            color={isFocused ? activeColor : inactiveColor}
+            color={iconColor}
           />
         </Animated.View>
         <Animated.Text
           style={[
-            tabStyles.label,
-            { color: isFocused ? activeColor : inactiveColor },
-            isFocused && tabStyles.labelActive,
+            styles.label,
+            { color: iconColor },
+            isFocused && styles.labelActive,
             labelAnimatedStyle,
           ]}
           numberOfLines={1}
@@ -124,19 +170,100 @@ const NavTabButton = memo(function NavTabButton({
           {tabConfig.label}
         </Animated.Text>
       </View>
-    </TouchableOpacity>
+    </Pressable>
   );
 });
 
-export const FloatingNavBar: React.FC<CustomTabBarProps> = ({ state, navigation }) => {
-  const { colors, isDark } = useTheme();
-  const styles = getStyles(isDark);
+interface DockFabProps {
+  onPress: () => void;
+  isMenuOpen: boolean;
+}
+
+const DockFab = memo(function DockFab({ onPress, isMenuOpen }: DockFabProps) {
+  const { colors } = useTheme();
+  const { reduceMotion } = useMotionConfig();
+  const openProgress = useSharedValue(isMenuOpen ? 1 : 0);
+  const scale = useSharedValue(1);
+
+  useEffect(() => {
+    const target = isMenuOpen ? 1 : 0;
+    if (reduceMotion) {
+      openProgress.value = target;
+      return;
+    }
+    openProgress.value = withSpring(target, MOTION_SPRINGS.fab);
+  }, [isMenuOpen, openProgress, reduceMotion]);
+
+  const bgColor = isMenuOpen ? colors.accent.red : colors.accent.primary;
+  const iconColor = getContrastInk(bgColor);
+
+  const fabAnimatedStyle = useAnimatedStyle(() => ({
+    borderRadius:
+      FLOATING_NAV_METRICS.fabSize / 2 -
+      (FLOATING_NAV_METRICS.fabSize / 2 - FLOATING_NAV_METRICS.fabOpenBorderRadius) *
+        openProgress.value,
+    transform: [{ scale: scale.value }],
+  }));
+
+  const iconAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${openProgress.value * 45}deg` }],
+  }));
+
+  return (
+    <Pressable
+      onPress={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        onPress();
+      }}
+      onPressIn={() => {
+        if (!reduceMotion) {
+          scale.value = withTiming(MOTION_DISTANCES.fabPressScale, {
+            duration: MOTION_DURATIONS.pressIn,
+          });
+        }
+      }}
+      onPressOut={() => {
+        scale.value = reduceMotion ? 1 : withSpring(1, MOTION_SPRINGS.press);
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={isMenuOpen ? 'Close quick add menu' : 'Open quick add menu'}
+      accessibilityState={{ expanded: isMenuOpen }}
+      style={styles.fabTouch}
+    >
+      <Animated.View
+        style={[
+          styles.fab,
+          {
+            backgroundColor: bgColor,
+            shadowColor: bgColor,
+          },
+          fabAnimatedStyle,
+        ]}
+      >
+        <Animated.View style={iconAnimatedStyle}>
+          <Ionicons name="add" size={26} color={iconColor} />
+        </Animated.View>
+      </Animated.View>
+    </Pressable>
+  );
+});
+
+export const FloatingNavBar: React.FC<CustomTabBarProps> = ({
+  state,
+  navigation,
+  onAddPress,
+  isMenuOpen = false,
+}) => {
+  const { colors, isDark, dynamicColorEnabled, dynamicColorSupported } = useTheme();
+  const { reduceMotion } = useMotionConfig();
+  const { collapseState, expandNav, resetForTabChange } = useNavBarScroll();
   const insets = useSafeAreaInsets();
-  const [trackWidth, setTrackWidth] = useState(0);
+  const { width: windowWidth } = useWindowDimensions();
+  const [rowWidth, setRowWidth] = useState(0);
   const [slotRects, setSlotRects] = useState<Record<string, NavSlotRect>>({});
 
   const visibleRoutes = useMemo(
-    () => state.routes.filter((route) => tabs.some((t) => t.name === route.name)),
+    () => state.routes.filter((route) => TABS.some((t) => t.name === route.name)),
     [state.routes]
   );
 
@@ -149,11 +276,62 @@ export const FloatingNavBar: React.FC<CustomTabBarProps> = ({ state, navigation 
     return idx >= 0 ? idx : 0;
   }, [effectiveRouteName, visibleRoutes]);
 
-  const activeVisibleRoute = visibleRoutes[activeVisibleIndex];
-  const activeSlotRect = activeVisibleRoute ? slotRects[activeVisibleRoute.name] : undefined;
+  useEffect(() => {
+    resetForTabChange();
+  }, [effectiveRouteName, resetForTabChange]);
 
-  const handleTrackLayout = useCallback((event: LayoutChangeEvent) => {
-    setTrackWidth(event.nativeEvent.layout.width);
+  const effectiveCollapse = isMenuOpen ? 'expanded' : collapseState;
+  const isMini = effectiveCollapse === 'mini';
+  const showLabel = effectiveCollapse === 'expanded';
+
+  const maxFullWidth =
+    rowWidth > 0
+      ? Math.max(
+          FLOATING_NAV_METRICS.miniWidth,
+          rowWidth - FLOATING_NAV_METRICS.fabSize - FLOATING_NAV_METRICS.fabGap
+        )
+      : 0;
+
+  const targetPillWidth = useMemo(() => {
+    if (rowWidth <= 0) {
+      return 0;
+    }
+    if (effectiveCollapse === 'expanded') {
+      return maxFullWidth;
+    }
+    if (effectiveCollapse === 'compact') {
+      return Math.min(
+        maxFullWidth,
+        Math.round(Math.max(FLOATING_NAV_METRICS.compactMinWidth, maxFullWidth * FLOATING_NAV_METRICS.compactWidthRatio))
+      );
+    }
+    return FLOATING_NAV_METRICS.miniWidth;
+  }, [effectiveCollapse, maxFullWidth, rowWidth]);
+
+  const animatedPillWidth = useSharedValue(0);
+
+  useEffect(() => {
+    if (targetPillWidth <= 0) {
+      return;
+    }
+    if (animatedPillWidth.value <= 0 || reduceMotion) {
+      animatedPillWidth.value = targetPillWidth;
+    } else {
+      animatedPillWidth.value = withSpring(targetPillWidth, FLOATING_NAV_METRICS.dockSpring);
+    }
+  }, [animatedPillWidth, reduceMotion, targetPillWidth]);
+
+  const pillAnimatedStyle = useAnimatedStyle(() =>
+    animatedPillWidth.value > 0
+      ? { width: animatedPillWidth.value, flex: undefined }
+      : { flex: 1 }
+  );
+
+  const handleRowLayout = useCallback((event: LayoutChangeEvent) => {
+    const nextWidth = event.nativeEvent.layout.width;
+    if (nextWidth > 0) {
+      setRowWidth(nextWidth);
+    }
   }, []);
 
   const handleTabSlotLayout = useCallback((routeName: string, event: LayoutChangeEvent) => {
@@ -167,29 +345,59 @@ export const FloatingNavBar: React.FC<CustomTabBarProps> = ({ state, navigation 
     });
   }, []);
 
+  const activeVisibleRoute = visibleRoutes[activeVisibleIndex];
+  const activeSlotRect = !isMini && activeVisibleRoute ? slotRects[activeVisibleRoute.name] : undefined;
+
+  const pillBg = dynamicColorEnabled && dynamicColorSupported
+    ? colors.glass.card
+    : isDark
+    ? '#161922'
+    : '#FFFFFF';
+  const pillBorder = isDark ? 'rgba(255, 255, 255, 0.11)' : 'rgba(15, 23, 42, 0.08)';
+  const capsuleBg = colors.accent.alpha(isDark ? 0.22 : 0.14);
+  const bottom = getFloatingNavBottom(insets.bottom);
+  const sideInset = getFloatingNavSideInset(windowWidth, insets.left, insets.right);
+
   return (
     <View
-      style={[styles.container, { bottom: insets.bottom > 0 ? insets.bottom + 10 : 24 }]}
+      style={[styles.row, { bottom, left: sideInset, right: sideInset }]}
+      onLayout={handleRowLayout}
+      pointerEvents="box-none"
       accessibilityRole="tablist"
     >
-      <View style={styles.inner}>
-        <View style={styles.track} onLayout={handleTrackLayout}>
+      <Animated.View
+        style={[
+          styles.pill,
+          {
+            backgroundColor: pillBg,
+            borderColor: pillBorder,
+            shadowOpacity: isDark ? 0.55 : 0.13,
+          },
+          pillAnimatedStyle,
+        ]}
+      >
+        <View style={styles.track}>
           <SlidingNavCapsule
             activeIndex={activeVisibleIndex}
             tabCount={visibleRoutes.length}
-            trackWidth={trackWidth}
+            pillWidth={targetPillWidth > 0 ? targetPillWidth : maxFullWidth}
             activeSlotRect={activeSlotRect}
-            color={colors.accent.alpha(isDark ? 0.18 : 0.13)}
-            borderColor={colors.accent.alpha(isDark ? 0.34 : 0.26)}
-            accentColor={colors.accent.blue}
+            color={capsuleBg}
+            isMini={isMini}
           />
           {visibleRoutes.map((route) => {
             const isFocused = route.name === effectiveRouteName;
-            const tabConfig = tabs.find((t) => t.name === route.name);
-            if (!tabConfig) return null;
+            const tabConfig = TABS.find((t) => t.name === route.name);
+            if (!tabConfig) {
+              return null;
+            }
 
             const onPress = () => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              if (isMini) {
+                expandNav();
+                return;
+              }
               const event = navigation.emit({
                 type: 'tabPress',
                 target: route.key,
@@ -205,7 +413,9 @@ export const FloatingNavBar: React.FC<CustomTabBarProps> = ({ state, navigation 
                 key={route.key}
                 tabConfig={tabConfig}
                 isFocused={isFocused}
-                activeColor={colors.accent.blue}
+                showLabel={showLabel}
+                isMini={isMini}
+                activeColor={colors.accent.primary}
                 inactiveColor={colors.text.tertiary}
                 onPress={onPress}
                 onSlotLayout={(e) => handleTabSlotLayout(route.name, e)}
@@ -213,162 +423,76 @@ export const FloatingNavBar: React.FC<CustomTabBarProps> = ({ state, navigation 
             );
           })}
         </View>
-      </View>
+      </Animated.View>
+
+      {onAddPress ? <DockFab onPress={onAddPress} isMenuOpen={isMenuOpen} /> : null}
     </View>
   );
 };
 
-export const CenteredFAB: React.FC<{ onPress: () => void; isMenuOpen: boolean }> = ({
-  onPress,
-  isMenuOpen,
-}) => {
-  const { colors, isDark } = useTheme();
-  const { reduceMotion } = useMotionConfig();
-  const insets = useSafeAreaInsets();
-  const rotation = useSharedValue(isMenuOpen ? 1 : 0);
-  const scale = useSharedValue(1);
-
-  useEffect(() => {
-    const target = isMenuOpen ? 1 : 0;
-    if (reduceMotion) {
-      rotation.value = target;
-      return;
-    }
-    rotation.value = withSpring(target, MOTION_SPRINGS.fab);
-  }, [isMenuOpen, reduceMotion, rotation]);
-
-  const fabAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [
-      { rotate: `${rotation.value * 135}deg` },
-      { scale: scale.value },
-    ],
-  }));
-
-  const handlePress = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    onPress();
-  };
-
-  const navbarBottom = insets.bottom > 0 ? insets.bottom + 10 : 24;
-  const fabBottom = navbarBottom + 74;
-  const activeColor = isMenuOpen ? colors.accent.red : colors.accent.blue;
-
-  return (
-    <TouchableOpacity
-      style={[styles.fabWrapper, { bottom: fabBottom }]}
-      activeOpacity={0.9}
-      onPress={handlePress}
-      onPressIn={() => {
-        if (!reduceMotion) {
-          scale.value = withTiming(MOTION_DISTANCES.fabPressScale, {
-            duration: MOTION_DURATIONS.pressIn,
-          });
-        }
-      }}
-      onPressOut={() => {
-        if (!reduceMotion) {
-          scale.value = withSpring(1, MOTION_SPRINGS.press);
-        } else {
-          scale.value = 1;
-        }
-      }}
-      accessibilityRole="button"
-      accessibilityLabel={isMenuOpen ? 'Close quick add menu' : 'Open quick add menu'}
-      accessibilityState={{ expanded: isMenuOpen }}
-    >
-      <Animated.View
-        style={[
-          styles.fab,
-          {
-            backgroundColor: isDark ? '#08080c' : '#FFFFFF',
-            shadowColor: activeColor,
-            borderColor: activeColor,
-          },
-          fabAnimatedStyle,
-        ]}
-      >
-        <Ionicons name="add" size={28} color={activeColor} />
-      </Animated.View>
-    </TouchableOpacity>
-  );
-};
-
-const tabStyles = StyleSheet.create({
+const styles = StyleSheet.create({
+  row: {
+    position: 'absolute',
+    left: FLOATING_NAV_METRICS.sideInset,
+    right: FLOATING_NAV_METRICS.sideInset,
+    height: FLOATING_NAV_METRICS.height,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: FLOATING_NAV_METRICS.fabGap,
+    zIndex: 98,
+  },
+  pill: {
+    height: FLOATING_NAV_METRICS.height,
+    borderRadius: FLOATING_NAV_METRICS.borderRadius,
+    borderWidth: 1,
+    overflow: 'hidden',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowRadius: 22,
+    ...Platform.select({ android: { elevation: 18 } }),
+  },
+  track: {
+    flex: 1,
+    height: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: FLOATING_NAV_METRICS.horizontalPadding,
+    position: 'relative',
+  },
   tab: {
     flex: 1,
     height: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 4,
     zIndex: 1,
   },
   tabContent: {
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
   },
   label: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '600',
-    letterSpacing: 0.2,
+    letterSpacing: 0.15,
+    overflow: 'hidden',
   },
   labelActive: {
-    fontWeight: '800',
+    fontWeight: '700',
   },
-});
-
-const getStyles = (isDark: boolean) =>
-  StyleSheet.create({
-    container: {
-      position: 'absolute',
-      left: 12,
-      right: 12,
-      height: FLOATING_NAV_METRICS.height,
-      borderRadius: FLOATING_NAV_METRICS.borderRadius,
-      backgroundColor: isDark ? 'rgba(10, 10, 14, 0.96)' : 'rgba(255, 255, 255, 0.98)',
-      borderWidth: 1,
-      borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.08)',
-      elevation: 20,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 8 },
-      shadowOpacity: isDark ? 0.5 : 0.12,
-      shadowRadius: 16,
-      ...Platform.select({ android: { elevation: 24 } }),
-    },
-    inner: {
-      flex: 1,
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingHorizontal: FLOATING_NAV_METRICS.horizontalPadding,
-    },
-    track: {
-      flex: 1,
-      height: '100%',
-      flexDirection: 'row',
-      alignItems: 'center',
-      position: 'relative',
-    },
-  });
-
-const styles = StyleSheet.create({
-  fabWrapper: {
-    position: 'absolute',
-    right: 20,
-    width: 54,
-    height: 54,
-    alignItems: 'center',
-    zIndex: 100,
+  fabTouch: {
+    width: FLOATING_NAV_METRICS.fabSize,
+    height: FLOATING_NAV_METRICS.fabSize,
+    flexShrink: 0,
   },
   fab: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
+    width: FLOATING_NAV_METRICS.fabSize,
+    height: FLOATING_NAV_METRICS.fabSize,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.45,
-    shadowRadius: 14,
-    elevation: 12,
-    borderWidth: 2.5,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.34,
+    shadowRadius: 16,
+    ...Platform.select({ android: { elevation: 18 } }),
   },
 });

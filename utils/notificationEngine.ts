@@ -180,6 +180,7 @@ export interface NotificationEngine {
     enabled: boolean
   ): Promise<NotificationSyncResult>;
   setReminderTime(time24: string): Promise<NotificationSyncResult>;
+  setDefaultLeadDays(days: number[]): Promise<NotificationSyncResult>;
   setPrivatePreview(privatePreview: boolean): Promise<NotificationSyncResult>;
   requestPermissionAndSync(): Promise<{ permission: PermissionState; result: NotificationSyncResult }>;
   sync(options?: { forceRebuild?: boolean; reason?: string }): Promise<NotificationSyncResult>;
@@ -761,8 +762,71 @@ export function createNotificationEngine(
       };
     }
 
+    if (snapshot.preferences.masterEnabled && capabilities.platform !== 'web') {
+      if (capabilities.permission === 'denied') {
+        const status: NotificationSyncStatus = {
+          ...previousStatus,
+          lastAttemptAt: attemptIso,
+          pendingCount: 0,
+          deferredCount: 0,
+          nextFireAtMs: null,
+          nextLabel: null,
+          lastError: 'Notifications are blocked in Android settings.',
+          unsynced: true,
+          revision: runRevision,
+        };
+        await saveSyncStatus(status);
+        return {
+          success: false,
+          skipped: true,
+          superseded: false,
+          added: 0,
+          replaced: 0,
+          retained: 0,
+          cancelled: 0,
+          deferred: 0,
+          errors: [status.lastError || 'Permission denied'],
+          status,
+        };
+      }
+      if (capabilities.permission === 'undetermined') {
+        const status: NotificationSyncStatus = {
+          ...previousStatus,
+          lastAttemptAt: attemptIso,
+          pendingCount: 0,
+          deferredCount: 0,
+          nextFireAtMs: null,
+          nextLabel: null,
+          lastError: 'Allow notification permission so reminders can appear.',
+          unsynced: true,
+          revision: runRevision,
+        };
+        await saveSyncStatus(status);
+        return {
+          success: false,
+          skipped: true,
+          superseded: false,
+          added: 0,
+          replaced: 0,
+          retained: 0,
+          cancelled: 0,
+          deferred: 0,
+          errors: [status.lastError || 'Permission needed'],
+          status,
+        };
+      }
+    }
+
     for (const leg of legacyPending) {
       await cancelWithTracking(leg.identifier);
+    }
+
+    if (options.reason === 'user_repair') {
+      for (const p of pendingOS) {
+        if (!isOwnedPending(p, registry) && p.identifier !== testId) {
+          await cancelWithTracking(p.identifier);
+        }
+      }
     }
 
     if (snapshot.preferences.privatePreview) {
@@ -920,6 +984,8 @@ export function createNotificationEngine(
           memberItemIds: req.memberItemIds,
           displayLabel: req.displayLabel,
           sourceLabel: req.sourceLabel,
+          previewTitle: req.title,
+          previewBody: req.body,
           localDateKey: req.localDateKey,
           localTimeLabel: req.localTimeLabel,
           adjustedFromPreferred: req.adjustedFromPreferred,
@@ -1114,6 +1180,7 @@ export function createNotificationEngine(
       forceRebuild:
         updater.privatePreview !== undefined ||
         updater.reminderTime !== undefined ||
+        updater.defaultLeadDays !== undefined ||
         updater.masterEnabled === true,
       reason: 'preferences_updated',
     });
@@ -1133,6 +1200,10 @@ export function createNotificationEngine(
 
   const setReminderTime = async (time24: string): Promise<NotificationSyncResult> => {
     return await updatePreferences({ reminderTime: time24 });
+  };
+
+  const setDefaultLeadDays = async (days: number[]): Promise<NotificationSyncResult> => {
+    return await updatePreferences({ defaultLeadDays: days });
   };
 
   const setPrivatePreview = async (privatePreview: boolean): Promise<NotificationSyncResult> => {
@@ -1416,6 +1487,8 @@ export function createNotificationEngine(
           identifier: entry.identifier,
           displayLabel: entry.displayLabel,
           sourceLabel: entry.sourceLabel,
+          previewTitle: entry.previewTitle,
+          previewBody: entry.previewBody,
           category: entry.category,
           channelId: entry.channelId,
           fireAtMs: entry.fireAtMs,
@@ -1498,6 +1571,7 @@ export function createNotificationEngine(
     setMasterEnabled,
     setCategoryEnabled,
     setReminderTime,
+    setDefaultLeadDays,
     setPrivatePreview,
     requestPermissionAndSync,
     sync: enqueueSync,

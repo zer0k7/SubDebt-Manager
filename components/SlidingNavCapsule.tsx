@@ -1,14 +1,14 @@
 import React, { memo, useEffect, useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import Animated, {
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withSequence,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { FLOATING_NAV_METRICS } from '../constants/navigation';
+import { useMotionConfig } from '../hooks/useMotionConfig';
 
 export interface NavSlotRect {
   x: number;
@@ -18,37 +18,40 @@ export interface NavSlotRect {
 interface SlidingNavCapsuleProps {
   activeIndex: number;
   tabCount: number;
-  trackWidth: number;
+  pillWidth: number;
   activeSlotRect?: NavSlotRect;
   color: string;
-  borderColor: string;
-  accentColor: string;
+  isMini: boolean;
 }
 
 export const SlidingNavCapsule = memo(function SlidingNavCapsule({
   activeIndex,
   tabCount,
-  trackWidth,
+  pillWidth,
   activeSlotRect,
   color,
-  borderColor,
-  accentColor,
+  isMini,
 }: SlidingNavCapsuleProps) {
-  const reduceMotion = useReducedMotion();
+  const { reduceMotion } = useMotionConfig();
   const safeIndex = Math.max(0, activeIndex);
-  const fallbackSlotWidth = tabCount > 0 ? trackWidth / tabCount : 0;
+  const innerWidth = Math.max(0, pillWidth - FLOATING_NAV_METRICS.horizontalPadding * 2);
+  const fallbackSlotWidth = tabCount > 0 ? innerWidth / tabCount : 0;
   const slotX = activeSlotRect ? activeSlotRect.x : fallbackSlotWidth * safeIndex;
   const slotW = activeSlotRect ? activeSlotRect.width : fallbackSlotWidth;
 
-  const targetWidth = Math.max(0, slotW - FLOATING_NAV_METRICS.capsuleHorizontalInset * 2);
-  const targetX = slotX + FLOATING_NAV_METRICS.capsuleHorizontalInset;
-  const visible = slotW > 0 && tabCount > 0 && activeIndex >= 0;
+  const targetWidth = isMini
+    ? innerWidth
+    : Math.max(0, slotW - FLOATING_NAV_METRICS.capsuleHorizontalInset * 2);
+  const targetX = isMini
+    ? FLOATING_NAV_METRICS.horizontalPadding
+    : FLOATING_NAV_METRICS.horizontalPadding + slotX + FLOATING_NAV_METRICS.capsuleHorizontalInset;
+  const visible = targetWidth > 0 && tabCount > 0 && activeIndex >= 0;
 
   const x = useSharedValue(targetX);
   const width = useSharedValue(targetWidth);
   const opacity = useSharedValue(visible ? 1 : 0);
-  const pressPulse = useSharedValue(1);
-  const previousWidth = useRef(trackWidth);
+  const pulse = useSharedValue(1);
+  const previousWidth = useRef(pillWidth);
   const previousIndex = useRef(safeIndex);
   const appeared = useRef(false);
 
@@ -58,20 +61,23 @@ export const SlidingNavCapsule = memo(function SlidingNavCapsule({
       return;
     }
 
-    const widthChanged = previousWidth.current !== trackWidth;
+    const widthChanged = Math.abs(previousWidth.current - pillWidth) > 0.5;
     const indexChanged = previousIndex.current !== safeIndex;
-    previousWidth.current = trackWidth;
+    previousWidth.current = pillWidth;
     previousIndex.current = safeIndex;
 
-    if (!appeared.current || widthChanged || reduceMotion) {
+    if (!appeared.current || reduceMotion) {
       x.value = targetX;
       width.value = targetWidth;
     } else {
-      x.value = withSpring(targetX, FLOATING_NAV_METRICS.slideSpring);
-      width.value = withSpring(targetWidth, FLOATING_NAV_METRICS.slideSpring);
-      if (indexChanged) {
-        pressPulse.value = withSequence(
-          withTiming(0.93, { duration: 75 }),
+      const springConfig = widthChanged
+        ? FLOATING_NAV_METRICS.dockSpring
+        : FLOATING_NAV_METRICS.slideSpring;
+      x.value = withSpring(targetX, springConfig);
+      width.value = withSpring(targetWidth, springConfig);
+      if (indexChanged && !isMini) {
+        pulse.value = withSequence(
+          withTiming(0.92, { duration: 70 }),
           withSpring(1, FLOATING_NAV_METRICS.iconSpring)
         );
       }
@@ -79,12 +85,12 @@ export const SlidingNavCapsule = memo(function SlidingNavCapsule({
 
     appeared.current = true;
     opacity.value = withTiming(1, { duration: FLOATING_NAV_METRICS.fadeDuration });
-  }, [opacity, pressPulse, reduceMotion, safeIndex, targetWidth, targetX, trackWidth, visible, width, x]);
+  }, [isMini, opacity, pillWidth, pulse, reduceMotion, safeIndex, targetWidth, targetX, visible, width, x]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     opacity: opacity.value,
     width: width.value,
-    transform: [{ translateX: x.value }, { scaleY: pressPulse.value }],
+    transform: [{ translateX: x.value }, { scaleX: pulse.value }],
   }));
 
   return (
@@ -92,12 +98,10 @@ export const SlidingNavCapsule = memo(function SlidingNavCapsule({
       pointerEvents="none"
       style={[
         styles.capsule,
-        { backgroundColor: color, borderColor },
+        { backgroundColor: color },
         animatedStyle,
       ]}
-    >
-      <View style={[styles.topAccentBar, { backgroundColor: accentColor }]} />
-    </Animated.View>
+    />
   );
 });
 
@@ -107,15 +111,6 @@ const styles = StyleSheet.create({
     left: 0,
     top: (FLOATING_NAV_METRICS.height - FLOATING_NAV_METRICS.capsuleHeight) / 2,
     height: FLOATING_NAV_METRICS.capsuleHeight,
-    borderRadius: 20,
-    borderWidth: FLOATING_NAV_METRICS.capsuleBorderWidth,
-    alignItems: 'center',
-  },
-  topAccentBar: {
-    width: FLOATING_NAV_METRICS.indicatorWidth,
-    height: FLOATING_NAV_METRICS.indicatorHeight,
-    borderBottomLeftRadius: 3,
-    borderBottomRightRadius: 3,
-    marginTop: -1,
+    borderRadius: FLOATING_NAV_METRICS.capsuleHeight / 2,
   },
 });

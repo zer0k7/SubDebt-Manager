@@ -6,23 +6,23 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AmbientBackground } from '../../components/AmbientBackground';
 import { AppDatePicker } from '../../components/AppDatePicker';
 import { Confetti } from '../../components/Confetti';
 import { GlassPillFilter } from '../../components/GlassPillFilter';
-import { LedgerMathStrip } from '../../components/owed/LedgerMathStrip';
 import { PersonLedgerChart } from '../../components/owed/PersonLedgerChart';
 import {
   QuickEntrySubmitPayload,
   QuickLedgerEntrySheet,
 } from '../../components/owed/QuickLedgerEntrySheet';
 import { getCurrencyByCode } from '../../constants/currencies';
+import { HOME_LAYOUT_BREAKPOINTS } from '../../constants/home';
 import { useSettings } from '../../context/SettingsContext';
 import { useCredits } from '../../hooks/useCredits';
 import { useCurrency } from '../../hooks/useCurrency';
@@ -30,6 +30,7 @@ import { useDailySpending } from '../../hooks/useDailySpending';
 import { useDebts } from '../../hooks/useDebts';
 import { useTheme } from '../../hooks/useTheme';
 import { getAvatarColor, hexToRgba } from '../../utils/colorHelpers';
+import { getHomePalette } from '../../utils/homeFormat';
 import {
   buildPersonLedgers,
   LedgerDirection,
@@ -38,7 +39,7 @@ import {
 } from '../../utils/personLedger';
 import { getCalendarDateFromMs, getDeviceTimeZone, toDateKey } from '../../utils/notificationDate';
 
-const timelineFilterOptions = [
+const TIMELINE_FILTERS = [
   { key: 'all', label: 'All' },
   { key: 'gave', label: 'Gave' },
   { key: 'got', label: 'Got' },
@@ -46,9 +47,19 @@ const timelineFilterOptions = [
 
 export default function PersonLedgerScreen() {
   const { colors, isDark } = useTheme();
-  const styles = getStyles(colors, isDark);
+  const palette = useMemo(() => getHomePalette(colors, isDark), [colors, isDark]);
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+
+  const isLandscape = windowWidth > windowHeight;
+  const isTabletLandscape = isLandscape && windowWidth >= HOME_LAYOUT_BREAKPOINTS.tabletLandscapeMin;
+  const isTabletPortrait = !isLandscape && windowWidth >= HOME_LAYOUT_BREAKPOINTS.tabletPortraitMin;
+  const sidePad = isTabletLandscape ? 28 : isTabletPortrait ? 24 : 16;
+  const leftSafePad = Math.max(sidePad, insets.left + 12);
+  const rightSafePad = Math.max(sidePad, insets.right + 12);
+  const maxWidth = isTabletLandscape ? 1140 : isTabletPortrait ? 780 : undefined;
+
   const { personKey, fallbackName, fallbackPhone } = useLocalSearchParams<{
     personKey: string;
     fallbackName?: string;
@@ -106,11 +117,17 @@ export default function PersonLedgerScreen() {
   const netBalance = ledger?.netBalance ?? 0;
   const isReceivable = netBalance > 0;
   const isPayable = netBalance < 0;
-  const netColor = isReceivable
-    ? colors.accent.green
-    : isPayable
-    ? colors.accent.red
-    : colors.accent.blue;
+  const netColor = isReceivable ? palette.pos : isPayable ? palette.neg : colors.text.primary;
+
+  const largerFlow = ledger ? Math.max(ledger.totalYouGave, ledger.totalYouGot) : 0;
+  const smallerFlow = ledger ? Math.min(ledger.totalYouGave, ledger.totalYouGot) : 0;
+  const settledPct =
+    largerFlow > 0
+      ? Math.round((smallerFlow / largerFlow) * 100)
+      : ledger && ledger.entriesCount > 0
+      ? 100
+      : 0;
+  const openCount = ledger ? ledger.openDebts.length + ledger.openCredits.length : 0;
 
   const handleShareSummary = async () => {
     if (!ledger) return;
@@ -120,7 +137,7 @@ export default function PersonLedgerScreen() {
         ? `Pending to receive: ${formatCurrency(ledger.netBalance, currencyCode)}`
         : ledger.netBalance < 0
         ? `Pending to pay: ${formatCurrency(Math.abs(ledger.netBalance), currencyCode)}`
-        : 'All accounts settled cleanly.';
+        : 'All accounts settled.';
 
     const recentLines = ledger.timelineNewestFirst.slice(0, 6).map((ev) => {
       const sign = ev.direction === 'gave' ? 'Gave' : 'Got';
@@ -130,7 +147,7 @@ export default function PersonLedgerScreen() {
     const msg = [
       `Ledger Statement for ${ledger.displayName}`,
       statusLine,
-      `Total Gave: ${formatCurrency(ledger.totalYouGave, currencyCode)} | Total Got: ${formatCurrency(ledger.totalYouGot, currencyCode)}`,
+      `Gave: ${formatCurrency(ledger.totalYouGave, currencyCode)} | Got: ${formatCurrency(ledger.totalYouGot, currencyCode)}`,
       '',
       'Recent Entries:',
       ...recentLines,
@@ -257,7 +274,7 @@ export default function PersonLedgerScreen() {
     });
   };
 
-  const renderEventKindBadge = (ev: PersonLedgerEvent) => {
+  const getKindLabel = (ev: PersonLedgerEvent) => {
     switch (ev.kind) {
       case 'credit_given':
         return 'Lent';
@@ -270,275 +287,366 @@ export default function PersonLedgerScreen() {
     }
   };
 
+  const summaryNode = (
+    <View
+      style={[
+        styles.summaryCard,
+        { backgroundColor: palette.surface, borderColor: palette.border },
+      ]}
+    >
+      <View style={styles.summaryTop}>
+        <Text style={[styles.summaryLabel, { color: colors.text.muted }]}>
+          {isReceivable ? "You'll get" : isPayable ? "You'll give" : 'Settled'}
+        </Text>
+        {(ledger?.openCredits.length || 0) > 0 || (ledger?.openDebts.length || 0) > 0 ? (
+          <TouchableOpacity
+            style={[
+              styles.dueChip,
+              {
+                backgroundColor: ledger?.hasOverdue ? palette.negBg : palette.surfaceMuted,
+              },
+            ]}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setShowDuePicker(true);
+            }}
+            activeOpacity={0.76}
+            accessibilityRole="button"
+            accessibilityLabel="Set due date reminder"
+          >
+            <Ionicons
+              name="calendar-outline"
+              size={12}
+              color={ledger?.hasOverdue ? palette.neg : colors.text.secondary}
+            />
+            <Text
+              style={[
+                styles.dueChipText,
+                { color: ledger?.hasOverdue ? palette.neg : colors.text.secondary },
+              ]}
+            >
+              {ledger?.nextDueDate ? formatDate(ledger.nextDueDate) : 'Remind'}
+            </Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
+
+      <Text
+        style={[styles.summaryAmount, { color: netColor }]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.62}
+      >
+        {formatCurrency(Math.abs(netBalance), currencyCode)}
+      </Text>
+
+      {ledger ? (
+        <View style={[styles.metricsStrip, { borderTopColor: palette.divider }]}>
+          <View style={styles.metricItem}>
+            <Text style={[styles.metricLabel, { color: colors.text.muted }]}>Gave</Text>
+            <Text
+              style={[styles.metricVal, { color: palette.neg }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.7}
+            >
+              {formatCurrency(ledger.totalYouGave, currencyCode)}
+            </Text>
+          </View>
+          <View style={[styles.metricDivider, { backgroundColor: palette.divider }]} />
+          <View style={styles.metricItem}>
+            <Text style={[styles.metricLabel, { color: colors.text.muted }]}>Got</Text>
+            <Text
+              style={[styles.metricVal, { color: palette.pos }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.7}
+            >
+              {formatCurrency(ledger.totalYouGot, currencyCode)}
+            </Text>
+          </View>
+          <View style={[styles.metricDivider, { backgroundColor: palette.divider }]} />
+          <View style={styles.metricItem}>
+            <Text style={[styles.metricLabel, { color: colors.text.muted }]}>Settled</Text>
+            <Text style={[styles.metricVal, { color: colors.text.primary }]}>
+              {settledPct}%{openCount > 0 ? ` · ${openCount} open` : ''}
+            </Text>
+          </View>
+        </View>
+      ) : null}
+    </View>
+  );
+
+  const chartNode =
+    ledger && ledger.chartPoints.length > 0 ? (
+      <PersonLedgerChart
+        points={ledger.chartPoints}
+        totalYouGave={ledger.totalYouGave}
+        totalYouGot={ledger.totalYouGot}
+        netBalance={ledger.netBalance}
+        currencyCode={currencyCode}
+      />
+    ) : null;
+
+  const entriesNode = (
+    <View style={styles.entriesSection}>
+      {ledger && ledger.timelineNewestFirst.length > 0 ? (
+        <GlassPillFilter
+          options={TIMELINE_FILTERS}
+          selected={timelineFilter}
+          fullWidth
+          onSelect={(next) => {
+            if (next === 'all' || next === 'gave' || next === 'got') {
+              setTimelineFilter(next);
+            }
+          }}
+        />
+      ) : null}
+
+      <View
+        style={[
+          styles.entriesCard,
+          { backgroundColor: palette.surface, borderColor: palette.border },
+        ]}
+      >
+        <View style={[styles.entriesHeader, { borderBottomColor: palette.divider }]}>
+          <Text style={[styles.entriesHeaderTitle, { color: colors.text.primary }]}>
+            Activity
+          </Text>
+          <Text style={[styles.entriesHeaderCount, { color: colors.text.muted }]}>
+            {filteredEvents.length} {filteredEvents.length === 1 ? 'entry' : 'entries'}
+          </Text>
+        </View>
+
+        {!ledger || filteredEvents.length === 0 ? (
+          <View style={styles.emptyState}>
+            <Ionicons name="receipt-outline" size={24} color={colors.text.muted} />
+            <Text style={[styles.emptyText, { color: colors.text.muted }]}>
+              {ledger
+                ? `No ${timelineFilter} entries`
+                : `Tap Gave or Got to record your first entry with ${displayName}`}
+            </Text>
+          </View>
+        ) : (
+          filteredEvents.map((ev, index) => {
+            const isGave = ev.direction === 'gave';
+            const bal = ev.runningBalanceAfter;
+            const balLabel =
+              Math.abs(bal) < 0.01
+                ? 'Settled'
+                : bal > 0
+                ? `Get ${formatCurrency(bal, currencyCode)}`
+                : `Pay ${formatCurrency(Math.abs(bal), currencyCode)}`;
+            const tone = isGave ? palette.neg : palette.pos;
+            const toneBg = isGave ? palette.negBg : palette.posBg;
+
+            return (
+              <TouchableOpacity
+                key={ev.id}
+                style={[
+                  styles.entryRow,
+                  index > 0 && { borderTopWidth: 1, borderTopColor: palette.divider },
+                ]}
+                onPress={() => handleOpenUnderlyingRecord(ev)}
+                activeOpacity={0.72}
+                accessibilityRole="button"
+                accessibilityLabel={`${ev.title}, ${isGave ? 'gave' : 'got'} ${formatCurrency(ev.amount, currencyCode)}, balance ${balLabel}`}
+              >
+                <View style={[styles.entryIcon, { backgroundColor: toneBg }]}>
+                  <Ionicons
+                    name={isGave ? 'arrow-up-outline' : 'arrow-down-outline'}
+                    size={15}
+                    color={tone}
+                  />
+                </View>
+
+                <View style={styles.entryBody}>
+                  <Text
+                    style={[styles.entryTitle, { color: colors.text.primary }]}
+                    numberOfLines={1}
+                  >
+                    {ev.title}
+                  </Text>
+                  <Text style={[styles.entryMeta, { color: colors.text.muted }]} numberOfLines={1}>
+                    {formatDate(ev.date)} · {getKindLabel(ev)} · Bal {balLabel}
+                  </Text>
+                  {ev.notes ? (
+                    <Text
+                      style={[styles.entryNotes, { color: colors.text.secondary }]}
+                      numberOfLines={1}
+                    >
+                      {ev.notes}
+                    </Text>
+                  ) : null}
+                </View>
+
+                <Text
+                  style={[styles.entryAmount, { color: tone }]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.75}
+                >
+                  {isGave ? '−' : '+'}
+                  {formatCurrency(ev.amount, currencyCode)}
+                </Text>
+              </TouchableOpacity>
+            );
+          })
+        )}
+      </View>
+    </View>
+  );
+
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      <AmbientBackground />
+    <View style={[styles.container, { backgroundColor: palette.bg, paddingTop: insets.top }]}>
       <Confetti visible={showConfetti} onComplete={() => setShowConfetti(false)} />
 
-      <View style={styles.topBar}>
-        <TouchableOpacity
-          style={styles.iconBtn}
-          onPress={() => router.back()}
-          accessibilityRole="button"
-          accessibilityLabel="Back to ledger"
-        >
-          <Ionicons name="arrow-back" size={20} color={colors.text.primary} />
-        </TouchableOpacity>
-
+      <View style={styles.headerOuter}>
         <View
           style={[
-            styles.avatar,
+            styles.topBar,
             {
-              backgroundColor: hexToRgba(avatarColor, isDark ? 0.22 : 0.14),
-              borderColor: hexToRgba(avatarColor, isDark ? 0.36 : 0.26),
+              paddingLeft: leftSafePad,
+              paddingRight: rightSafePad,
+              maxWidth,
             },
           ]}
         >
-          <Text style={[styles.avatarText, { color: avatarColor }]}>
-            {displayName.charAt(0).toUpperCase()}
-          </Text>
-        </View>
-
-        <View style={styles.nameCol}>
-          <Text style={styles.headerName} numberOfLines={1}>
-            {displayName}
-          </Text>
-          <Text style={styles.headerSub} numberOfLines={1}>
-            {contactPhone || `${ledger?.entriesCount || 0} recorded entries`}
-          </Text>
-        </View>
-
-        <View style={styles.headerActions}>
-          {contactPhone ? (
-            <TouchableOpacity
-              style={styles.iconBtn}
-              onPress={handleCallContact}
-              accessibilityRole="button"
-              accessibilityLabel={`Call ${displayName}`}
-            >
-              <Ionicons name="call-outline" size={18} color={colors.accent.green} />
-            </TouchableOpacity>
-          ) : null}
           <TouchableOpacity
-            style={styles.iconBtn}
-            onPress={handleShareSummary}
-            disabled={!ledger}
+            style={styles.headerIconBtn}
+            onPress={() => router.back()}
+            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
             accessibilityRole="button"
-            accessibilityLabel={`Share statement for ${displayName}`}
+            accessibilityLabel="Back to ledger"
           >
-            <Ionicons
-              name="share-social-outline"
-              size={18}
-              color={ledger ? colors.accent.blue : colors.text.muted}
-            />
+            <Ionicons name="chevron-back" size={22} color={colors.text.primary} />
           </TouchableOpacity>
+
+          <View
+            style={[
+              styles.avatar,
+              { backgroundColor: hexToRgba(avatarColor, isDark ? 0.22 : 0.14) },
+            ]}
+          >
+            <Text style={[styles.avatarText, { color: avatarColor }]}>
+              {displayName.charAt(0).toUpperCase()}
+            </Text>
+          </View>
+
+          <View style={styles.nameCol}>
+            <Text style={[styles.headerName, { color: colors.text.primary }]} numberOfLines={1}>
+              {displayName}
+            </Text>
+            <Text style={[styles.headerSub, { color: colors.text.muted }]} numberOfLines={1}>
+              {contactPhone || `${ledger?.entriesCount || 0} entries`}
+            </Text>
+          </View>
+
+          <View style={styles.headerActions}>
+            {contactPhone ? (
+              <TouchableOpacity
+                style={[styles.roundAction, { backgroundColor: palette.surfaceMuted }]}
+                onPress={handleCallContact}
+                accessibilityRole="button"
+                accessibilityLabel={`Call ${displayName}`}
+              >
+                <Ionicons name="call-outline" size={17} color={colors.text.primary} />
+              </TouchableOpacity>
+            ) : null}
+            <TouchableOpacity
+              style={[styles.roundAction, { backgroundColor: palette.surfaceMuted }]}
+              onPress={handleShareSummary}
+              disabled={!ledger}
+              accessibilityRole="button"
+              accessibilityLabel={`Share statement for ${displayName}`}
+            >
+              <Ionicons
+                name="share-outline"
+                size={17}
+                color={ledger ? colors.text.primary : colors.text.muted}
+              />
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
 
       <ScrollView
-        contentContainerStyle={[
-          styles.scrollContent,
-          { paddingBottom: Math.max(insets.bottom, 16) + 92 },
-        ]}
+        contentContainerStyle={{
+          paddingLeft: leftSafePad,
+          paddingRight: rightSafePad,
+          paddingTop: 6,
+          paddingBottom: Math.max(insets.bottom, 12) + 84,
+          alignItems: 'center',
+        }}
         showsVerticalScrollIndicator={false}
       >
-        <View style={[styles.heroCard, { borderColor: `${netColor}40` }]}>
-          <View style={styles.heroTop}>
-            <Text style={styles.heroKicker}>
-              {isReceivable ? 'YOU WILL GET' : isPayable ? 'YOU WILL GIVE' : 'NET SETTLED'}
-            </Text>
-            {(ledger?.openCredits.length || 0) > 0 || (ledger?.openDebts.length || 0) > 0 ? (
-              <TouchableOpacity
-                style={[
-                  styles.dueChip,
-                  {
-                    backgroundColor: ledger?.hasOverdue
-                      ? colors.status.expired.bg
-                      : colors.accent.alpha(0.14),
-                  },
-                ]}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  setShowDuePicker(true);
-                }}
-                activeOpacity={0.8}
-                accessibilityRole="button"
-                accessibilityLabel="Set due date reminder"
-              >
-                <Ionicons
-                  name="calendar-outline"
-                  size={12}
-                  color={ledger?.hasOverdue ? colors.accent.red : colors.accent.blue}
-                />
-                <Text
-                  style={[
-                    styles.dueChipText,
-                    { color: ledger?.hasOverdue ? colors.accent.red : colors.accent.blue },
-                  ]}
-                >
-                  {ledger?.nextDueDate ? `Due ${formatDate(ledger.nextDueDate)}` : 'Reminder'}
-                </Text>
-              </TouchableOpacity>
-            ) : null}
-          </View>
-
-          <Text
-            style={[styles.heroBalance, { color: netColor }]}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.65}
-          >
-            {formatCurrency(Math.abs(netBalance), currencyCode)}
-          </Text>
-        </View>
-
-        {ledger ? <LedgerMathStrip ledger={ledger} currencyCode={currencyCode} /> : null}
-
-        {ledger && ledger.chartPoints.length > 0 ? (
-          <PersonLedgerChart
-            points={ledger.chartPoints}
-            totalYouGave={ledger.totalYouGave}
-            totalYouGot={ledger.totalYouGot}
-            netBalance={ledger.netBalance}
-            currencyCode={currencyCode}
-          />
-        ) : null}
-
-        {ledger && ledger.timelineNewestFirst.length > 0 ? (
-          <View style={styles.timelineFilterWrap}>
-            <GlassPillFilter
-              options={timelineFilterOptions}
-              selected={timelineFilter}
-              onSelect={(next) => {
-                if (next === 'all' || next === 'gave' || next === 'got') {
-                  setTimelineFilter(next);
-                }
-              }}
-            />
-          </View>
-        ) : null}
-
-        <View style={styles.ledgerBox}>
-          <View style={styles.ledgerColsHeader}>
-            <Text style={[styles.colHeaderText, { flex: 1.5 }]}>ENTRIES</Text>
-            <Text style={[styles.colHeaderText, styles.numColHeader]}>YOU GAVE</Text>
-            <Text style={[styles.colHeaderText, styles.numColHeader]}>YOU GOT</Text>
-          </View>
-
-          {!ledger || filteredEvents.length === 0 ? (
-            <View style={styles.emptyTimeline}>
-              <Ionicons name="receipt-outline" size={28} color={colors.text.muted} />
-              <Text style={styles.emptyTimelineText}>
-                {ledger
-                  ? `No ${timelineFilter} entries recorded`
-                  : `Tap You Gave or You Got to add your first entry with ${displayName}`}
-              </Text>
+        <View style={[styles.innerWrap, { maxWidth }]}>
+          {isTabletLandscape ? (
+            <View style={styles.twoCol}>
+              <View style={styles.leftCol}>
+                {summaryNode}
+                {chartNode}
+              </View>
+              <View style={styles.rightCol}>{entriesNode}</View>
             </View>
           ) : (
-            filteredEvents.map((ev, index) => {
-              const isGave = ev.direction === 'gave';
-              const bal = ev.runningBalanceAfter;
-              const balLabel =
-                Math.abs(bal) < 0.01
-                  ? 'Settled'
-                  : bal > 0
-                  ? `Get ${formatCurrency(bal, currencyCode)}`
-                  : `Pay ${formatCurrency(Math.abs(bal), currencyCode)}`;
-
-              return (
-                <TouchableOpacity
-                  key={ev.id}
-                  style={[
-                    styles.entryRow,
-                    index === filteredEvents.length - 1 && { borderBottomWidth: 0 },
-                  ]}
-                  onPress={() => handleOpenUnderlyingRecord(ev)}
-                  activeOpacity={0.78}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${ev.title}, ${isGave ? 'gave' : 'got'} ${formatCurrency(ev.amount, currencyCode)}, running balance ${balLabel}`}
-                >
-                  <View style={styles.entryLeft}>
-                    <View style={styles.entryDateKindRow}>
-                      <Text style={styles.entryDate}>{formatDate(ev.date)}</Text>
-                      <View style={styles.kindChip}>
-                        <Text style={styles.kindChipText}>{renderEventKindBadge(ev)}</Text>
-                      </View>
-                    </View>
-                    <Text style={styles.entryTitle} numberOfLines={1}>
-                      {ev.title}
-                    </Text>
-                    {ev.notes ? (
-                      <Text style={styles.entryNotes} numberOfLines={2}>
-                        {ev.notes}
-                      </Text>
-                    ) : null}
-                    <View style={styles.balChip}>
-                      <Text style={styles.balChipText}>Bal: {balLabel}</Text>
-                    </View>
-                  </View>
-
-                  <View style={[styles.amountCell, isGave && styles.gaveCellBg]}>
-                    {isGave ? (
-                      <Text
-                        style={[styles.amountCellVal, { color: colors.accent.red }]}
-                        numberOfLines={1}
-                        adjustsFontSizeToFit
-                        minimumFontScale={0.7}
-                      >
-                        {formatCurrency(ev.amount, currencyCode)}
-                      </Text>
-                    ) : null}
-                  </View>
-
-                  <View style={[styles.amountCell, !isGave && styles.gotCellBg]}>
-                    {!isGave ? (
-                      <Text
-                        style={[styles.amountCellVal, { color: colors.accent.green }]}
-                        numberOfLines={1}
-                        adjustsFontSizeToFit
-                        minimumFontScale={0.7}
-                      >
-                        {formatCurrency(ev.amount, currencyCode)}
-                      </Text>
-                    ) : null}
-                  </View>
-                </TouchableOpacity>
-              );
-            })
+            <View style={styles.singleCol}>
+              {summaryNode}
+              {chartNode}
+              {entriesNode}
+            </View>
           )}
         </View>
       </ScrollView>
 
       <View
-        style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 12) + 4 }]}
+        style={[
+          styles.bottomBar,
+          {
+            backgroundColor: palette.surface,
+            borderTopColor: palette.border,
+            paddingBottom: Math.max(insets.bottom, 10) + 2,
+          },
+        ]}
       >
-        <TouchableOpacity
-          style={[styles.actionBtn, { backgroundColor: colors.accent.red }]}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-            setEntryDirection('gave');
-          }}
-          activeOpacity={0.86}
-          accessibilityRole="button"
-          accessibilityLabel={`Record money you gave to ${displayName}`}
+        <View
+          style={[
+            styles.bottomInner,
+            { paddingLeft: leftSafePad, paddingRight: rightSafePad, maxWidth },
+          ]}
         >
-          <Ionicons name="arrow-up-circle-outline" size={18} color="#FFFFFF" />
-          <Text style={styles.actionBtnText}>YOU GAVE {currencySymbol}</Text>
-        </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.actionBtn, { backgroundColor: palette.negBg }]}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              setEntryDirection('gave');
+            }}
+            activeOpacity={0.78}
+            accessibilityRole="button"
+            accessibilityLabel={`Record money you gave to ${displayName}`}
+          >
+            <Ionicons name="arrow-up-outline" size={17} color={palette.neg} />
+            <Text style={[styles.actionBtnText, { color: palette.neg }]}>
+              Gave {currencySymbol}
+            </Text>
+          </TouchableOpacity>
 
-        <TouchableOpacity
-          style={[styles.actionBtn, { backgroundColor: colors.accent.green }]}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-            setEntryDirection('got');
-          }}
-          activeOpacity={0.86}
-          accessibilityRole="button"
-          accessibilityLabel={`Record money you got from ${displayName}`}
-        >
-          <Ionicons name="arrow-down-circle-outline" size={18} color="#FFFFFF" />
-          <Text style={styles.actionBtnText}>YOU GOT {currencySymbol}</Text>
-        </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.actionBtn, { backgroundColor: palette.posBg }]}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              setEntryDirection('got');
+            }}
+            activeOpacity={0.78}
+            accessibilityRole="button"
+            accessibilityLabel={`Record money you got from ${displayName}`}
+          >
+            <Ionicons name="arrow-down-outline" size={17} color={palette.pos} />
+            <Text style={[styles.actionBtnText, { color: palette.pos }]}>
+              Got {currencySymbol}
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       <QuickLedgerEntrySheet
@@ -567,246 +675,247 @@ export default function PersonLedgerScreen() {
   );
 }
 
-const getStyles = (colors: any, isDark: boolean) =>
-  StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: colors.background.primary,
-    },
-    topBar: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingHorizontal: 14,
-      paddingVertical: 8,
-      gap: 9,
-    },
-    iconBtn: {
-      width: 34,
-      height: 34,
-      borderRadius: 17,
-      backgroundColor: colors.glass.card,
-      borderWidth: 1,
-      borderColor: colors.glass.cardBorder,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    avatar: {
-      width: 36,
-      height: 36,
-      borderRadius: 12,
-      borderWidth: 1,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    avatarText: {
-      fontSize: 15,
-      fontWeight: '800',
-    },
-    nameCol: {
-      flex: 1,
-      minWidth: 0,
-    },
-    headerName: {
-      color: colors.text.primary,
-      fontSize: 15.5,
-      fontWeight: '800',
-    },
-    headerSub: {
-      color: colors.text.muted,
-      fontSize: 10.5,
-      marginTop: 1,
-    },
-    headerActions: {
-      flexDirection: 'row',
-      gap: 6,
-    },
-    scrollContent: {
-      paddingHorizontal: 14,
-      paddingTop: 4,
-      gap: 10,
-    },
-    heroCard: {
-      backgroundColor: isDark ? colors.glass.card : '#FFFFFF',
-      borderRadius: 18,
-      paddingHorizontal: 16,
-      paddingVertical: 13,
-      borderWidth: 1,
-      gap: 4,
-    },
-    heroTop: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: 8,
-    },
-    heroKicker: {
-      color: colors.text.muted,
-      fontSize: 10,
-      fontWeight: '800',
-      letterSpacing: 0.7,
-    },
-    dueChip: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-      paddingHorizontal: 8,
-      paddingVertical: 3,
-      borderRadius: 8,
-    },
-    dueChipText: {
-      fontSize: 10,
-      fontWeight: '700',
-    },
-    heroBalance: {
-      fontSize: 28,
-      fontWeight: '800',
-      letterSpacing: -0.7,
-      fontVariant: ['tabular-nums'],
-    },
-    timelineFilterWrap: {
-      marginHorizontal: -2,
-    },
-    ledgerBox: {
-      backgroundColor: isDark ? colors.glass.card : '#FFFFFF',
-      borderRadius: 18,
-      borderWidth: 1,
-      borderColor: colors.glass.cardBorder,
-      overflow: 'hidden',
-    },
-    ledgerColsHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      borderBottomWidth: 1,
-      borderColor: colors.glass.cardBorder,
-      backgroundColor: isDark ? colors.badge.glass : colors.background.secondary,
-    },
-    colHeaderText: {
-      color: colors.text.muted,
-      fontSize: 9.5,
-      fontWeight: '800',
-      letterSpacing: 0.6,
-    },
-    numColHeader: {
-      width: 74,
-      textAlign: 'right',
-    },
-    emptyTimeline: {
-      alignItems: 'center',
-      paddingHorizontal: 20,
-      paddingVertical: 28,
-      gap: 8,
-    },
-    emptyTimelineText: {
-      color: colors.text.muted,
-      fontSize: 12.5,
-      fontWeight: '600',
-      textAlign: 'center',
-    },
-    entryRow: {
-      flexDirection: 'row',
-      alignItems: 'stretch',
-      paddingHorizontal: 12,
-      paddingVertical: 9,
-      borderBottomWidth: 1,
-      borderColor: colors.glass.cardBorder,
-      gap: 5,
-    },
-    entryLeft: {
-      flex: 1.5,
-      minWidth: 0,
-      gap: 2,
-      paddingRight: 4,
-    },
-    entryDateKindRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 5,
-    },
-    entryDate: {
-      color: colors.text.muted,
-      fontSize: 10,
-      fontWeight: '600',
-    },
-    kindChip: {
-      paddingHorizontal: 5,
-      paddingVertical: 1,
-      borderRadius: 4,
-      backgroundColor: isDark ? colors.badge.glass : colors.background.secondary,
-    },
-    kindChipText: {
-      color: colors.text.secondary,
-      fontSize: 9,
-      fontWeight: '700',
-    },
-    entryTitle: {
-      color: colors.text.primary,
-      fontSize: 13,
-      fontWeight: '700',
-    },
-    entryNotes: {
-      color: colors.text.muted,
-      fontSize: 10.5,
-    },
-    balChip: {
-      alignSelf: 'flex-start',
-      marginTop: 2,
-      paddingHorizontal: 6,
-      paddingVertical: 1.5,
-      borderRadius: 5,
-      backgroundColor: isDark ? colors.badge.glass : colors.background.secondary,
-    },
-    balChipText: {
-      color: colors.text.secondary,
-      fontSize: 9.5,
-      fontWeight: '700',
-      fontVariant: ['tabular-nums'],
-    },
-    amountCell: {
-      width: 74,
-      alignItems: 'flex-end',
-      justifyContent: 'center',
-      borderRadius: 8,
-      paddingHorizontal: 5,
-    },
-    gaveCellBg: {
-      backgroundColor: colors.status.expired.bg,
-    },
-    gotCellBg: {
-      backgroundColor: colors.status.active.bg,
-    },
-    amountCellVal: {
-      fontSize: 12.5,
-      fontWeight: '800',
-      fontVariant: ['tabular-nums'],
-    },
-    bottomBar: {
-      position: 'absolute',
-      left: 0,
-      right: 0,
-      bottom: 0,
-      flexDirection: 'row',
-      gap: 10,
-      paddingHorizontal: 14,
-      paddingTop: 10,
-      backgroundColor: isDark ? 'rgba(10, 10, 14, 0.96)' : 'rgba(255, 255, 255, 0.97)',
-      borderTopWidth: 1,
-      borderColor: colors.glass.cardBorder,
-    },
-    actionBtn: {
-      flex: 1,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 6,
-      paddingVertical: 12,
-      borderRadius: 14,
-    },
-    actionBtnText: {
-      color: '#FFFFFF',
-      fontSize: 13,
-      fontWeight: '800',
-      letterSpacing: 0.3,
-    },
-  });
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  headerOuter: {
+    alignItems: 'center',
+  },
+  topBar: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    gap: 10,
+  },
+  headerIconBtn: {
+    width: 34,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: -6,
+  },
+  avatar: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  avatarText: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  nameCol: {
+    flex: 1,
+    minWidth: 0,
+  },
+  headerName: {
+    fontSize: 16,
+    fontWeight: '700',
+    letterSpacing: -0.2,
+  },
+  headerSub: {
+    fontSize: 11.5,
+    fontWeight: '500',
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 0,
+  },
+  roundAction: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  innerWrap: {
+    width: '100%',
+  },
+  singleCol: {
+    gap: 12,
+  },
+  twoCol: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 18,
+  },
+  leftCol: {
+    flex: 5,
+    minWidth: 0,
+    gap: 12,
+  },
+  rightCol: {
+    flex: 7,
+    minWidth: 0,
+  },
+  summaryCard: {
+    borderRadius: 20,
+    borderWidth: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    gap: 6,
+  },
+  summaryTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  summaryLabel: {
+    fontSize: 12.5,
+    fontWeight: '600',
+  },
+  dueChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  dueChipText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+  },
+  summaryAmount: {
+    fontSize: 32,
+    fontWeight: '800',
+    letterSpacing: -0.8,
+    fontVariant: ['tabular-nums'],
+  },
+  metricsStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 6,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    gap: 6,
+  },
+  metricItem: {
+    flex: 1,
+    minWidth: 0,
+    gap: 1,
+  },
+  metricLabel: {
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  metricVal: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  metricDivider: {
+    width: 1,
+    height: 24,
+  },
+  entriesSection: {
+    gap: 10,
+  },
+  entriesCard: {
+    borderRadius: 20,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  entriesHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+  },
+  entriesHeaderTitle: {
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  entriesHeaderCount: {
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  emptyState: {
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 28,
+    gap: 8,
+  },
+  emptyText: {
+    fontSize: 12.5,
+    fontWeight: '500',
+    textAlign: 'center',
+  },
+  entryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    gap: 11,
+  },
+  entryIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  entryBody: {
+    flex: 1,
+    minWidth: 0,
+    gap: 1,
+  },
+  entryTitle: {
+    fontSize: 13.5,
+    fontWeight: '600',
+  },
+  entryMeta: {
+    fontSize: 11.5,
+    fontWeight: '500',
+    fontVariant: ['tabular-nums'],
+  },
+  entryNotes: {
+    fontSize: 11.5,
+    fontWeight: '500',
+  },
+  entryAmount: {
+    fontSize: 14,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+    flexShrink: 0,
+    textAlign: 'right',
+    maxWidth: '34%',
+  },
+  bottomBar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderTopWidth: 1,
+    paddingTop: 10,
+    alignItems: 'center',
+  },
+  bottomInner: {
+    width: '100%',
+    flexDirection: 'row',
+    gap: 10,
+  },
+  actionBtn: {
+    flex: 1,
+    height: 44,
+    borderRadius: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  actionBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+});

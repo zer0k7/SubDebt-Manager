@@ -13,6 +13,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '../../hooks/useTheme';
+import { useNavBarScroll } from '../../context/NavBarScrollContext';
 import { AmbientBackground } from '../../components/AmbientBackground';
 import { FloatingTopHeader } from '../../components/FloatingTopHeader';
 import { useAccounts, BankAccount, ACCOUNT_TYPE_ICONS } from '../../hooks/useAccounts';
@@ -29,6 +30,7 @@ const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 export default function AccountsScreen() {
   const { colors, isDark } = useTheme();
+  const { onScroll: onNavScroll } = useNavBarScroll();
   const styles = getStyles(colors, isDark);
   const router = useRouter();
   const { currencyCode } = useCurrency();
@@ -148,6 +150,8 @@ export default function AccountsScreen() {
         <SkeletonLoader variant="debts" />
       ) : (
         <ScrollView
+          onScroll={onNavScroll}
+          scrollEventThrottle={16}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
           refreshControl={

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LayoutChangeEvent, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
@@ -8,9 +8,9 @@ import Animated, {
 } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import { MOTION_DURATIONS, MOTION_SPRINGS } from '../constants/motion';
-import { borderRadius, spacing, typography } from '../constants/typography';
 import { useMotionConfig } from '../hooks/useMotionConfig';
 import { useTheme } from '../hooks/useTheme';
+import { getHomePalette } from '../utils/homeFormat';
 
 interface FilterOption {
   key: string;
@@ -21,6 +21,8 @@ interface GlassPillFilterProps {
   options: FilterOption[];
   selected: string;
   onSelect: (key: string) => void;
+  fullWidth?: boolean;
+  horizontalPadding?: number;
 }
 
 interface SlotRect {
@@ -32,10 +34,12 @@ export const GlassPillFilter: React.FC<GlassPillFilterProps> = ({
   options,
   selected,
   onSelect,
+  fullWidth = true,
+  horizontalPadding = 0,
 }) => {
   const { colors, isDark } = useTheme();
+  const palette = useMemo(() => getHomePalette(colors, isDark), [colors, isDark]);
   const { reduceMotion } = useMotionConfig();
-  const styles = getStyles(colors, isDark);
   const [slotRects, setSlotRects] = useState<Record<string, SlotRect>>({});
   const appeared = useRef(false);
 
@@ -80,16 +84,36 @@ export const GlassPillFilter: React.FC<GlassPillFilterProps> = ({
     transform: [{ translateX: indicatorX.value }],
   }));
 
+  const thumbBg = isDark ? 'rgba(255, 255, 255, 0.14)' : palette.surface;
+
   return (
-    <View style={styles.trackWrap}>
-      <View style={styles.track} accessibilityRole="tablist">
-        <Animated.View pointerEvents="none" style={[styles.activeCapsule, capsuleStyle]} />
+    <View style={{ paddingHorizontal: horizontalPadding }}>
+      <View
+        style={[
+          styles.track,
+          fullWidth ? styles.trackFull : styles.trackCompact,
+          { backgroundColor: palette.surfaceMuted },
+        ]}
+        accessibilityRole="tablist"
+      >
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.activeCapsule,
+            {
+              backgroundColor: thumbBg,
+              shadowColor: palette.shadowColor,
+              shadowOpacity: isDark ? 0 : 0.08,
+            },
+            capsuleStyle,
+          ]}
+        />
         {options.map((option) => {
           const isActive = option.key === selected;
           return (
             <TouchableOpacity
               key={option.key}
-              style={styles.pill}
+              style={[styles.pill, fullWidth && styles.pillFlex]}
               onLayout={(event) => handleLayout(option.key, event)}
               onPress={() => {
                 if (!isActive) {
@@ -102,7 +126,16 @@ export const GlassPillFilter: React.FC<GlassPillFilterProps> = ({
               accessibilityState={{ selected: isActive }}
               accessibilityLabel={option.label}
             >
-              <Text style={[styles.text, isActive && styles.textActive]} numberOfLines={1}>
+              <Text
+                style={[
+                  styles.text,
+                  {
+                    color: isActive ? colors.text.primary : colors.text.muted,
+                    fontWeight: isActive ? '700' : '600',
+                  },
+                ]}
+                numberOfLines={1}
+              >
                 {option.label}
               </Text>
             </TouchableOpacity>
@@ -113,45 +146,45 @@ export const GlassPillFilter: React.FC<GlassPillFilterProps> = ({
   );
 };
 
-const getStyles = (colors: any, isDark: boolean) =>
-  StyleSheet.create({
-    trackWrap: {
-      paddingHorizontal: spacing.base,
-    },
-    track: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      position: 'relative',
-      padding: 3,
-      borderRadius: borderRadius.full,
-      backgroundColor: isDark ? colors.glass.card : colors.background.secondary,
-      borderWidth: 1,
-      borderColor: colors.glass.cardBorder,
-      alignSelf: 'flex-start',
-    },
-    activeCapsule: {
-      position: 'absolute',
-      left: 0,
-      top: 3,
-      bottom: 3,
-      borderRadius: borderRadius.full,
-      backgroundColor: colors.accent.alpha(isDark ? 0.22 : 0.14),
-      borderWidth: 1,
-      borderColor: colors.accent.alpha(isDark ? 0.5 : 0.36),
-    },
-    pill: {
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.sm,
-      borderRadius: borderRadius.full,
-      zIndex: 1,
-    },
-    text: {
-      color: colors.text.secondary,
-      fontSize: typography.sizes.sm,
-      fontWeight: '600',
-    },
-    textActive: {
-      color: colors.accent.blue,
-      fontWeight: '700',
-    },
-  });
+const styles = StyleSheet.create({
+  track: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    position: 'relative',
+    padding: 3,
+    height: 38,
+    borderRadius: 12,
+  },
+  trackFull: {
+    width: '100%',
+  },
+  trackCompact: {
+    alignSelf: 'flex-start',
+  },
+  activeCapsule: {
+    position: 'absolute',
+    left: 0,
+    top: 3,
+    bottom: 3,
+    borderRadius: 9,
+    shadowOffset: { width: 0, height: 1 },
+    shadowRadius: 3,
+    elevation: 1,
+  },
+  pill: {
+    height: '100%',
+    paddingHorizontal: 14,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 1,
+  },
+  pillFlex: {
+    flex: 1,
+    minWidth: 0,
+    paddingHorizontal: 8,
+  },
+  text: {
+    fontSize: 12.5,
+  },
+});

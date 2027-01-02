@@ -188,7 +188,13 @@ function collectSubscriptionOccurrences(
     return [];
   }
 
-  const offsets = normalizeReminderOffsets(sub.reminderDaysBefore, sub.reminderEnabled, meta.defaults);
+  const offsets = normalizeReminderOffsets(
+    sub.reminderDaysBefore,
+    sub.reminderEnabled,
+    prefs.defaultLeadDays && prefs.defaultLeadDays.length > 0
+      ? prefs.defaultLeadDays
+      : meta.defaults
+  );
   if (offsets.length === 0) return [];
 
   const baseDateStr = isTrialActive ? sub.trialEndDate : sub.expiryDate;
@@ -239,7 +245,7 @@ function collectSubscriptionOccurrences(
       }
 
       const targetDate = addCalendarDays(occDate, -daysBefore);
-      const resolved = resolveWithCutoff(
+      let resolved = resolveWithCutoff(
         targetDate,
         prefs.reminderTime,
         occDate,
@@ -247,6 +253,23 @@ function collectSubscriptionOccurrences(
         tz,
         nowMs
       );
+
+      if ((!resolved || resolved.fireAtMs <= nowMs) && daysBefore === 0) {
+        const today = getCalendarDateFromMs(nowMs, tz);
+        if (compareCalendarDates(occDate, today) === 0) {
+          for (const catchupHour of [12, 15, 18, 20]) {
+            const candidate = resolveLocalWallClockInstant(occDate, catchupHour, 0, tz);
+            if (candidate.fireAtMs > nowMs) {
+              resolved = {
+                ...candidate,
+                adjustedFromPreferred: true,
+                adjustmentReason: 'cutoff_earlier',
+              };
+              break;
+            }
+          }
+        }
+      }
 
       if (!resolved || resolved.fireAtMs <= nowMs) {
         continue;
@@ -318,7 +341,9 @@ function collectDebtOccurrences(
   const offsets = normalizeReminderOffsets(
     debt.reminderDaysBefore,
     debt.reminderEnabled,
-    DEFAULT_REMINDER_OFFSETS_DEBT
+    prefs.defaultLeadDays && prefs.defaultLeadDays.length > 0
+      ? prefs.defaultLeadDays
+      : DEFAULT_REMINDER_OFFSETS_DEBT
   );
   if (offsets.length === 0) return [];
 
@@ -396,7 +421,9 @@ function collectCreditOccurrences(
   const offsets = normalizeReminderOffsets(
     credit.reminderDaysBefore,
     credit.reminderEnabled,
-    DEFAULT_REMINDER_OFFSETS_CREDIT
+    prefs.defaultLeadDays && prefs.defaultLeadDays.length > 0
+      ? prefs.defaultLeadDays
+      : DEFAULT_REMINDER_OFFSETS_CREDIT
   );
   if (offsets.length === 0) return [];
 

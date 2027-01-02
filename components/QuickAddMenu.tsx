@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Platform, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Extrapolation,
   interpolate,
@@ -15,6 +15,11 @@ import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MOTION_DISTANCES, MOTION_DURATIONS, MOTION_SPRINGS } from '../constants/motion';
+import {
+  FLOATING_NAV_METRICS,
+  getFloatingNavBottom,
+  getFloatingNavSideInset,
+} from '../constants/navigation';
 import { useMotionConfig } from '../hooks/useMotionConfig';
 import { useTheme } from '../hooks/useTheme';
 
@@ -74,6 +79,7 @@ export const QuickAddMenu: React.FC<QuickAddMenuProps> = ({ visible, onClose }) 
   const { reduceMotion, fadeInDuration, fadeOutDuration } = useMotionConfig();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
 
   const backdropProgress = useSharedValue(0);
 
@@ -112,8 +118,10 @@ export const QuickAddMenu: React.FC<QuickAddMenuProps> = ({ visible, onClose }) 
     }, reduceMotion ? 0 : MOTION_DURATIONS.reducedFade);
   };
 
-  const navbarBottom = insets.bottom > 0 ? insets.bottom + 10 : 24;
-  const fabBottom = navbarBottom + 74;
+  const navbarBottom = getFloatingNavBottom(insets.bottom);
+  const menuBaseBottom = navbarBottom + FLOATING_NAV_METRICS.height + FLOATING_NAV_METRICS.speedDialGap;
+  const fabSideInset = getFloatingNavSideInset(windowWidth, insets.left, insets.right);
+  const rowRight = fabSideInset + (FLOATING_NAV_METRICS.fabSize - 48) / 2;
 
   const colorTokens = {
     amber: colors.accent.amber,
@@ -147,7 +155,7 @@ export const QuickAddMenu: React.FC<QuickAddMenuProps> = ({ visible, onClose }) 
       </BlurView>
 
       {ACTION_ITEMS.map((item, index) => {
-        const itemBottom = fabBottom + 66 + index * 62;
+        const itemBottom = menuBaseBottom + index * FLOATING_NAV_METRICS.speedDialStep;
         const itemColor = colorTokens[item.colorKey];
 
         return (
@@ -158,6 +166,7 @@ export const QuickAddMenu: React.FC<QuickAddMenuProps> = ({ visible, onClose }) 
             visible={visible}
             reduceMotion={reduceMotion}
             bottom={itemBottom}
+            right={rowRight}
             itemColor={itemColor}
             isDark={isDark}
             onPress={() => handleItemPress(item.route)}
@@ -174,6 +183,7 @@ interface SpeedDialRowProps {
   visible: boolean;
   reduceMotion: boolean;
   bottom: number;
+  right: number;
   itemColor: string;
   isDark: boolean;
   onPress: () => void;
@@ -185,6 +195,7 @@ const SpeedDialRow: React.FC<SpeedDialRowProps> = ({
   visible,
   reduceMotion,
   bottom,
+  right,
   itemColor,
   isDark,
   onPress,
@@ -238,7 +249,7 @@ const SpeedDialRow: React.FC<SpeedDialRowProps> = ({
         styles.rowWrapper,
         {
           bottom,
-          right: 23,
+          right,
         },
         rowAnimatedStyle,
       ]}

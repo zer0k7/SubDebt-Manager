@@ -1,4 +1,5 @@
 import { useTheme } from '../../hooks/useTheme';
+import { useNavBarScroll } from '../../context/NavBarScrollContext';
 import React, { useState, useMemo, useCallback } from 'react';
 import {
   View,
@@ -49,6 +50,7 @@ const TIME_RANGE_OPTIONS: { key: TimeRange; label: string; shortLabel: string }[
 
 export default function SpendingScreen() {
   const { colors, isDark } = useTheme();
+  const { onScroll: onNavScroll } = useNavBarScroll();
   const styles = getStyles(colors, isDark);
   const router = useRouter();
   const {
@@ -690,6 +692,8 @@ export default function SpendingScreen() {
         <SkeletonLoader variant="debts" />
       ) : (
         <FlatList
+          onScroll={onNavScroll}
+          scrollEventThrottle={16}
           data={
             viewMode === 'entries'
               ? filteredEntries

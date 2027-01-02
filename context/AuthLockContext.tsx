@@ -1,104 +1,392 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { AppState, AppStateStatus } from 'react-native';
-import { storage } from '../storage/mmkv';
+import {
+  AppLockTimeout,
+  DEFAULT_LOCK_TIMEOUT,
+  getTimeoutDurationMs,
+  isValidLockTimeout,
+} from '../constants/security';
 import { STORAGE_KEYS } from '../storage/keys';
-import { SecurityLockOverlay } from '../components/SecurityLockOverlay';
+import { storage } from '../storage/mmkv';
+import { getBiometricStatus, promptBiometricAuth } from '../utils/authHelpers';
+import {
+  clearStoredPin,
+  migrateLegacyPlainPin,
+  savePinHash,
+  verifyPinHash,
+} from '../utils/pinStorage';
 import { subscribeVaultRestored } from '../utils/vaultEvents';
+import { SecurityLockOverlay } from '../components/SecurityLockOverlay';
 
 interface AuthLockContextType {
+  isLoaded: boolean;
   isLockEnabled: boolean;
-  securityPin: string | null;
+  biometricEnabled: boolean;
+  biometricAvailable: boolean;
+  hasPin: boolean;
+  lockTimeout: AppLockTimeout;
+  isLocked: boolean;
   lockApp: () => void;
   unlockApp: () => void;
-  enableLock: (pin?: string) => void;
-  disableLock: () => void;
-  removePin: () => void;
+  suppressNextLock: () => void;
+  enableWithPin: (pin: string, alsoEnableBiometric?: boolean) => Promise<void>;
+  enableWithBiometric: () => Promise<boolean>;
+  setBiometricEnabled: (enabled: boolean) => Promise<{ ok: boolean; error?: string }>;
+  updatePin: (pin: string) => Promise<void>;
+  removePin: () => Promise<{ ok: boolean; error?: string }>;
+  setLockTimeout: (timeout: AppLockTimeout) => Promise<void>;
+  disableLock: () => Promise<void>;
+  verifyPin: (pin: string) => Promise<boolean>;
+  verifyBiometric: (promptMessage: string) => Promise<boolean>;
+  refreshBiometricStatus: () => Promise<void>;
 }
 
 const AuthLockContext = createContext<AuthLockContextType | undefined>(undefined);
 
-export const AuthLockProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+interface AuthLockProviderProps {
+  children: React.ReactNode;
+  isAppReady?: boolean;
+}
+
+export const AuthLockProvider: React.FC<AuthLockProviderProps> = ({
+  children,
+  isAppReady = true,
+}) => {
+  const [isLoaded, setIsLoaded] = useState(false);
   const [isLockEnabled, setIsLockEnabled] = useState(false);
-  const [securityPin, setSecurityPin] = useState<string | null>(null);
+  const [biometricEnabled, setBiometricEnabledState] = useState(false);
+  const [biometricAvailable, setBiometricAvailable] = useState(false);
+  const [hasPin, setHasPin] = useState(false);
+  const [lockTimeout, setLockTimeoutState] = useState<AppLockTimeout>(DEFAULT_LOCK_TIMEOUT);
   const [isLocked, setIsLocked] = useState(false);
 
-  const loadLockSettings = useCallback(async () => {
+  const lastBackgroundAtRef = useRef<number | null>(null);
+  const isAuthenticatingRef = useRef(false);
+  const suppressNextLockRef = useRef(false);
+  const appStateRef = useRef<AppStateStatus>(AppState.currentState);
+
+  const refreshBiometricStatus = useCallback(async () => {
+    const status = await getBiometricStatus();
+    setBiometricAvailable(status.available);
+  }, []);
+
+  const loadLockSettings = useCallback(async (lockIfEnabled: boolean) => {
     try {
-      const isBio = await storage.getString(STORAGE_KEYS.IS_BIOMETRIC_AUTH_ENABLED);
-      const pin = await storage.getString('security_pin_code');
+      const [explicitRaw, bioRaw, timeoutRaw, pinExists, bioStatus] = await Promise.all([
+        storage.getString(STORAGE_KEYS.APP_LOCK_ENABLED),
+        storage.getString(STORAGE_KEYS.IS_BIOMETRIC_AUTH_ENABLED),
+        storage.getString(STORAGE_KEYS.APP_LOCK_TIMEOUT),
+        migrateLegacyPlainPin(),
+        getBiometricStatus(),
+      ]);
 
-      const enabled = isBio === 'true';
-      setIsLockEnabled(enabled);
-      setSecurityPin(pin || null);
+      const timeout = isValidLockTimeout(timeoutRaw) ? timeoutRaw : DEFAULT_LOCK_TIMEOUT;
+      const bioOn = bioRaw === 'true';
 
-      if (enabled) {
-        setIsLocked(true);
-      } else {
+      const derivedEnabled =
+        explicitRaw === 'true'
+          ? true
+          : explicitRaw === 'false'
+          ? false
+          : bioOn || pinExists;
+
+      const usable = derivedEnabled && (pinExists || bioOn);
+
+      setBiometricAvailable(bioStatus.available);
+      setLockTimeoutState(timeout);
+      setHasPin(pinExists);
+      setBiometricEnabledState(usable ? bioOn : false);
+      setIsLockEnabled(usable);
+
+      if (lockIfEnabled) {
+        setIsLocked(usable);
+      } else if (!usable) {
         setIsLocked(false);
       }
-    } catch {}
+    } catch {
+      setIsLocked(false);
+    } finally {
+      setIsLoaded(true);
+    }
   }, []);
 
   useEffect(() => {
-    loadLockSettings();
+    loadLockSettings(true);
     return subscribeVaultRestored(() => {
-      loadLockSettings();
+      loadLockSettings(false);
     });
   }, [loadLockSettings]);
 
-  // AppState Listener (Background to Foreground Lock)
   useEffect(() => {
-    const handleAppStateChange = (nextAppState: AppStateStatus) => {
-      if (nextAppState === 'background' && isLockEnabled) {
-        setIsLocked(true);
+    const handleAppStateChange = (nextState: AppStateStatus) => {
+      const prevState = appStateRef.current;
+      appStateRef.current = nextState;
+
+      if (nextState === 'background' && isLockEnabled) {
+        if (isAuthenticatingRef.current || suppressNextLockRef.current) {
+          suppressNextLockRef.current = false;
+          return;
+        }
+        lastBackgroundAtRef.current = Date.now();
+        return;
+      }
+
+      if (nextState === 'active') {
+        refreshBiometricStatus();
+
+        if (isLockEnabled && lastBackgroundAtRef.current !== null) {
+          const elapsed = Date.now() - lastBackgroundAtRef.current;
+          lastBackgroundAtRef.current = null;
+          const threshold = getTimeoutDurationMs(lockTimeout);
+          if (threshold !== null && elapsed >= threshold) {
+            setIsLocked(true);
+          }
+        }
       }
     };
 
     const sub = AppState.addEventListener('change', handleAppStateChange);
     return () => sub.remove();
+  }, [isLockEnabled, lockTimeout, refreshBiometricStatus]);
+
+  const lockApp = useCallback(() => {
+    if (isLockEnabled) {
+      lastBackgroundAtRef.current = null;
+      setIsLocked(true);
+    }
   }, [isLockEnabled]);
 
-  const lockApp = useCallback(() => setIsLocked(true), []);
-  const unlockApp = useCallback(() => setIsLocked(false), []);
-
-  const enableLock = useCallback(async (pin?: string) => {
-    await storage.set(STORAGE_KEYS.IS_BIOMETRIC_AUTH_ENABLED, 'true');
-    if (pin) await storage.set('security_pin_code', pin);
-    setIsLockEnabled(true);
-    if (pin) setSecurityPin(pin);
-  }, []);
-
-  const disableLock = useCallback(async () => {
-    await storage.set(STORAGE_KEYS.IS_BIOMETRIC_AUTH_ENABLED, 'false');
-    await storage.delete('security_pin_code');
-    setIsLockEnabled(false);
-    setSecurityPin(null);
+  const unlockApp = useCallback(() => {
+    lastBackgroundAtRef.current = null;
     setIsLocked(false);
   }, []);
 
-  const removePin = useCallback(async () => {
-    await storage.delete('security_pin_code');
-    setSecurityPin(null);
+  const suppressNextLock = useCallback(() => {
+    suppressNextLockRef.current = true;
   }, []);
 
+  const verifyPin = useCallback(async (pin: string) => verifyPinHash(pin), []);
+
+  const verifyBiometric = useCallback(
+    async (promptMessage: string) => {
+      isAuthenticatingRef.current = true;
+      try {
+        return await promptBiometricAuth({
+          promptMessage,
+          cancelLabel: 'Cancel',
+          fallbackLabel: hasPin ? 'Use PIN' : 'Use device lock',
+          disableDeviceFallback: hasPin,
+        });
+      } finally {
+        isAuthenticatingRef.current = false;
+      }
+    },
+    [hasPin]
+  );
+
+  const enableWithPin = useCallback(async (pin: string, alsoEnableBiometric = false) => {
+    await savePinHash(pin);
+    await storage.set(STORAGE_KEYS.APP_LOCK_ENABLED, 'true');
+    setHasPin(true);
+    setIsLockEnabled(true);
+    setIsLocked(false);
+
+    if (alsoEnableBiometric) {
+      const bioStatus = await getBiometricStatus();
+      setBiometricAvailable(bioStatus.available);
+      if (bioStatus.available) {
+        await storage.set(STORAGE_KEYS.IS_BIOMETRIC_AUTH_ENABLED, 'true');
+        setBiometricEnabledState(true);
+        return;
+      }
+    }
+
+    await storage.set(STORAGE_KEYS.IS_BIOMETRIC_AUTH_ENABLED, 'false');
+    setBiometricEnabledState(false);
+  }, []);
+
+  const enableWithBiometric = useCallback(async (): Promise<boolean> => {
+    const bioStatus = await getBiometricStatus();
+    setBiometricAvailable(bioStatus.available);
+    if (!bioStatus.available) {
+      return false;
+    }
+
+    isAuthenticatingRef.current = true;
+    let ok = false;
+    try {
+      ok = await promptBiometricAuth({
+        promptMessage: 'Confirm biometric to lock SubDebt',
+        cancelLabel: 'Cancel',
+        disableDeviceFallback: true,
+      });
+    } finally {
+      isAuthenticatingRef.current = false;
+    }
+
+    if (!ok) return false;
+
+    await storage.set(STORAGE_KEYS.IS_BIOMETRIC_AUTH_ENABLED, 'true');
+    await storage.set(STORAGE_KEYS.APP_LOCK_ENABLED, 'true');
+    setBiometricEnabledState(true);
+    setIsLockEnabled(true);
+    setIsLocked(false);
+    return true;
+  }, []);
+
+  const setBiometricEnabled = useCallback(
+    async (enabled: boolean): Promise<{ ok: boolean; error?: string }> => {
+      if (!enabled) {
+        if (!hasPin) {
+          return {
+            ok: false,
+            error: 'Set a 4-digit PIN first before turning off biometric unlock, or turn off App lock.',
+          };
+        }
+        await storage.set(STORAGE_KEYS.IS_BIOMETRIC_AUTH_ENABLED, 'false');
+        setBiometricEnabledState(false);
+        return { ok: true };
+      }
+
+      const bioStatus = await getBiometricStatus();
+      setBiometricAvailable(bioStatus.available);
+      if (!bioStatus.available) {
+        return {
+          ok: false,
+          error: 'No fingerprint or face unlock is enrolled on this device.',
+        };
+      }
+
+      isAuthenticatingRef.current = true;
+      let verified = false;
+      try {
+        verified = await promptBiometricAuth({
+          promptMessage: 'Confirm biometric unlock',
+          cancelLabel: 'Cancel',
+          disableDeviceFallback: true,
+        });
+      } finally {
+        isAuthenticatingRef.current = false;
+      }
+
+      if (!verified) {
+        return { ok: false };
+      }
+
+      await storage.set(STORAGE_KEYS.IS_BIOMETRIC_AUTH_ENABLED, 'true');
+      await storage.set(STORAGE_KEYS.APP_LOCK_ENABLED, 'true');
+      setBiometricEnabledState(true);
+      setIsLockEnabled(true);
+      return { ok: true };
+    },
+    [hasPin]
+  );
+
+  const updatePin = useCallback(async (pin: string) => {
+    await savePinHash(pin);
+    await storage.set(STORAGE_KEYS.APP_LOCK_ENABLED, 'true');
+    setHasPin(true);
+    setIsLockEnabled(true);
+  }, []);
+
+  const removePin = useCallback(async (): Promise<{ ok: boolean; error?: string }> => {
+    if (!biometricEnabled || !biometricAvailable) {
+      return {
+        ok: false,
+        error: 'Enable biometric unlock first before removing your PIN, or turn off App lock.',
+      };
+    }
+    await clearStoredPin();
+    setHasPin(false);
+    return { ok: true };
+  }, [biometricAvailable, biometricEnabled]);
+
+  const setLockTimeout = useCallback(async (timeout: AppLockTimeout) => {
+    setLockTimeoutState(timeout);
+    await storage.set(STORAGE_KEYS.APP_LOCK_TIMEOUT, timeout);
+  }, []);
+
+  const disableLock = useCallback(async () => {
+    await Promise.all([
+      storage.set(STORAGE_KEYS.APP_LOCK_ENABLED, 'false'),
+      storage.set(STORAGE_KEYS.IS_BIOMETRIC_AUTH_ENABLED, 'false'),
+      clearStoredPin(),
+    ]);
+    lastBackgroundAtRef.current = null;
+    setIsLockEnabled(false);
+    setBiometricEnabledState(false);
+    setHasPin(false);
+    setIsLocked(false);
+  }, []);
+
+  const value = useMemo(
+    () => ({
+      isLoaded,
+      isLockEnabled,
+      biometricEnabled,
+      biometricAvailable,
+      hasPin,
+      lockTimeout,
+      isLocked,
+      lockApp,
+      unlockApp,
+      suppressNextLock,
+      enableWithPin,
+      enableWithBiometric,
+      setBiometricEnabled,
+      updatePin,
+      removePin,
+      setLockTimeout,
+      disableLock,
+      verifyPin,
+      verifyBiometric,
+      refreshBiometricStatus,
+    }),
+    [
+      biometricAvailable,
+      biometricEnabled,
+      disableLock,
+      enableWithBiometric,
+      enableWithPin,
+      hasPin,
+      isLoaded,
+      isLockEnabled,
+      isLocked,
+      lockApp,
+      lockTimeout,
+      refreshBiometricStatus,
+      removePin,
+      setBiometricEnabled,
+      setLockTimeout,
+      suppressNextLock,
+      unlockApp,
+      updatePin,
+      verifyBiometric,
+      verifyPin,
+    ]
+  );
+
+  const showOverlay = isLoaded && isAppReady && isLockEnabled && isLocked;
+
   return (
-    <AuthLockContext.Provider
-      value={{
-        isLockEnabled,
-        securityPin,
-        lockApp,
-        unlockApp,
-        enableLock,
-        disableLock,
-        removePin,
-      }}
-    >
+    <AuthLockContext.Provider value={value}>
       {children}
       <SecurityLockOverlay
-        visible={isLocked && isLockEnabled}
+        visible={showOverlay}
+        hasPin={hasPin}
+        allowBiometric={biometricEnabled}
+        biometricAvailable={biometricAvailable}
+        onVerifyPin={verifyPin}
+        onRequestBiometric={() => verifyBiometric('Unlock SubDebt')}
         onUnlockSuccess={unlockApp}
-        correctPin={securityPin}
-        allowBiometric={true}
       />
     </AuthLockContext.Provider>
   );

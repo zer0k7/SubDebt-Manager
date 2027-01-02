@@ -1,21 +1,21 @@
-## SubDebt Manager v2.25.0
+## SubDebt Manager v2.26.0
 
 ![Platform](https://img.shields.io/badge/Platform-Android_ARM64-0D9488?style=flat-square&logo=android&logoColor=white)
-![Version](https://img.shields.io/badge/Release-v2.25.0-0284C7?style=flat-square)
-![Reminders](https://img.shields.io/badge/Reminders-Offline_Event_Based-10B981?style=flat-square)
-![Privacy](https://img.shields.io/badge/Privacy-Redacted_Previews-8B5CF6?style=flat-square)
+![Version](https://img.shields.io/badge/Release-v2.26.0-0284C7?style=flat-square)
+![Theme](https://img.shields.io/badge/Theme-Material_You-6366F1?style=flat-square)
+![Security](https://img.shields.io/badge/App_Lock-PIN_and_Biometrics-16A34A?style=flat-square)
 
 > [!IMPORTANT]
-> Rebuilds offline reminders with one-shot event scheduling and removes daily repeating alarms, duplicate bursts, spending prompts, account pulses, and backup completion alerts.
+> Introduces Material You dynamic wallpaper theming, working PIN and biometric App Lock with auto-lock delay controls, dynamic offline notifications, and a cleaner responsive redesign across phones and tablets.
 
 ### What Changed
 
-1. **Serialized Local Scheduler:** Replaced overlapping daily repeating triggers with a single locked, diff-based scheduler using stable identifiers and one-shot DATE triggers.
-2. **Bills, Recharges, and Item Controls:** Added Bill and Recharge item types with 28-day custom validity support, one-off completion, cutoff times, and explicit Off, Same day, Advance, Both, and Custom options.
-3. **Reliable Off and Legacy Migration:** Enforced master switch overrides across scheduled and budget alerts, cleaned up legacy daily alarms while keeping unrelated schedules intact, and prevented restores from re-enabling disabled notifications.
-4. **Event-Based Budget Alerts:** Triggered monthly alerts only once per threshold at 80% and 100%, added optional category budget alerts off by default, and established silent baselines on edits and restores.
-5. **Private Previews and Diagnostics:** Redacted names and amounts by default, added lock-aware tap routing, and added upcoming reminders, test reminder, channel status, and repair actions inside Settings.
-6. **Contacts and Motion Polish:** Added phonebook contact selection, People Ledger summary enhancements, and refined motion sheets across forms and tabs.
+1. **Navigation, Home, and Settings Redesign:** Added a floating navigation bar with horizontal scroll collapse and detached Quick Add button, unified Home cards, compact Settings controls, and responsive portrait and landscape tablet layouts.
+2. **Material You Dynamic Color:** Added an Android 12+ native color bridge that follows your wallpaper palette across Light and Dark AMOLED modes, with automatic refresh on app resume.
+3. **Working App Lock:** Replaced the disabled lock beta and duplicate layout auth checks with a single lock controller using salted SHA-256 PIN hashing in SecureStore, biometric unlock, shake feedback, cooldown protection, and configurable timeout options.
+4. **Dynamic Offline Reminders:** Enabled item names, amounts, and due dates by default, lowered recurring pre-scheduling to stop slot starvation, added lead-day selection and same-day catch-up slots, enforced honest OS permission status, and added stale alarm cleanup.
+5. **Compact Ledger and Person Khata:** Simplified the main Ledger screen, contact rows, segmented switches, and Person Ledger detail with a compact balance summary, 96dp trend chart, and tonal action buttons.
+6. **Responsive Onboarding:** Rebuilt onboarding with flex safe-area layout, back navigation, dynamic theming, and tablet landscape support.
 
 > [!TIP]
-> Open **Settings > Reminders & Alerts** to verify phone permissions, preview upcoming schedules, send a 5-second test reminder, or run **Repair reminders**.
+> After updating, open **Settings > Reminders & Alerts > Status & cleanup** once and tap **Rebuild & clean** to remove any old repeating alarms.

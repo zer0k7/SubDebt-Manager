@@ -1,4 +1,5 @@
 import { useTheme } from '../../hooks/useTheme';
+import { useNavBarScroll } from '../../context/NavBarScrollContext';
 import React, { useState, useMemo, useCallback } from 'react';
 import { 
   View, Text, StyleSheet, FlatList, TouchableOpacity, RefreshControl,
@@ -47,6 +48,7 @@ const CATEGORY_ICONS: Record<string, string> = {
 
 export default function SubscriptionsScreen() {
   const { colors, isDark } = useTheme();
+  const { onScroll: onNavScroll } = useNavBarScroll();
   const styles = getStyles(colors, isDark);
   const router = useRouter();
   const { 
@@ -575,6 +577,8 @@ export default function SubscriptionsScreen() {
       ) : groupByCategory && categorySections.length > 0 ? (
         <SectionList
           sections={categorySections}
+          onScroll={onNavScroll}
+          scrollEventThrottle={16}
           renderItem={renderItem}
           renderSectionHeader={renderSectionHeader}
           keyExtractor={(item) => item.id}
@@ -594,6 +598,8 @@ export default function SubscriptionsScreen() {
       ) : (
         <FlatList
           data={filteredSubscriptions}
+          onScroll={onNavScroll}
+          scrollEventThrottle={16}
           renderItem={renderItem}
           keyExtractor={(item) => item.id}
           initialNumToRender={10}

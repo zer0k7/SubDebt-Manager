@@ -18,6 +18,19 @@ function parseBool(value: string | null | undefined, fallback: boolean): boolean
   return fallback;
 }
 
+function sanitizeLeadDays(raw: unknown, fallback: number[]): number[] {
+  if (!Array.isArray(raw)) return [...fallback];
+  const cleaned = Array.from(
+    new Set(
+      raw
+        .filter((v) => typeof v === 'number' && Number.isFinite(v))
+        .map((v) => Math.round(v))
+        .filter((v) => v >= 0 && v <= 90)
+    )
+  ).sort((a, b) => b - a);
+  return cleaned.length > 0 ? cleaned : [...fallback];
+}
+
 export function sanitizePreferences(
   raw: Partial<NotificationPreferences> | null | undefined,
   fallback: NotificationPreferences = DEFAULT_PREFERENCES
@@ -56,6 +69,7 @@ export function sanitizePreferences(
       : isValidTimeString(fallback.reminderTime)
       ? fallback.reminderTime
       : DEFAULT_REMINDER_TIME,
+    defaultLeadDays: sanitizeLeadDays(raw?.defaultLeadDays, fallback.defaultLeadDays),
     privatePreview:
       typeof raw?.privatePreview === 'boolean' ? raw.privatePreview : fallback.privatePreview,
     updatedAt: typeof raw?.updatedAt === 'string' ? raw.updatedAt : fallback.updatedAt,
@@ -123,7 +137,8 @@ export async function readLegacyPreferences(
       categoryBudgets: false,
     },
     reminderTime: chosenTime,
-    privatePreview: true,
+    defaultLeadDays: [1, 0],
+    privatePreview: false,
     updatedAt: new Date().toISOString(),
   };
 }
@@ -180,6 +195,7 @@ export function toPortablePreferences(prefs: NotificationPreferences): PortableN
     monthlyBudget: prefs.categories.monthlyBudget,
     categoryBudgets: prefs.categories.categoryBudgets,
     reminderTime: prefs.reminderTime,
+    defaultLeadDays: prefs.defaultLeadDays,
     privatePreview: prefs.privatePreview,
   };
 }
@@ -238,6 +254,7 @@ export function mergePortablePreferencesOnRestore(
               : localCurrent.categories.categoryBudgets,
         },
         reminderTime: nextTime,
+        defaultLeadDays: sanitizeLeadDays(incoming.defaultLeadDays, localCurrent.defaultLeadDays),
         privatePreview:
           typeof incoming.privatePreview === 'boolean'
             ? incoming.privatePreview
@@ -287,6 +304,7 @@ export function mergePortablePreferencesOnRestore(
           categoryBudgets: localCurrent.categories.categoryBudgets,
         },
         reminderTime: nextTime,
+        defaultLeadDays: localCurrent.defaultLeadDays,
         privatePreview: localCurrent.privatePreview,
         updatedAt: new Date().toISOString(),
       },

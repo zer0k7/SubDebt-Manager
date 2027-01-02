@@ -92,6 +92,19 @@ export function useNotifications() {
     }
   }, [refresh]);
 
+  const setDefaultLeadDays = useCallback(async (days: number[]) => {
+    const sorted = Array.from(new Set(days)).sort((a, b) => b - a);
+    if (sorted.length === 0) return;
+    setBusy(true);
+    setPreferences((prev) => ({ ...prev, defaultLeadDays: sorted }));
+    try {
+      await getNotificationEngine().setDefaultLeadDays(sorted);
+      await refresh();
+    } finally {
+      setBusy(false);
+    }
+  }, [refresh]);
+
   const setPrivatePreview = useCallback(async (privatePreview: boolean) => {
     setBusy(true);
     setPreferences((prev) => ({ ...prev, privatePreview }));
@@ -161,6 +174,7 @@ export function useNotifications() {
     setMasterEnabled,
     setCategoryEnabled,
     setReminderTime,
+    setDefaultLeadDays,
     setPrivatePreview,
     requestPermission,
     repairReminders,

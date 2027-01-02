@@ -1,6 +1,5 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   Platform,
   StyleSheet,
   Switch,
@@ -14,75 +13,79 @@ import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import {
   CHANNEL_DEFINITIONS,
+  LEAD_DAY_PRESETS,
   NOTIFICATION_CHANNELS,
   REMINDER_TIME_PRESETS,
 } from '../../constants/notifications';
 import { useNotifications } from '../../hooks/useNotifications';
 import { useTheme } from '../../hooks/useTheme';
 import { NotificationChannelId, NotificationPreferences } from '../../types/notifications';
+import { getContrastInk, getHomePalette } from '../../utils/homeFormat';
 import { formatTime24, formatTimeLabel, parseTimeString } from '../../utils/notificationDate';
+import {
+  SettingsActionButton,
+  SettingsBadge,
+  SettingsRow,
+  SettingsSectionCard,
+} from '../settings/SettingsPrimitives';
 
 interface ReminderSettingsSectionProps {
+  isCompact?: boolean;
   onShowMessage?: (title: string, message: string, isError?: boolean) => void;
 }
 
-const CATEGORY_ROWS: Array<{
+const CATEGORY_ROWS: ReadonlyArray<{
   key: keyof NotificationPreferences['categories'];
   title: string;
   subtitle: string;
-  icon: string;
-  colorKey: 'blue' | 'purple' | 'red' | 'green' | 'amber';
+  icon: keyof typeof Ionicons.glyphMap;
 }> = [
   {
     key: 'billsRecharges',
     title: 'Bills & recharges',
-    subtitle: 'Due dates for bills and expiring prepaid plans',
+    subtitle: 'Due dates and expiring prepaid plans',
     icon: 'flash-outline',
-    colorKey: 'blue',
   },
   {
     key: 'subscriptionsTrials',
     title: 'Subscriptions & trials',
-    subtitle: 'Upcoming renewals and ending free trials',
-    icon: 'card-outline',
-    colorKey: 'purple',
+    subtitle: 'Upcoming renewals and ending trials',
+    icon: 'repeat-outline',
   },
   {
     key: 'debts',
     title: 'Money I owe',
-    subtitle: 'Due dates for unpaid borrowed balances',
+    subtitle: 'Due dates for borrowed balances',
     icon: 'arrow-up-circle-outline',
-    colorKey: 'red',
   },
   {
     key: 'credits',
     title: 'Money owed to me',
     subtitle: 'Expected return dates for lent money',
     icon: 'arrow-down-circle-outline',
-    colorKey: 'green',
   },
   {
     key: 'monthlyBudget',
     title: 'Monthly budget',
-    subtitle: 'Alert once at 80% and once at 100% per month',
+    subtitle: 'Alerts at 80% and 100% each month',
     icon: 'pie-chart-outline',
-    colorKey: 'amber',
   },
   {
     key: 'categoryBudgets',
     title: 'Category budgets',
-    subtitle: 'Separate 80% and 100% alerts for category limits',
+    subtitle: 'Separate 80% and 100% limit alerts',
     icon: 'layers-outline',
-    colorKey: 'amber',
   },
 ];
 
 export const ReminderSettingsSection: React.FC<ReminderSettingsSectionProps> = ({
+  isCompact = false,
   onShowMessage,
 }) => {
   const { colors, isDark } = useTheme();
-  const styles = getStyles(colors, isDark);
+  const palette = useMemo(() => getHomePalette(colors, isDark), [colors, isDark]);
   const router = useRouter();
+  const trackOff = isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(15, 23, 42, 0.14)';
 
   const {
     preferences,
@@ -92,6 +95,7 @@ export const ReminderSettingsSection: React.FC<ReminderSettingsSectionProps> = (
     setMasterEnabled,
     setCategoryEnabled,
     setReminderTime,
+    setDefaultLeadDays,
     setPrivatePreview,
     requestPermission,
     repairReminders,
@@ -125,27 +129,40 @@ export const ReminderSettingsSection: React.FC<ReminderSettingsSectionProps> = (
     }
   };
 
+  const handleToggleLeadDay = async (day: number) => {
+    Haptics.selectionAsync();
+    const current = preferences.defaultLeadDays || [1, 0];
+    const exists = current.includes(day);
+    if (exists && current.length === 1) {
+      return;
+    }
+    const next = exists ? current.filter((d) => d !== day) : [...current, day];
+    await setDefaultLeadDays(next);
+  };
+
   const handleSendTest = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const res = await sendTestReminder(testChannel);
     if (res.success) {
       onShowMessage?.(
         'Test reminder scheduled',
-        'A private test reminder will arrive in about 5 seconds.',
+        'A test notification will arrive in about 5 seconds.',
         false
       );
     } else {
-      onShowMessage?.('Unable to send test', res.error || 'Please check notification settings.', true);
+      onShowMessage?.(
+        'Unable to send test',
+        res.error || 'Please check notification settings.',
+        true
+      );
     }
   };
 
   const handleRepair = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     const res = await repairReminders();
     if (res.success) {
       onShowMessage?.(
-        'Reminders repaired',
-        `Scheduled ${res.status.pendingCount} future reminder(s).`,
+        'Reminders rebuilt',
+        `Cleared stale alarms and scheduled ${res.status.pendingCount} dynamic reminder(s).`,
         false
       );
     } else {
@@ -175,15 +192,15 @@ export const ReminderSettingsSection: React.FC<ReminderSettingsSectionProps> = (
     }
   };
 
-  const masterStatusBadge = !preferences.masterEnabled
-    ? { label: 'Off in SubDebt', color: colors.text.muted }
+  const badge = !preferences.masterEnabled
+    ? { label: 'Off', color: colors.text.muted, bg: palette.surfaceMuted }
     : isBlockedByOS
-    ? { label: 'Blocked by phone settings', color: colors.accent.red }
+    ? { label: 'Blocked', color: palette.neg, bg: palette.negBg }
     : isUndetermined
-    ? { label: 'Permission needed', color: colors.accent.amber }
+    ? { label: 'Permission', color: palette.warn, bg: palette.warnBg }
     : blockedChannels.length > 0
-    ? { label: `${blockedChannels.length} channel muted`, color: colors.accent.amber }
-    : { label: 'Active', color: colors.accent.green };
+    ? { label: `${blockedChannels.length} muted`, color: palette.warn, bg: palette.warnBg }
+    : { label: 'Active', color: palette.pos, bg: palette.posBg };
 
   const nextText = diagnostics?.status.nextFireAtMs
     ? new Date(diagnostics.status.nextFireAtMs).toLocaleString(undefined, {
@@ -203,84 +220,130 @@ export const ReminderSettingsSection: React.FC<ReminderSettingsSectionProps> = (
       })
     : 'Not synced yet';
 
-  return (
-    <View style={styles.sectionCard}>
-      <View style={styles.sectionHeaderRow}>
-        <Ionicons name="notifications-outline" size={18} color={colors.accent.amber} />
-        <Text style={styles.sectionTitle}>REMINDERS & ALERTS</Text>
-        <View style={[styles.statusPill, { borderColor: masterStatusBadge.color }]}>
-          <Text style={[styles.statusPillText, { color: masterStatusBadge.color }]}>
-            {masterStatusBadge.label}
-          </Text>
-        </View>
-      </View>
+  const activeChipInk = getContrastInk(palette.accent);
+  const selectedDays = preferences.defaultLeadDays || [1, 0];
 
-      <View style={styles.settingRow}>
-        <View style={styles.settingMeta}>
-          <Text style={styles.settingTitle}>Notifications</Text>
-          <Text style={styles.settingSub}>
-            Event-based offline reminders only. No daily filler alerts.
-          </Text>
-        </View>
-        <Switch
-          value={preferences.masterEnabled}
-          disabled={loading}
-          onValueChange={(val) => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            setMasterEnabled(val);
-          }}
-          trackColor={{ false: isDark ? '#2A2A3C' : '#E2E8F0', true: colors.accent.primary }}
-          thumbColor="#FFFFFF"
-        />
-      </View>
+  return (
+    <SettingsSectionCard
+      title="Reminders & Alerts"
+      subtitle="Dynamic one-shot notifications per item"
+      palette={palette}
+      isCompact={isCompact}
+      rightSlot={
+        <SettingsBadge label={badge.label} color={badge.color} backgroundColor={badge.bg} />
+      }
+    >
+      <SettingsRow
+        icon="notifications-outline"
+        title="Notifications"
+        subtitle="No daily spam · fires only for real due dates"
+        palette={palette}
+        rightSlot={
+          <Switch
+            value={preferences.masterEnabled}
+            disabled={loading}
+            onValueChange={(val) => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setMasterEnabled(val);
+            }}
+            trackColor={{ false: trackOff, true: palette.accent }}
+            thumbColor="#FFFFFF"
+          />
+        }
+      />
 
       {preferences.masterEnabled && (isBlockedByOS || isUndetermined) && (
-        <View style={styles.alertBanner}>
+        <View
+          style={[
+            styles.banner,
+            { backgroundColor: isBlockedByOS ? palette.negBg : palette.warnBg },
+          ]}
+        >
           <Ionicons
             name={isBlockedByOS ? 'ban-outline' : 'alert-circle-outline'}
             size={16}
-            color={isBlockedByOS ? colors.accent.red : colors.accent.amber}
+            color={isBlockedByOS ? palette.neg : palette.warn}
           />
-          <Text style={styles.alertBannerText}>
+          <Text style={[styles.bannerText, { color: colors.text.primary }]}>
             {isBlockedByOS
-              ? 'Reminders are enabled in SubDebt, but blocked by phone settings.'
-              : 'Allow notification permission so scheduled reminders can appear.'}
+              ? 'Blocked by phone settings. Enable notifications in Android.'
+              : 'Allow notification permission so reminders can appear.'}
           </Text>
           <TouchableOpacity
-            style={styles.bannerActionBtn}
+            style={[styles.bannerBtn, { backgroundColor: palette.surface }]}
             onPress={() => (isBlockedByOS ? openSystemSettings() : requestPermission())}
           >
-            <Text style={styles.bannerActionText}>
-              {isBlockedByOS ? 'Open settings' : 'Allow'}
+            <Text style={[styles.bannerBtnText, { color: palette.accent }]}>
+              {isBlockedByOS ? 'Open' : 'Allow'}
             </Text>
           </TouchableOpacity>
         </View>
       )}
 
-      {diagnostics?.status.unsynced && (
-        <View style={styles.alertBanner}>
-          <Ionicons name="warning-outline" size={16} color={colors.accent.amber} />
-          <Text style={styles.alertBannerText}>
+      {diagnostics?.status.unsynced && !isBlockedByOS && !isUndetermined && (
+        <View style={[styles.banner, { backgroundColor: palette.warnBg }]}>
+          <Ionicons name="warning-outline" size={16} color={palette.warn} />
+          <Text style={[styles.bannerText, { color: colors.text.primary }]}>
             {diagnostics.status.lastError || 'Reminders need attention.'}
           </Text>
-          <TouchableOpacity style={styles.bannerActionBtn} onPress={handleRepair}>
-            <Text style={styles.bannerActionText}>Retry</Text>
+          <TouchableOpacity
+            style={[styles.bannerBtn, { backgroundColor: palette.surface }]}
+            onPress={handleRepair}
+          >
+            <Text style={[styles.bannerBtnText, { color: palette.accent }]}>Fix</Text>
           </TouchableOpacity>
         </View>
       )}
 
-      <View style={[styles.groupBox, !preferences.masterEnabled && styles.groupDisabled]}>
+      <SettingsRow
+        icon="chatbubble-ellipses-outline"
+        title="Show names & amounts"
+        subtitle={
+          preferences.privatePreview
+            ? 'Hidden on notifications for lock-screen privacy'
+            : 'Shows exact item name, amount & due date'
+        }
+        palette={palette}
+        disabledVisual={!preferences.masterEnabled}
+        rightSlot={
+          <Switch
+            value={!preferences.privatePreview}
+            disabled={!preferences.masterEnabled || loading}
+            onValueChange={(showDetails) => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setPrivatePreview(!showDetails);
+            }}
+            trackColor={{ false: trackOff, true: palette.accent }}
+            thumbColor="#FFFFFF"
+          />
+        }
+      />
+
+      <View
+        style={[
+          styles.innerGroup,
+          { backgroundColor: palette.surfaceMuted },
+          !preferences.masterEnabled && styles.disabled,
+        ]}
+      >
         {CATEGORY_ROWS.map((row, index) => {
-          const tint = colors.accent[row.colorKey];
           const isLast = index === CATEGORY_ROWS.length - 1;
           return (
-            <View key={row.key} style={[styles.subRow, isLast && { borderBottomWidth: 0 }]}>
-              <View style={[styles.subIconBox, { backgroundColor: `${tint}20` }]}>
-                <Ionicons name={row.icon as any} size={15} color={tint} />
-              </View>
-              <View style={styles.settingMeta}>
-                <Text style={styles.subTitle}>{row.title}</Text>
-                <Text style={styles.subDesc}>{row.subtitle}</Text>
+            <View
+              key={row.key}
+              style={[
+                styles.catRow,
+                !isLast && { borderBottomWidth: 1, borderBottomColor: palette.divider },
+              ]}
+            >
+              <Ionicons name={row.icon} size={17} color={palette.accent} />
+              <View style={styles.catMeta}>
+                <Text style={[styles.catTitle, { color: colors.text.primary }]} numberOfLines={1}>
+                  {row.title}
+                </Text>
+                <Text style={[styles.catSub, { color: colors.text.muted }]} numberOfLines={1}>
+                  {row.subtitle}
+                </Text>
               </View>
               <Switch
                 value={preferences.categories[row.key]}
@@ -289,7 +352,7 @@ export const ReminderSettingsSection: React.FC<ReminderSettingsSectionProps> = (
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                   setCategoryEnabled(row.key, val);
                 }}
-                trackColor={{ false: isDark ? '#2A2A3C' : '#E2E8F0', true: tint }}
+                trackColor={{ false: trackOff, true: palette.accent }}
                 thumbColor="#FFFFFF"
               />
             </View>
@@ -297,48 +360,89 @@ export const ReminderSettingsSection: React.FC<ReminderSettingsSectionProps> = (
         })}
       </View>
 
-      <View style={[styles.subBlock, !preferences.masterEnabled && styles.groupDisabled]}>
-        <View style={styles.subBlockHeader}>
-          <View style={styles.settingMeta}>
-            <Text style={styles.settingTitle}>Preferred reminder time</Text>
-            <Text style={styles.settingSub}>
-              Target time {formatTimeLabel(preferences.reminderTime)}. Android may delay slightly in battery saver.
-            </Text>
-          </View>
-          <TouchableOpacity
-            style={styles.timeButton}
-            disabled={!preferences.masterEnabled}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setShowTimePicker(true);
-            }}
-          >
-            <Ionicons name="time-outline" size={14} color={colors.accent.primary} />
-            <Text style={styles.timeButtonText}>{formatTimeLabel(preferences.reminderTime)}</Text>
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.presetRow}>
-          {REMINDER_TIME_PRESETS.map((preset) => {
-            const active = preferences.reminderTime === preset.value;
+      <SettingsRow
+        icon="calendar-number-outline"
+        title="When to remind"
+        subtitle="Select one or more days before due date"
+        palette={palette}
+        disabledVisual={!preferences.masterEnabled}
+      >
+        <View style={styles.chipRow}>
+          {LEAD_DAY_PRESETS.map((preset) => {
+            const active = selectedDays.includes(preset.value);
             return (
               <TouchableOpacity
                 key={preset.value}
-                style={[styles.presetChip, active && styles.presetChipActive]}
-                disabled={!preferences.masterEnabled}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  setReminderTime(preset.value);
-                }}
+                style={[
+                  styles.chip,
+                  { backgroundColor: active ? palette.accent : palette.surfaceMuted },
+                ]}
+                disabled={!preferences.masterEnabled || busy}
+                onPress={() => handleToggleLeadDay(preset.value)}
               >
-                <Text style={[styles.presetChipText, active && styles.presetChipTextActive]}>
+                <Text
+                  style={[
+                    styles.chipText,
+                    { color: active ? activeChipInk : colors.text.secondary },
+                  ]}
+                >
                   {preset.label}
                 </Text>
               </TouchableOpacity>
             );
           })}
         </View>
+      </SettingsRow>
 
+      <SettingsRow
+        icon="time-outline"
+        title="Preferred time"
+        subtitle="Due-today items added late catch the next slot"
+        palette={palette}
+        disabledVisual={!preferences.masterEnabled}
+        rightSlot={
+          <TouchableOpacity
+            style={[styles.timePill, { backgroundColor: palette.accentSoft }]}
+            disabled={!preferences.masterEnabled}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setShowTimePicker(true);
+            }}
+          >
+            <Text style={[styles.timePillText, { color: palette.accent }]}>
+              {formatTimeLabel(preferences.reminderTime)}
+            </Text>
+          </TouchableOpacity>
+        }
+      >
+        <View style={styles.chipRow}>
+          {REMINDER_TIME_PRESETS.map((preset) => {
+            const active = preferences.reminderTime === preset.value;
+            return (
+              <TouchableOpacity
+                key={preset.value}
+                style={[
+                  styles.chip,
+                  { backgroundColor: active ? palette.accent : palette.surfaceMuted },
+                ]}
+                disabled={!preferences.masterEnabled}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setReminderTime(preset.value);
+                }}
+              >
+                <Text
+                  style={[
+                    styles.chipText,
+                    { color: active ? activeChipInk : colors.text.secondary },
+                  ]}
+                >
+                  {preset.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
         {showTimePicker && (
           <DateTimePicker
             value={pickerDate}
@@ -348,456 +452,341 @@ export const ReminderSettingsSection: React.FC<ReminderSettingsSectionProps> = (
             onChange={handleTimeChange}
           />
         )}
-      </View>
+      </SettingsRow>
 
-      <View style={[styles.settingRow, !preferences.masterEnabled && styles.groupDisabled]}>
-        <View style={styles.settingMeta}>
-          <Text style={styles.settingTitle}>Private previews</Text>
-          <Text style={styles.settingSub}>
-            Hide names and amounts on notifications. Recommended for lock-screen privacy.
-          </Text>
-        </View>
-        <Switch
-          value={preferences.privatePreview}
-          disabled={!preferences.masterEnabled || loading}
-          onValueChange={(val) => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            setPrivatePreview(val);
-          }}
-          trackColor={{ false: isDark ? '#2A2A3C' : '#E2E8F0', true: colors.accent.green }}
-          thumbColor="#FFFFFF"
-        />
-      </View>
-
-      <TouchableOpacity
-        style={styles.expandHeader}
-        onPress={() => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-          setShowUpcoming((prev) => !prev);
-        }}
+      <SettingsRow
+        icon="calendar-outline"
+        title={`Upcoming (${diagnostics?.status.pendingCount || 0})`}
+        subtitle={`Next: ${nextText}`}
+        palette={palette}
+        onPress={() => setShowUpcoming((prev) => !prev)}
+        rightSlot={
+          <Ionicons
+            name={showUpcoming ? 'chevron-up' : 'chevron-down'}
+            size={17}
+            color={colors.text.muted}
+          />
+        }
       >
-        <View style={styles.settingMeta}>
-          <Text style={styles.settingTitle}>
-            Upcoming reminders ({diagnostics?.status.pendingCount || 0})
-          </Text>
-          <Text style={styles.settingSub}>Next: {nextText}</Text>
-        </View>
-        <Ionicons
-          name={showUpcoming ? 'chevron-up' : 'chevron-down'}
-          size={18}
-          color={colors.text.muted}
-        />
-      </TouchableOpacity>
-
-      {showUpcoming && (
-        <View style={styles.expandBody}>
-          {!preferences.masterEnabled ? (
-            <Text style={styles.emptyText}>Off in SubDebt. Turn on Notifications to schedule reminders.</Text>
-          ) : isBlockedByOS ? (
-            <Text style={styles.emptyText}>Blocked by phone settings.</Text>
-          ) : (diagnostics?.upcoming || []).length === 0 ? (
-            <Text style={styles.emptyText}>
-              No future reminders scheduled. Add a due date or expiry date on a bill, recharge, subscription, debt, or credit.
-            </Text>
-          ) : (
-            (diagnostics?.upcoming || []).slice(0, 12).map((item) => (
-              <TouchableOpacity
-                key={item.identifier}
-                style={styles.upcomingRow}
-                onPress={() => handleOpenUpcomingItem(item)}
-              >
-                <View style={styles.settingMeta}>
-                  <Text style={styles.upcomingTitle} numberOfLines={1}>
-                    {item.displayLabel}
-                  </Text>
-                  <Text style={styles.upcomingSub}>
-                    {item.sourceLabel} · {item.localDateKey} at {item.localTimeLabel}
-                    {item.adjustedFromPreferred ? ' (adjusted)' : ''}
-                  </Text>
-                </View>
-                <Ionicons name="chevron-forward" size={14} color={colors.text.muted} />
-              </TouchableOpacity>
-            ))
-          )}
-          {(diagnostics?.deferred.length || 0) > 0 && (
-            <Text style={styles.deferredNote}>
-              {diagnostics?.deferred.length} later reminder(s) waiting for a scheduling slot. SubDebt refills them automatically when opened.
-            </Text>
-          )}
-        </View>
-      )}
-
-      <View style={styles.actionBlock}>
-        <Text style={styles.miniLabel}>Test channel</Text>
-        <View style={styles.presetRow}>
-          {CHANNEL_DEFINITIONS.filter((c) => c.id !== NOTIFICATION_CHANNELS.SPENDING).map((ch) => {
-            const active = testChannel === ch.id;
-            return (
-              <TouchableOpacity
-                key={ch.id}
-                style={[styles.presetChip, active && styles.presetChipActive]}
-                onPress={() => setTestChannel(ch.id)}
-              >
-                <Text style={[styles.presetChipText, active && styles.presetChipTextActive]}>
-                  {ch.name}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        <View style={styles.actionRow}>
-          <TouchableOpacity
-            style={[styles.actionBtn, (!preferences.masterEnabled || busy) && styles.actionBtnDisabled]}
-            disabled={!preferences.masterEnabled || busy}
-            onPress={handleSendTest}
-          >
-            {busy ? (
-              <ActivityIndicator size="small" color={colors.accent.primary} />
-            ) : (
-              <Ionicons name="paper-plane-outline" size={14} color={colors.accent.primary} />
-            )}
-            <Text style={styles.actionBtnText}>Send test reminder</Text>
-          </TouchableOpacity>
-
-          {diagnostics?.testReminderScheduledAtMs && (
-            <TouchableOpacity style={styles.actionBtn} onPress={cancelTestReminder}>
-              <Ionicons name="close-circle-outline" size={14} color={colors.accent.red} />
-              <Text style={[styles.actionBtnText, { color: colors.accent.red }]}>Cancel test</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-      </View>
-
-      <TouchableOpacity
-        style={[styles.expandHeader, { borderBottomWidth: 0 }]}
-        onPress={() => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-          setShowStatus((prev) => !prev);
-        }}
-      >
-        <View style={styles.settingMeta}>
-          <Text style={styles.settingTitle}>Reminder status</Text>
-          <Text style={styles.settingSub}>OS access, channels, sync health & repair</Text>
-        </View>
-        <Ionicons
-          name={showStatus ? 'chevron-up' : 'chevron-down'}
-          size={18}
-          color={colors.text.muted}
-        />
-      </TouchableOpacity>
-
-      {showStatus && diagnostics && (
-        <View style={styles.statusPanel}>
-          <Text style={styles.statusLine}>OS permission: {diagnostics.permission}</Text>
-          <Text style={styles.statusLine}>Last sync: {lastSyncText}</Text>
-          <Text style={styles.statusLine}>Pending requests: {diagnostics.status.pendingCount}</Text>
-          <Text style={styles.statusLine}>Deferred requests: {diagnostics.status.deferredCount}</Text>
-          <Text style={styles.statusLine}>Next reminder: {nextText}</Text>
-          {diagnostics.status.lastError && (
-            <Text style={[styles.statusLine, { color: colors.accent.amber }]}>
-              Note: {diagnostics.status.lastError}
-            </Text>
-          )}
-          {diagnostics.channels.length > 0 && (
-            <View style={styles.channelList}>
-              {diagnostics.channels.map((ch) => (
-                <Text key={ch.id} style={styles.channelLine}>
-                  {ch.name}: {ch.blocked ? 'Blocked' : 'Enabled'}
-                </Text>
-              ))}
-            </View>
-          )}
-          <View style={styles.actionRow}>
-            <TouchableOpacity style={styles.actionBtn} onPress={handleRepair} disabled={busy}>
-              <Ionicons name="refresh-outline" size={14} color={colors.accent.primary} />
-              <Text style={styles.actionBtnText}>Repair reminders</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.actionBtn} onPress={openSystemSettings}>
-              <Ionicons name="settings-outline" size={14} color={colors.text.secondary} />
-              <Text style={[styles.actionBtnText, { color: colors.text.secondary }]}>
-                System settings
+        {showUpcoming && (
+          <View style={[styles.detailPanel, { backgroundColor: palette.surfaceMuted }]}>
+            {!preferences.masterEnabled ? (
+              <Text style={[styles.emptyText, { color: colors.text.muted }]}>
+                Turn on Notifications to schedule reminders.
               </Text>
-            </TouchableOpacity>
+            ) : isBlockedByOS ? (
+              <Text style={[styles.emptyText, { color: colors.text.muted }]}>
+                Blocked by phone settings.
+              </Text>
+            ) : isUndetermined ? (
+              <Text style={[styles.emptyText, { color: colors.text.muted }]}>
+                Allow notification permission first.
+              </Text>
+            ) : (diagnostics?.upcoming || []).length === 0 ? (
+              <Text style={[styles.emptyText, { color: colors.text.muted }]}>
+                No future reminders scheduled yet.
+              </Text>
+            ) : (
+              (diagnostics?.upcoming || []).slice(0, 12).map((item, idx) => (
+                <TouchableOpacity
+                  key={item.identifier}
+                  style={[
+                    styles.upcomingRow,
+                    idx > 0 && { borderTopWidth: 1, borderTopColor: palette.divider },
+                  ]}
+                  onPress={() => handleOpenUpcomingItem(item)}
+                >
+                  <View style={styles.catMeta}>
+                    <Text
+                      style={[styles.upcomingTitle, { color: colors.text.primary }]}
+                      numberOfLines={1}
+                    >
+                      {item.previewTitle || item.displayLabel}
+                    </Text>
+                    {item.previewBody ? (
+                      <Text
+                        style={[styles.upcomingBody, { color: colors.text.secondary }]}
+                        numberOfLines={1}
+                      >
+                        {item.previewBody}
+                      </Text>
+                    ) : null}
+                    <Text style={[styles.catSub, { color: colors.text.muted }]} numberOfLines={1}>
+                      {item.localDateKey} at {item.localTimeLabel}
+                      {item.adjustedFromPreferred ? ' (adjusted)' : ''}
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={14} color={colors.text.muted} />
+                </TouchableOpacity>
+              ))
+            )}
+            {(diagnostics?.deferred.length || 0) > 0 && (
+              <Text style={[styles.deferredNote, { color: palette.warn }]}>
+                {diagnostics?.deferred.length} later reminder(s) queued automatically.
+              </Text>
+            )}
+          </View>
+        )}
+      </SettingsRow>
+
+      <SettingsRow
+        icon="paper-plane-outline"
+        title="Test notification"
+        subtitle="Pick a channel and send a 5-second test"
+        palette={palette}
+      >
+        <View style={styles.testBlock}>
+          <View style={styles.chipRow}>
+            {CHANNEL_DEFINITIONS.filter((c) => c.id !== NOTIFICATION_CHANNELS.SPENDING).map((ch) => {
+              const active = testChannel === ch.id;
+              return (
+                <TouchableOpacity
+                  key={ch.id}
+                  style={[
+                    styles.chip,
+                    { backgroundColor: active ? palette.accent : palette.surfaceMuted },
+                  ]}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    setTestChannel(ch.id);
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.chipText,
+                      { color: active ? activeChipInk : colors.text.secondary },
+                    ]}
+                  >
+                    {ch.name}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <View style={styles.buttonRow}>
+            <SettingsActionButton
+              label="Send test"
+              icon="paper-plane-outline"
+              palette={palette}
+              variant="soft"
+              flex
+              loading={busy}
+              disabled={!preferences.masterEnabled}
+              onPress={handleSendTest}
+            />
+            {diagnostics?.testReminderScheduledAtMs ? (
+              <SettingsActionButton
+                label="Cancel"
+                icon="close-outline"
+                palette={palette}
+                variant="danger"
+                flex
+                onPress={cancelTestReminder}
+              />
+            ) : null}
           </View>
         </View>
-      )}
-    </View>
+      </SettingsRow>
+
+      <SettingsRow
+        icon="pulse-outline"
+        title="Status & cleanup"
+        subtitle="Clear old repeating alarms & inspect channels"
+        palette={palette}
+        showDivider={false}
+        onPress={() => setShowStatus((prev) => !prev)}
+        rightSlot={
+          <Ionicons
+            name={showStatus ? 'chevron-up' : 'chevron-down'}
+            size={17}
+            color={colors.text.muted}
+          />
+        }
+      >
+        {showStatus && diagnostics && (
+          <View style={[styles.detailPanel, { backgroundColor: palette.surfaceMuted }]}>
+            <View style={styles.statusGrid}>
+              <Text style={[styles.statusLine, { color: colors.text.secondary }]}>
+                Permission: {diagnostics.permission}
+              </Text>
+              <Text style={[styles.statusLine, { color: colors.text.secondary }]}>
+                Last sync: {lastSyncText}
+              </Text>
+              <Text style={[styles.statusLine, { color: colors.text.secondary }]}>
+                Scheduled: {diagnostics.status.pendingCount} · Queued: {diagnostics.status.deferredCount}
+              </Text>
+              <Text style={[styles.statusLine, { color: colors.text.secondary }]}>
+                Next: {nextText}
+              </Text>
+              {diagnostics.status.lastError ? (
+                <Text style={[styles.statusLine, { color: palette.warn }]}>
+                  Note: {diagnostics.status.lastError}
+                </Text>
+              ) : null}
+            </View>
+
+            {diagnostics.channels.length > 0 && (
+              <View style={[styles.channelList, { borderTopColor: palette.divider }]}>
+                {diagnostics.channels.map((ch) => (
+                  <Text key={ch.id} style={[styles.channelLine, { color: colors.text.muted }]}>
+                    {ch.name}: {ch.blocked ? 'Blocked' : 'Enabled'}
+                  </Text>
+                ))}
+              </View>
+            )}
+
+            <View style={styles.buttonRow}>
+              <SettingsActionButton
+                label="Rebuild & clean"
+                icon="refresh-outline"
+                palette={palette}
+                variant="soft"
+                flex
+                disabled={busy}
+                onPress={handleRepair}
+              />
+              <SettingsActionButton
+                label="Android settings"
+                icon="settings-outline"
+                palette={palette}
+                variant="neutral"
+                flex
+                onPress={openSystemSettings}
+              />
+            </View>
+          </View>
+        )}
+      </SettingsRow>
+    </SettingsSectionCard>
   );
 };
 
-const getStyles = (colors: any, isDark: boolean) =>
-  StyleSheet.create({
-    sectionCard: {
-      backgroundColor: colors.glass.card,
-      borderRadius: 20,
-      padding: 16,
-      marginBottom: 14,
-      borderWidth: 0.5,
-      borderColor: colors.glass.cardBorder,
-    },
-    sectionHeaderRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-      marginBottom: 12,
-    },
-    sectionTitle: {
-      color: colors.text.secondary,
-      fontSize: 12,
-      fontWeight: '800',
-      letterSpacing: 0.7,
-      flex: 1,
-    },
-    statusPill: {
-      paddingHorizontal: 8,
-      paddingVertical: 3,
-      borderRadius: 999,
-      borderWidth: 1,
-    },
-    statusPillText: {
-      fontSize: 10,
-      fontWeight: '700',
-    },
-    settingRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingVertical: 10,
-      borderBottomWidth: 0.5,
-      borderBottomColor: colors.glass.cardBorder,
-      gap: 12,
-    },
-    settingMeta: {
-      flex: 1,
-    },
-    settingTitle: {
-      color: colors.text.primary,
-      fontSize: 14,
-      fontWeight: '600',
-    },
-    settingSub: {
-      color: colors.text.muted,
-      fontSize: 11.5,
-      marginTop: 2,
-    },
-    alertBanner: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-      marginTop: 10,
-      marginBottom: 4,
-      padding: 10,
-      borderRadius: 12,
-      backgroundColor: isDark ? 'rgba(245,158,11,0.12)' : 'rgba(245,158,11,0.1)',
-      borderWidth: 0.5,
-      borderColor: 'rgba(245,158,11,0.35)',
-    },
-    alertBannerText: {
-      color: colors.text.primary,
-      fontSize: 11.5,
-      flex: 1,
-    },
-    bannerActionBtn: {
-      paddingHorizontal: 10,
-      paddingVertical: 5,
-      borderRadius: 8,
-      backgroundColor: colors.accent.alpha(0.16),
-    },
-    bannerActionText: {
-      color: colors.accent.primary,
-      fontSize: 11,
-      fontWeight: '700',
-    },
-    groupBox: {
-      marginTop: 10,
-      borderRadius: 14,
-      backgroundColor: isDark ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.02)',
-      borderWidth: 0.5,
-      borderColor: colors.glass.cardBorder,
-      paddingHorizontal: 10,
-    },
-    groupDisabled: {
-      opacity: 0.48,
-    },
-    subRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 10,
-      paddingVertical: 10,
-      borderBottomWidth: 0.5,
-      borderBottomColor: colors.glass.cardBorder,
-    },
-    subIconBox: {
-      width: 30,
-      height: 30,
-      borderRadius: 10,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    subTitle: {
-      color: colors.text.primary,
-      fontSize: 13,
-      fontWeight: '600',
-    },
-    subDesc: {
-      color: colors.text.muted,
-      fontSize: 11,
-      marginTop: 1,
-    },
-    subBlock: {
-      paddingVertical: 12,
-      borderBottomWidth: 0.5,
-      borderBottomColor: colors.glass.cardBorder,
-    },
-    subBlockHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: 10,
-    },
-    timeButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 5,
-      paddingHorizontal: 10,
-      paddingVertical: 7,
-      borderRadius: 10,
-      backgroundColor: colors.accent.alpha(0.14),
-      borderWidth: 1,
-      borderColor: colors.accent.alpha(0.35),
-    },
-    timeButtonText: {
-      color: colors.accent.primary,
-      fontSize: 12,
-      fontWeight: '700',
-    },
-    presetRow: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: 6,
-      marginTop: 8,
-    },
-    presetChip: {
-      paddingHorizontal: 9,
-      paddingVertical: 5,
-      borderRadius: 8,
-      backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.04)',
-      borderWidth: 0.5,
-      borderColor: colors.glass.cardBorder,
-    },
-    presetChipActive: {
-      backgroundColor: colors.accent.alpha(0.16),
-      borderColor: colors.accent.primary,
-    },
-    presetChipText: {
-      color: colors.text.secondary,
-      fontSize: 11,
-      fontWeight: '600',
-    },
-    presetChipTextActive: {
-      color: colors.accent.primary,
-      fontWeight: '700',
-    },
-    expandHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingVertical: 12,
-      borderBottomWidth: 0.5,
-      borderBottomColor: colors.glass.cardBorder,
-    },
-    expandBody: {
-      paddingBottom: 10,
-      borderBottomWidth: 0.5,
-      borderBottomColor: colors.glass.cardBorder,
-    },
-    emptyText: {
-      color: colors.text.muted,
-      fontSize: 12,
-      paddingVertical: 6,
-    },
-    upcomingRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-      paddingVertical: 8,
-      borderBottomWidth: 0.5,
-      borderBottomColor: colors.glass.cardBorder,
-    },
-    upcomingTitle: {
-      color: colors.text.primary,
-      fontSize: 12.5,
-      fontWeight: '600',
-    },
-    upcomingSub: {
-      color: colors.text.muted,
-      fontSize: 11,
-      marginTop: 1,
-    },
-    deferredNote: {
-      color: colors.accent.amber,
-      fontSize: 11,
-      marginTop: 8,
-    },
-    actionBlock: {
-      paddingVertical: 12,
-      borderBottomWidth: 0.5,
-      borderBottomColor: colors.glass.cardBorder,
-    },
-    miniLabel: {
-      color: colors.text.secondary,
-      fontSize: 11,
-      fontWeight: '700',
-      textTransform: 'uppercase',
-      letterSpacing: 0.5,
-    },
-    actionRow: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: 8,
-      marginTop: 10,
-    },
-    actionBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      borderRadius: 10,
-      backgroundColor: colors.accent.alpha(0.12),
-      borderWidth: 0.5,
-      borderColor: colors.accent.alpha(0.35),
-    },
-    actionBtnDisabled: {
-      opacity: 0.45,
-    },
-    actionBtnText: {
-      color: colors.accent.primary,
-      fontSize: 12,
-      fontWeight: '700',
-    },
-    statusPanel: {
-      padding: 12,
-      borderRadius: 12,
-      backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.025)',
-      borderWidth: 0.5,
-      borderColor: colors.glass.cardBorder,
-      gap: 4,
-    },
-    statusLine: {
-      color: colors.text.secondary,
-      fontSize: 11.5,
-    },
-    channelList: {
-      marginTop: 6,
-      paddingTop: 6,
-      borderTopWidth: 0.5,
-      borderTopColor: colors.glass.cardBorder,
-      gap: 2,
-    },
-    channelLine: {
-      color: colors.text.muted,
-      fontSize: 11,
-    },
-  });
+const styles = StyleSheet.create({
+  disabled: {
+    opacity: 0.48,
+  },
+  banner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    marginVertical: 6,
+  },
+  bannerText: {
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '500',
+  },
+  bannerBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 9,
+  },
+  bannerBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  innerGroup: {
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    marginVertical: 6,
+  },
+  catRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 8,
+  },
+  catMeta: {
+    flex: 1,
+    minWidth: 0,
+    gap: 1,
+  },
+  catTitle: {
+    fontSize: 13.5,
+    fontWeight: '600',
+  },
+  catSub: {
+    fontSize: 11.5,
+    fontWeight: '500',
+  },
+  timePill: {
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 10,
+  },
+  timePillText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  chipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  chip: {
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 10,
+  },
+  chipText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  testBlock: {
+    gap: 10,
+  },
+  buttonRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  detailPanel: {
+    borderRadius: 14,
+    padding: 12,
+    gap: 10,
+  },
+  emptyText: {
+    fontSize: 12.5,
+    fontWeight: '500',
+  },
+  upcomingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 8,
+  },
+  upcomingTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  upcomingBody: {
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  deferredNote: {
+    fontSize: 11.5,
+    fontWeight: '600',
+  },
+  statusGrid: {
+    gap: 4,
+  },
+  statusLine: {
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  channelList: {
+    borderTopWidth: 1,
+    paddingTop: 8,
+    gap: 3,
+  },
+  channelLine: {
+    fontSize: 12,
+    fontWeight: '500',
+  },
+});

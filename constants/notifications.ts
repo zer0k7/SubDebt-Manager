@@ -85,10 +85,17 @@ export const LEGACY_DATA_TYPES = new Set([
 export const DEFAULT_REMINDER_TIME = '09:00';
 export const DEFAULT_REMINDER_OFFSETS_BILL = [1, 0];
 export const DEFAULT_REMINDER_OFFSETS_RECHARGE = [1, 0];
-export const DEFAULT_REMINDER_OFFSETS_SUBSCRIPTION = [1];
-export const DEFAULT_REMINDER_OFFSETS_TRIAL = [1];
+export const DEFAULT_REMINDER_OFFSETS_SUBSCRIPTION = [1, 0];
+export const DEFAULT_REMINDER_OFFSETS_TRIAL = [1, 0];
 export const DEFAULT_REMINDER_OFFSETS_DEBT = [1, 0];
 export const DEFAULT_REMINDER_OFFSETS_CREDIT = [1, 0];
+
+export const LEAD_DAY_PRESETS = [
+  { value: 0, label: 'Same day' },
+  { value: 1, label: '1 day' },
+  { value: 3, label: '3 days' },
+  { value: 7, label: '7 days' },
+] as const;
 
 export const DEFAULT_PREFERENCES: NotificationPreferences = {
   schemaVersion: 2,
@@ -102,7 +109,8 @@ export const DEFAULT_PREFERENCES: NotificationPreferences = {
     categoryBudgets: false,
   },
   reminderTime: DEFAULT_REMINDER_TIME,
-  privatePreview: true,
+  defaultLeadDays: [1, 0],
+  privatePreview: false,
   updatedAt: '1970-01-01T00:00:00.000Z',
 };
 
@@ -120,7 +128,7 @@ export const PENDING_LIMIT_ANDROID = 48;
 export const PENDING_LIMIT_IOS = 64;
 export const PENDING_HEADROOM_ANDROID = 8;
 export const PENDING_HEADROOM_IOS = 4;
-export const MAX_AUTO_RECUR_OCCURRENCES = 12;
+export const MAX_AUTO_RECUR_OCCURRENCES = 2;
 export const MAX_CUSTOM_LEAD_DAYS = 90;
 export const MAX_SYNC_RETRIES = 3;
 export const MAX_HANDLED_RESPONSE_IDS = 100;

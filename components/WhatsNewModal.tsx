@@ -1,101 +1,131 @@
-import { useTheme } from '../hooks/useTheme';
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  Modal,
-  TouchableOpacity,
-  ScrollView,
   Image,
+  Modal,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import { useTheme } from '../hooks/useTheme';
+import { getContrastInk, getHomePalette } from '../utils/homeFormat';
 
 interface WhatsNewModalProps {
   visible: boolean;
   onDismiss: () => void;
 }
 
+const FEATURES: readonly {
+  icon: keyof typeof Ionicons.glyphMap;
+  title: string;
+  desc: string;
+}[] = [
+  {
+    icon: 'phone-portrait-outline',
+    title: 'Redesigned Navigation, Home & Settings',
+    desc: 'Compact floating nav bar with horizontal scroll collapse, detached Quick Add button, unified Settings controls, and responsive phone and tablet layouts.',
+  },
+  {
+    icon: 'image-outline',
+    title: 'Material You Dynamic Color',
+    desc: 'Follow your Android 12+ wallpaper palette automatically across Light and Dark AMOLED themes, or pick from five manual accent colors.',
+  },
+  {
+    icon: 'people-outline',
+    title: 'Cleaner Ledger & Person Khata',
+    desc: 'Compact balance summary, streamlined 96dp trend chart, full-width segmented switches, and cleaner activity rows without bulky boxes.',
+  },
+  {
+    icon: 'lock-closed-outline',
+    title: 'Working App Lock & Auto-Lock Delay',
+    desc: 'Unlock with a hashed 4-digit PIN, biometrics, or both. Choose Immediately, 1m, 5m, 15m, 30m, or On restart timeout.',
+  },
+  {
+    icon: 'notifications-outline',
+    title: 'Dynamic Offline Reminders',
+    desc: 'Shows real item names, amounts, and due dates by default, adds lead-day controls, same-day catch-up slots, and stale alarm cleanup.',
+  },
+  {
+    icon: 'albums-outline',
+    title: 'Fixed Responsive Onboarding',
+    desc: 'Rebuilt onboarding flow with safe-area flex layout for small mobiles, landscape phones, and tablets.',
+  },
+];
+
 export const WhatsNewModal: React.FC<WhatsNewModalProps> = ({ visible, onDismiss }) => {
   const { colors, isDark } = useTheme();
-  const styles = getStyles(colors, isDark);
+  const palette = useMemo(() => getHomePalette(colors, isDark), [colors, isDark]);
+  const accentInk = getContrastInk(palette.accent);
 
   const handleDismiss = () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     onDismiss();
   };
 
-  const features = [
-    {
-      icon: 'notifications-off-outline',
-      color: '#10B981',
-      title: 'Quiet Offline Reminders',
-      desc: 'Replaced repeating daily alerts and duplicates with one-shot local scheduling that fires only for real due dates and budget crossings.',
-    },
-    {
-      icon: 'flash-outline',
-      color: '#38BDF8',
-      title: 'Bills, Recharges & Per-Item Controls',
-      desc: 'Add bills or 28-day prepaid recharges with cutoff times and explicit Off, Same day, 1 day before, Both, or Custom reminder options.',
-    },
-    {
-      icon: 'shield-checkmark-outline',
-      color: '#8B5CF6',
-      title: 'Private Previews & Diagnostics',
-      desc: 'Notification text hides names and amounts by default, adds tap navigation through app lock, and includes upcoming, test, and repair tools in Settings.',
-    },
-    {
-      icon: 'pie-chart-outline',
-      color: '#F59E0B',
-      title: 'Once-Per-Month Budget Alerts',
-      desc: 'Monthly spending alerts fire only at 80% and 100% crossings, with optional category budget alerts off by default.',
-    },
-    {
-      icon: 'people-outline',
-      color: '#0D9488',
-      title: 'Contact Picker & Smooth Sheets',
-      desc: 'Select phonebook contacts directly in People Ledger, Debts, and Credits with refined motion sheets and updated transitions.',
-    },
-  ];
-
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={handleDismiss}>
       <View style={styles.overlay}>
-        <View style={styles.modalCard}>
+        <View
+          style={[
+            styles.modalCard,
+            { backgroundColor: palette.surface, borderColor: palette.border },
+          ]}
+        >
           <View style={styles.heroSection}>
-            <View style={styles.logoRing}>
+            <View
+              style={[
+                styles.logoRing,
+                { backgroundColor: palette.accentSoft, borderColor: palette.border },
+              ]}
+            >
               <Image
                 source={require('../assets/icon.png')}
                 style={styles.logoImage}
                 resizeMode="contain"
               />
             </View>
-            <View style={styles.versionBadge}>
-              <Text style={styles.versionBadgeText}>WHAT IS NEW IN v2.25.0</Text>
+            <View style={[styles.versionBadge, { backgroundColor: palette.accentSoft }]}>
+              <Text style={[styles.versionBadgeText, { color: palette.accent }]}>
+                Version 2.26.0
+              </Text>
             </View>
-            <Text style={styles.heroTitle}>Rebuilt Offline Reminders</Text>
-            <Text style={styles.heroSubtitle}>
-              Event-based local reminders for bills, recharges, renewals, debts, credits, and budgets, plus smoother People Ledger contact workflows.
+            <Text style={[styles.heroTitle, { color: colors.text.primary }]}>
+              What is new in SubDebt
+            </Text>
+            <Text style={[styles.heroSubtitle, { color: colors.text.muted }]}>
+              Clean redesign, Material You wallpaper theming, reliable App Lock, and dynamic offline reminders.
             </Text>
           </View>
 
           <ScrollView style={styles.featuresList} showsVerticalScrollIndicator={false}>
-            {features.map((item, idx) => (
-              <View key={idx} style={styles.featureRow}>
-                <View style={[styles.featureIconBox, { backgroundColor: `${item.color}18` }]}>
-                  <Ionicons name={item.icon as any} size={20} color={item.color} />
+            {FEATURES.map((item) => (
+              <View key={item.title} style={styles.featureRow}>
+                <View style={[styles.featureIconBox, { backgroundColor: palette.accentSoft }]}>
+                  <Ionicons name={item.icon} size={18} color={palette.accent} />
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.featureTitle}>{item.title}</Text>
-                  <Text style={styles.featureDesc}>{item.desc}</Text>
+                <View style={styles.featureText}>
+                  <Text style={[styles.featureTitle, { color: colors.text.primary }]}>
+                    {item.title}
+                  </Text>
+                  <Text style={[styles.featureDesc, { color: colors.text.secondary }]}>
+                    {item.desc}
+                  </Text>
                 </View>
               </View>
             ))}
           </ScrollView>
 
-          <TouchableOpacity style={styles.actionButton} onPress={handleDismiss} activeOpacity={0.8}>
-            <Text style={styles.actionButtonText}>Continue to SubDebt</Text>
+          <TouchableOpacity
+            style={[styles.actionButton, { backgroundColor: palette.accent }]}
+            onPress={handleDismiss}
+            activeOpacity={0.82}
+          >
+            <Text style={[styles.actionButtonText, { color: accentInk }]}>
+              Continue to SubDebt
+            </Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -103,115 +133,100 @@ export const WhatsNewModal: React.FC<WhatsNewModalProps> = ({ visible, onDismiss
   );
 };
 
-const getStyles = (colors: any, isDark: boolean) =>
-  StyleSheet.create({
-    overlay: {
-      flex: 1,
-      backgroundColor: 'rgba(0,0,0,0.7)',
-      justifyContent: 'center',
-      alignItems: 'center',
-      paddingHorizontal: 20,
-    },
-    modalCard: {
-      width: '100%',
-      maxHeight: '85%',
-      backgroundColor: isDark ? colors.glass.card : '#FFFFFF',
-      borderRadius: 28,
-      padding: 24,
-      borderWidth: 1,
-      borderColor: isDark ? colors.glass.cardBorder : 'rgba(0,0,0,0.06)',
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 12 },
-      shadowOpacity: 0.4,
-      shadowRadius: 20,
-      elevation: 10,
-    },
-    heroSection: {
-      alignItems: 'center',
-      marginBottom: 20,
-    },
-    logoRing: {
-      width: 64,
-      height: 64,
-      borderRadius: 18,
-      backgroundColor: 'rgba(13, 148, 136, 0.15)',
-      justifyContent: 'center',
-      alignItems: 'center',
-      marginBottom: 12,
-      borderWidth: 1,
-      borderColor: 'rgba(13, 148, 136, 0.3)',
-    },
-    logoImage: {
-      width: 48,
-      height: 48,
-      borderRadius: 14,
-    },
-    versionBadge: {
-      paddingHorizontal: 10,
-      paddingVertical: 4,
-      borderRadius: 8,
-      backgroundColor: 'rgba(13, 148, 136, 0.15)',
-      marginBottom: 8,
-    },
-    versionBadgeText: {
-      fontSize: 10,
-      fontWeight: '800',
-      color: '#0D9488',
-      letterSpacing: 0.8,
-    },
-    heroTitle: {
-      fontSize: 18,
-      fontWeight: '900',
-      color: colors.text.primary,
-      textAlign: 'center',
-      marginBottom: 6,
-      letterSpacing: -0.2,
-    },
-    heroSubtitle: {
-      fontSize: 12,
-      color: colors.text.secondary,
-      textAlign: 'center',
-      lineHeight: 17,
-      paddingHorizontal: 10,
-    },
-    featuresList: {
-      marginBottom: 20,
-    },
-    featureRow: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      gap: 12,
-      marginBottom: 16,
-    },
-    featureIconBox: {
-      width: 40,
-      height: 40,
-      borderRadius: 12,
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-    featureTitle: {
-      fontSize: 14,
-      fontWeight: '700',
-      color: colors.text.primary,
-      marginBottom: 2,
-    },
-    featureDesc: {
-      fontSize: 12,
-      color: colors.text.secondary,
-      lineHeight: 16,
-    },
-    actionButton: {
-      backgroundColor: '#0D9488',
-      paddingVertical: 14,
-      borderRadius: 16,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    actionButtonText: {
-      color: '#FFFFFF',
-      fontSize: 14,
-      fontWeight: '700',
-      letterSpacing: 0.2,
-    },
-  });
+const styles = StyleSheet.create({
+  overlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 420,
+    maxHeight: '84%',
+    borderRadius: 24,
+    padding: 20,
+    borderWidth: 1,
+  },
+  heroSection: {
+    alignItems: 'center',
+    marginBottom: 16,
+    gap: 6,
+  },
+  logoRing: {
+    width: 56,
+    height: 56,
+    borderRadius: 16,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    marginBottom: 2,
+  },
+  logoImage: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+  },
+  versionBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  versionBadgeText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  heroTitle: {
+    fontSize: 19,
+    fontWeight: '800',
+    textAlign: 'center',
+    letterSpacing: -0.3,
+  },
+  heroSubtitle: {
+    fontSize: 12.5,
+    textAlign: 'center',
+    lineHeight: 17,
+    paddingHorizontal: 8,
+  },
+  featuresList: {
+    marginBottom: 16,
+  },
+  featureRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 11,
+    marginBottom: 13,
+  },
+  featureIconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
+    flexShrink: 0,
+  },
+  featureText: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  featureTitle: {
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  featureDesc: {
+    fontSize: 12,
+    lineHeight: 16.5,
+  },
+  actionButton: {
+    height: 44,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionButtonText: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+});
