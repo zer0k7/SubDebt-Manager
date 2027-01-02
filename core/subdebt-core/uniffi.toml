@@ -1,4 +1,0 @@
-[bindings.kotlin]
-package_name = "com.subdebt.core"
-cdylib_name = "subdebt_core"
-android = true
