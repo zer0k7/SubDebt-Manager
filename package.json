@@ -18,7 +18,7 @@
     "@react-native-google-signin/google-signin": "^17.0.0",
     "@types/uuid": "^9.0.8",
     "expo": "~54.0.34",
-    "expo-auth-session": "~7.0.11",
+    "expo-auth-session": "~58.0.21",
     "expo-background-task": "~1.0.10",
     "expo-blur": "~15.0.0",
     "expo-clipboard": "~8.0.8",
