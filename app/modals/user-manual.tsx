@@ -14,6 +14,8 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '../../hooks/useTheme';
+import { HANDBOOK_URL } from '../../constants/links';
+import { TelegramChannelLink } from '../../components/TelegramChannelLink';
 import { AmbientBackground } from '../../components/AmbientBackground';
 import { USER_MANUAL_CHAPTERS, ManualChapter } from '../../constants/userManualData';
 
@@ -80,7 +82,7 @@ export default function UserManualModal() {
           style={styles.backBtn}
           onPress={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            Linking.openURL('https://subdebt.zer0k7lab.tech/wiki.html');
+            Linking.openURL(HANDBOOK_URL);
           }}
           activeOpacity={0.7}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -178,6 +180,7 @@ export default function UserManualModal() {
         contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(insets.bottom, 24) + 20 }]}
         showsVerticalScrollIndicator={false}
       >
+        {!selectedChapterId && !searchQuery.trim() && <TelegramChannelLink />}
         {filteredChapters.length === 0 ? (
           <View style={styles.emptyWrap}>
             <Ionicons name="document-text-outline" size={42} color={colors.text.muted} />

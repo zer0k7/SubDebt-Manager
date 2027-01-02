@@ -55,7 +55,7 @@ export const SubscriptionCard: React.FC<SubscriptionCardProps> = ({
     >
       {/* Header Row */}
       <View style={styles.header}>
-        <SubscriptionIcon name={subscription.iconKey || subscription.name} size={42} />
+        <SubscriptionIcon name={subscription.name} iconKey={subscription.iconKey} size={42} />
         <View style={styles.titleBox}>
           <View style={styles.nameRow}>
             <Text style={styles.name} numberOfLines={1}>{subscription.name}</Text>

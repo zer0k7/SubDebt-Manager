@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Modal,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -13,6 +14,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
+import * as SplashScreen from 'expo-splash-screen';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MAX_PIN_ATTEMPTS, PIN_COOLDOWN_MS, PIN_LENGTH } from '../constants/security';
@@ -179,11 +181,12 @@ export const SecurityLockOverlay: React.FC<SecurityLockOverlayProps> = ({
 
   return (
     <Modal visible={visible} animationType="fade" statusBarTranslucent transparent={false}>
-      <View
-        style={[
+      <ScrollView
+        onLayout={SplashScreen.hide}
+        style={{ backgroundColor: palette.bg }}
+        contentContainerStyle={[
           styles.container,
           {
-            backgroundColor: palette.bg,
             paddingTop: insets.top + 24,
             paddingBottom: Math.max(insets.bottom, 20) + 12,
           },
@@ -326,14 +329,14 @@ export const SecurityLockOverlay: React.FC<SecurityLockOverlayProps> = ({
             </View>
           )}
         </View>
-      </View>
+      </ScrollView>
     </Modal>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
+    flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 24,

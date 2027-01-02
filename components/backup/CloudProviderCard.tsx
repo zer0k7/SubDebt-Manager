@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { CloudProviderMeta } from '../../services/cloudBackup';
 import { CloudProviderId } from '../../services/cloudBackup/types';
 import { GlassButton } from '../GlassButton';
+import { SubscriptionIcon } from '../SubscriptionIcon';
 import { GlassInput } from '../GlassInput';
 import { useTheme } from '../../hooks/useTheme';
 
@@ -54,11 +55,11 @@ export const CloudProviderCard: React.FC<CloudProviderCardProps> = ({
             },
           ]}
         >
-          <Ionicons
-            name={meta.icon}
-            size={20}
-            color={isGoogle ? colors.accent.blue : colors.text.primary}
-          />
+          {isWebDav ? (
+            <Ionicons name={meta.icon} size={20} color={colors.text.primary} />
+          ) : (
+            <SubscriptionIcon name={meta.id} size={42} />
+          )}
         </View>
 
         <View style={styles.metaCol}>

@@ -10,50 +10,17 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import { getCurrentVersion } from '../utils/updateChecker';
+import { TelegramChannelLink } from './TelegramChannelLink';
 import { useTheme } from '../hooks/useTheme';
 import { getContrastInk, getHomePalette } from '../utils/homeFormat';
+import { RELEASE_FEATURES } from '../constants/releaseFeatures';
+import { overlayScrim } from '../constants/colors';
 
 interface WhatsNewModalProps {
   visible: boolean;
   onDismiss: () => void;
 }
-
-const FEATURES: readonly {
-  icon: keyof typeof Ionicons.glyphMap;
-  title: string;
-  desc: string;
-}[] = [
-  {
-    icon: 'phone-portrait-outline',
-    title: 'Redesigned Navigation, Home & Settings',
-    desc: 'Compact floating nav bar with horizontal scroll collapse, detached Quick Add button, unified Settings controls, and responsive phone and tablet layouts.',
-  },
-  {
-    icon: 'image-outline',
-    title: 'Material You Dynamic Color',
-    desc: 'Follow your Android 12+ wallpaper palette automatically across Light and Dark AMOLED themes, or pick from five manual accent colors.',
-  },
-  {
-    icon: 'people-outline',
-    title: 'Cleaner Ledger & Person Khata',
-    desc: 'Compact balance summary, streamlined 96dp trend chart, full-width segmented switches, and cleaner activity rows without bulky boxes.',
-  },
-  {
-    icon: 'lock-closed-outline',
-    title: 'Working App Lock & Auto-Lock Delay',
-    desc: 'Unlock with a hashed 4-digit PIN, biometrics, or both. Choose Immediately, 1m, 5m, 15m, 30m, or On restart timeout.',
-  },
-  {
-    icon: 'notifications-outline',
-    title: 'Dynamic Offline Reminders',
-    desc: 'Shows real item names, amounts, and due dates by default, adds lead-day controls, same-day catch-up slots, and stale alarm cleanup.',
-  },
-  {
-    icon: 'albums-outline',
-    title: 'Fixed Responsive Onboarding',
-    desc: 'Rebuilt onboarding flow with safe-area flex layout for small mobiles, landscape phones, and tablets.',
-  },
-];
 
 export const WhatsNewModal: React.FC<WhatsNewModalProps> = ({ visible, onDismiss }) => {
   const { colors, isDark } = useTheme();
@@ -74,34 +41,17 @@ export const WhatsNewModal: React.FC<WhatsNewModalProps> = ({ visible, onDismiss
             { backgroundColor: palette.surface, borderColor: palette.border },
           ]}
         >
-          <View style={styles.heroSection}>
-            <View
-              style={[
-                styles.logoRing,
-                { backgroundColor: palette.accentSoft, borderColor: palette.border },
-              ]}
-            >
-              <Image
-                source={require('../assets/icon.png')}
-                style={styles.logoImage}
-                resizeMode="contain"
-              />
+          <ScrollView style={styles.featuresList}>
+            <View style={styles.heroSection}>
+              <Image source={require('../assets/icon.png')} style={styles.logoImage} />
+              <View style={styles.featureText}>
+                <Text style={[styles.heroTitle, { color: colors.text.primary }]}>What’s new</Text>
+                <Text style={[styles.versionBadgeText, { color: colors.text.secondary }]}>
+                  SubDebt {getCurrentVersion()}
+                </Text>
+              </View>
             </View>
-            <View style={[styles.versionBadge, { backgroundColor: palette.accentSoft }]}>
-              <Text style={[styles.versionBadgeText, { color: palette.accent }]}>
-                Version 2.26.0
-              </Text>
-            </View>
-            <Text style={[styles.heroTitle, { color: colors.text.primary }]}>
-              What is new in SubDebt
-            </Text>
-            <Text style={[styles.heroSubtitle, { color: colors.text.muted }]}>
-              Clean redesign, Material You wallpaper theming, reliable App Lock, and dynamic offline reminders.
-            </Text>
-          </View>
-
-          <ScrollView style={styles.featuresList} showsVerticalScrollIndicator={false}>
-            {FEATURES.map((item) => (
+            {RELEASE_FEATURES.map((item) => (
               <View key={item.title} style={styles.featureRow}>
                 <View style={[styles.featureIconBox, { backgroundColor: palette.accentSoft }]}>
                   <Ionicons name={item.icon} size={18} color={palette.accent} />
@@ -116,9 +66,11 @@ export const WhatsNewModal: React.FC<WhatsNewModalProps> = ({ visible, onDismiss
                 </View>
               </View>
             ))}
+            <TelegramChannelLink />
           </ScrollView>
 
           <TouchableOpacity
+            accessibilityRole="button"
             style={[styles.actionButton, { backgroundColor: palette.accent }]}
             onPress={handleDismiss}
             activeOpacity={0.82}
@@ -136,7 +88,7 @@ export const WhatsNewModal: React.FC<WhatsNewModalProps> = ({ visible, onDismiss
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    backgroundColor: overlayScrim,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 20,
@@ -150,28 +102,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   heroSection: {
+    flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 16,
-    gap: 6,
-  },
-  logoRing: {
-    width: 56,
-    height: 56,
-    borderRadius: 16,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1,
-    marginBottom: 2,
+    gap: 12,
   },
   logoImage: {
     width: 44,
     height: 44,
     borderRadius: 12,
-  },
-  versionBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 999,
   },
   versionBadgeText: {
     fontSize: 11.5,
@@ -180,16 +119,10 @@ const styles = StyleSheet.create({
   heroTitle: {
     fontSize: 19,
     fontWeight: '800',
-    textAlign: 'center',
     letterSpacing: -0.3,
   },
-  heroSubtitle: {
-    fontSize: 12.5,
-    textAlign: 'center',
-    lineHeight: 17,
-    paddingHorizontal: 8,
-  },
   featuresList: {
+    flexShrink: 1,
     marginBottom: 16,
   },
   featureRow: {
@@ -220,7 +153,7 @@ const styles = StyleSheet.create({
     lineHeight: 16.5,
   },
   actionButton: {
-    height: 44,
+    minHeight: 48,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',

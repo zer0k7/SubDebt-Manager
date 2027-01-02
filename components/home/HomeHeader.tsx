@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../hooks/useTheme';
+import { TelegramChannelLink } from '../TelegramChannelLink';
 import { HomePalette } from '../../utils/homeFormat';
 
 interface HomeHeaderProps {
@@ -47,6 +48,7 @@ export const HomeHeader: React.FC<HomeHeaderProps> = ({
       </View>
 
       <View style={styles.actions}>
+        <TelegramChannelLink iconSize={btnSize} />
         <TouchableOpacity
           style={[
             styles.iconBtn,
@@ -60,7 +62,7 @@ export const HomeHeader: React.FC<HomeHeaderProps> = ({
           ]}
           onPress={onTogglePrivacy}
           activeOpacity={0.78}
-          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
           accessibilityRole="button"
           accessibilityLabel={privacyMode ? 'Show amounts' : 'Hide amounts'}
         >
@@ -84,7 +86,7 @@ export const HomeHeader: React.FC<HomeHeaderProps> = ({
           ]}
           onPress={onOpenSettings}
           activeOpacity={0.78}
-          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
           accessibilityRole="button"
           accessibilityLabel="Open settings"
         >

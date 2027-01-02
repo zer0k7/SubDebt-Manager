@@ -1,6 +1,6 @@
 import { useTheme } from '../../hooks/useTheme';
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
@@ -11,10 +11,8 @@ import { FormScrollView } from '../../components/FormScrollView';
 import { AppPopup } from '../../components/AppPopup';
 import { AmbientBackground } from '../../components/AmbientBackground';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
-import { AppDatePicker } from '../../components/AppDatePicker';
+import { SpendingDetailsFields } from '../../components/spending/SpendingDetailsFields';
 import { useDailySpending } from '../../hooks/useDailySpending';
-import { formatShortDate } from '../../utils/dateHelpers';
-import { useCategoryManager } from '../../hooks/useCategoryManager';
 import { pickReceiptFromGallery, takeReceiptPhoto } from '../../utils/receiptHelper';
 import { ReceiptVaultModal } from '../../components/ReceiptVaultModal';
 import { ReceiptAttachmentCard } from '../../components/ReceiptAttachmentCard';
@@ -24,19 +22,17 @@ export default function EditSpendingModal() {
   const styles = getStyles(colors, isDark);
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { updateEntry, deleteEntry, getEntryById } = useDailySpending();
-  const { allCategories } = useCategoryManager();
+  const { updateEntry, deleteEntry, getEntryById, entries } = useDailySpending();
   const entry = getEntryById(id);
 
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState('INR');
-  const [category, setCategory] = useState('Food');
+  const [category, setCategory] = useState('');
   const [spentAt, setSpentAt] = useState(new Date());
   const [notes, setNotes] = useState('');
   const [receiptImage, setReceiptImage] = useState<string | null>(null);
   const [showReceiptVault, setShowReceiptVault] = useState(false);
-  const [showDatePicker, setShowDatePicker] = useState(false);
   const [showCurrencyPicker, setShowCurrencyPicker] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [popupVisible, setPopupVisible] = useState(false);
@@ -127,91 +123,13 @@ export default function EditSpendingModal() {
       <FormScrollView contentContainerStyle={styles.content}>
           <GlassInput label="Spent On" placeholder="Tea, groceries, fuel..." value={title} onChangeText={setTitle} error={errors.title} />
           <GlassInput label="Amount" placeholder="0.00" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" error={errors.amount} />
-          <View style={styles.categoryHeaderRow}>
-            <Text style={styles.sectionLabel}>Category</Text>
-            <TouchableOpacity
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                router.push('/modals/manage-categories');
-              }}
-              style={styles.manageCategoryBtn}
-              activeOpacity={0.7}
-            >
-              <Ionicons name="options-outline" size={13} color={colors.accent.purple} />
-              <Text style={styles.manageCategoryText}>Manage</Text>
-            </TouchableOpacity>
-          </View>
-          <View style={styles.chipRow}>
-            {allCategories.map((item) => {
-              const isActive = category.toLowerCase() === item.name.toLowerCase();
-              return (
-                <TouchableOpacity
-                  key={item.id || item.name}
-                  style={[
-                    styles.chip,
-                    isActive && [
-                      styles.chipActive,
-                      { borderColor: item.color, backgroundColor: `${item.color}22` },
-                    ],
-                  ]}
-                  onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    setCategory(item.name);
-                  }}
-                  activeOpacity={0.7}
-                >
-                  <Ionicons
-                    name={item.icon as any}
-                    size={14}
-                    color={isActive ? item.color : colors.text.muted}
-                    style={{ marginRight: 6 }}
-                  />
-                  <Text
-                    style={[
-                      styles.chipText,
-                      isActive && [styles.chipTextActive, { color: item.color, fontWeight: '700' }],
-                    ]}
-                  >
-                    {item.name}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-            {/* If category of current entry is not in allCategories, show it as an active pill */}
-            {category && !allCategories.some((c) => c.name.toLowerCase() === category.toLowerCase()) && (
-              <TouchableOpacity
-                key={category}
-                style={[
-                  styles.chip,
-                  styles.chipActive,
-                  { borderColor: colors.accent.blue, backgroundColor: `${colors.accent.blue}22` },
-                ]}
-                activeOpacity={0.7}
-              >
-                <Ionicons name="pricetag-outline" size={14} color={colors.accent.blue} style={{ marginRight: 6 }} />
-                <Text style={[styles.chipText, styles.chipTextActive, { color: colors.accent.blue, fontWeight: '700' }]}>
-                  {category}
-                </Text>
-              </TouchableOpacity>
-            )}
-            <TouchableOpacity
-              style={[styles.chip, styles.chipAddNew]}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                router.push('/modals/manage-categories');
-              }}
-              activeOpacity={0.7}
-            >
-              <Ionicons name="add-circle-outline" size={14} color={colors.accent.purple} style={{ marginRight: 4 }} />
-              <Text style={[styles.chipText, { color: colors.accent.purple, fontWeight: '700' }]}>+ Add Custom</Text>
-            </TouchableOpacity>
-          </View>
-          <Text style={styles.sectionLabel}>Date</Text>
-          <TouchableOpacity style={styles.dateRow} onPress={() => setShowDatePicker(true)}>
-            <Ionicons name="calendar-outline" size={18} color={colors.accent.blue} />
-            <Text style={styles.dateLabel}>Spent Date</Text>
-            <Text style={styles.dateValue}>{formatShortDate(spentAt)}</Text>
-          </TouchableOpacity>
+          <SpendingDetailsFields
+            entries={entries}
+            category={category}
+            onCategory={setCategory}
+            spentAt={spentAt}
+            onDate={setSpentAt}
+          />
 
           <Text style={styles.sectionLabel}>Receipt Photo Vault</Text>
           <ReceiptAttachmentCard
@@ -228,16 +146,6 @@ export default function EditSpendingModal() {
             <GlassButton title="Cancel" variant="ghost" onPress={() => router.back()} size="large" />
           </View>
       </FormScrollView>
-      <AppDatePicker
-        visible={showDatePicker}
-        date={spentAt}
-        maximumDate={new Date()}
-        onConfirm={(d) => {
-          setShowDatePicker(false);
-          setSpentAt(d);
-        }}
-        onCancel={() => setShowDatePicker(false)}
-      />
       <CurrencyPicker visible={showCurrencyPicker} selectedCode={currency} onSelect={setCurrency} onClose={() => setShowCurrencyPicker(false)} />
       <AppPopup visible={popupVisible} title="Delete Spending" message={`Are you sure you want to delete ${entry.title}?`} icon="trash-outline" iconColor={colors.accent.red} cancelText="Cancel" confirmText="Delete" isDestructive={true} onCancel={() => setPopupVisible(false)} onConfirm={confirmDelete} />
 
@@ -272,41 +180,7 @@ const getStyles = (colors: any, isDark: boolean) =>
     fieldLabel: { color: colors.text.secondary, fontSize: 13, marginBottom: 8, fontWeight: '500' },
     currPill: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.glass.card, borderWidth: 0.5, borderColor: colors.glass.cardBorder, borderRadius: 14, height: 48 },
     currText: { color: colors.text.primary, fontSize: 15 },
-    categoryHeaderRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      marginTop: 16,
-      marginBottom: 10,
-    },
     sectionLabel: { color: colors.text.secondary, fontSize: 13, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 },
-    manageCategoryBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-      paddingHorizontal: 8,
-      paddingVertical: 4,
-      borderRadius: 8,
-      backgroundColor: isDark ? 'rgba(139, 92, 246, 0.15)' : 'rgba(139, 92, 246, 0.1)',
-    },
-    manageCategoryText: {
-      color: colors.accent.purple,
-      fontSize: 11.5,
-      fontWeight: '700',
-    },
-    chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    chip: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20, backgroundColor: colors.glass.card, borderWidth: 0.5, borderColor: colors.glass.buttonSecondary },
-    chipActive: { backgroundColor: colors.accent.alpha ? colors.accent.alpha(0.15) : 'rgba(79,195,247,0.15)', borderColor: colors.accent.blue },
-    chipAddNew: {
-      borderStyle: 'dashed',
-      borderColor: colors.accent.purple,
-      backgroundColor: isDark ? 'rgba(139, 92, 246, 0.1)' : 'rgba(139, 92, 246, 0.06)',
-    },
-    chipText: { color: colors.text.muted, fontSize: 13, fontWeight: '500' },
-    chipTextActive: { color: colors.accent.blue, fontWeight: '700' },
-    dateRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.glass.card, borderWidth: 0.5, borderColor: colors.glass.cardBorder, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 14, marginBottom: 8 },
-    dateLabel: { color: colors.text.secondary, fontSize: 14, flex: 1 },
-    dateValue: { color: colors.text.primary, fontSize: 14, fontWeight: '600' },
 
     // Receipt Attachment Styles
     receiptPickerBox: {

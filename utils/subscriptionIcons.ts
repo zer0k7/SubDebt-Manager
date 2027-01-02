@@ -1,84 +1,49 @@
-import { subscriptionIconMap } from '../constants/subscriptionIconMap';
+import { brandKeys, IconKey, subscriptionBrands } from '../constants/subscriptionIconMap';
 import { avatarColors } from '../constants/colors';
 
-export type IconKey = 
-  // Original 14
-  | 'netflix' | 'youtube' | 'spotify' | 'chatgpt' | 'claude'
-  | 'github' | 'notion' | 'figma' | 'adobe' | 'disney'
-  | 'amazon' | 'applemusic' | 'googleone' | 'microsoft'
-  | 'gemini' | 'google' | 'copilot'
-  // Streaming
-  | 'primevideo' | 'hotstar' | 'hbo' | 'hulu' | 'sonyliv'
-  | 'zee5' | 'jiocinema' | 'crunchyroll'
-  // Music
-  | 'jiosaavn' | 'gaana' | 'wynk' | 'audible'
-  // Gaming
-  | 'playstation' | 'xbox' | 'steam' | 'nintendo' | 'epicgames'
-  // Communication
-  | 'discord' | 'slack' | 'zoom' | 'twitch' | 'linkedin'
-  // Productivity
-  | 'dropbox' | 'canva' | 'grammarly'
-  // Security
-  | 'onepassword' | 'lastpass' | 'bitwarden'
-  | 'nordvpn' | 'expressvpn' | 'surfshark' | 'protonvpn'
-  // Education
-  | 'duolingo' | 'coursera' | 'udemy'
-  // Indian Telecom
-  | 'jio' | 'airtel' | 'vi' | 'bsnl'
-  // Indian Services
-  | 'swiggy' | 'zomato' | 'timesprime'
-  // Cloud & Dev
-  | 'aws' | 'vercel' | 'cloudflare' | 'digitalocean';
+export type { IconKey };
 
-export interface SubscriptionIconResult {
-  type: 'brand' | 'fallback';
-  iconKey?: IconKey;
-  letter?: string;
-  color?: string;
+export type SubscriptionIconResult =
+  | { type: 'brand'; iconKey: IconKey; color?: undefined }
+  | { type: 'fallback'; letter: string; color: string };
+
+function normalize(value: string) {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
-export const getSubscriptionIcon = (name: string): SubscriptionIconResult => {
-  if (!name || typeof name !== 'string') {
-    return {
-      type: 'fallback',
-      letter: '?',
-      color: avatarColors[0],
-    };
-  }
+const aliases = brandKeys.flatMap(key => {
+  const names = new Set([key, ...subscriptionBrands[key]].map(normalize));
+  return Array.from(names, name => ({ key, name }));
+}).sort((a, b) => b.name.length - a.name.length);
 
-  const normalized = name.toLowerCase().trim().replace(/[^a-z0-9\s]/g, '');
+export function isIconKey(value: unknown): value is IconKey {
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(subscriptionBrands, value);
+}
 
-  for (const [keyword, iconKey] of Object.entries(subscriptionIconMap)) {
-    if (normalized.includes(keyword)) {
-      return {
-        type: 'brand',
-        iconKey: iconKey as IconKey,
-      };
-    }
-  }
+export function getIconKeyFromName(name: string): IconKey | undefined {
+  if (!name || typeof name !== 'string') return;
+  const normalized = normalize(name);
+  if (isIconKey(normalized)) return normalized;
+  const words = ` ${normalized} `;
+  return aliases.find(alias => words.includes(` ${alias.name} `))?.key;
+}
 
-  // Fallback avatar
-  const firstLetter = name.charAt(0).toUpperCase();
-  const hash = normalized.split('').reduce((acc, char) => {
-    return acc + char.charCodeAt(0);
-  }, 0);
-  const colorIndex = hash % avatarColors.length;
+export function searchBrands(query: string): IconKey[] {
+  const term = normalize(query).replace(/ /g, '');
+  if (!term) return brandKeys;
+  const matches = new Set(aliases.filter(alias => alias.name.replace(/ /g, '').includes(term)).map(alias => alias.key));
+  return brandKeys.filter(key => matches.has(key));
+}
 
+export function getSubscriptionIcon(name: string, selectedKey?: string): SubscriptionIconResult {
+  const iconKey = isIconKey(selectedKey) ? selectedKey : getIconKeyFromName(name);
+  if (iconKey) return { type: 'brand', iconKey };
+
+  const label = typeof name === 'string' ? name.trim() : '';
+  const hash = Array.from(label.toLowerCase()).reduce((sum, char) => sum + char.charCodeAt(0), 0);
   return {
     type: 'fallback',
-    letter: firstLetter || '?',
-    color: avatarColors[colorIndex],
+    letter: Array.from(label)[0]?.toUpperCase() || '?',
+    color: avatarColors[hash % avatarColors.length],
   };
-};
-
-export const getIconKeyFromName = (name: string): string | undefined => {
-  const normalized = name.toLowerCase().trim().replace(/[^a-z0-9\s]/g, '');
-  
-  for (const [keyword, iconKey] of Object.entries(subscriptionIconMap)) {
-    if (normalized.includes(keyword)) {
-      return iconKey;
-    }
-  }
-  
-  return undefined;
-};
+}

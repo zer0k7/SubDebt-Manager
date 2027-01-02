@@ -34,7 +34,7 @@ Module._load = function (request, parent, isMain) {
 };
 
 const { STORAGE_KEYS } = require(path.join(outRoot, 'storage/keys.js'));
-const { NOTIFICATION_CHANNELS, NOTIFICATION_NAMESPACE } = require(path.join(outRoot, 'constants/notifications.js'));
+const { DEFAULT_PREFERENCES, NOTIFICATION_CHANNELS, NOTIFICATION_NAMESPACE } = require(path.join(outRoot, 'constants/notifications.js'));
 const {
   addCalendarMonths,
   parseToLocalCalendarDate,
@@ -206,6 +206,7 @@ function makeDefaultPrefs(overrides = {}) {
       ...(overrides.categories || {}),
     },
     reminderTime: overrides.reminderTime ?? '09:00',
+    defaultLeadDays: overrides.defaultLeadDays ?? [...DEFAULT_PREFERENCES.defaultLeadDays],
     privatePreview: overrides.privatePreview ?? true,
     updatedAt: '2027-01-10T02:30:00.000Z',
   };
@@ -900,6 +901,7 @@ test('11. Tap deduplication, deleted-item fallback, restore preserves local Mast
   assert.equal(restored.masterEnabled, false);
   assert.equal(restored.categories.billsRecharges, false);
   assert.equal(restored.reminderTime, '10:00');
+  assert.deepEqual(restored.defaultLeadDays, localOff.defaultLeadDays);
 
   const adapter = createFakeAdapter();
   const engine = createNotificationEngine(adapter, store);

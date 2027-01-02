@@ -1,4 +1,5 @@
 import { useTheme } from '../hooks/useTheme';
+import { SubscriptionIcon } from './SubscriptionIcon';
 import React, { useState } from 'react';
 import {
   View,
@@ -236,7 +237,7 @@ Thank you,
                 style={styles.secondaryActionButton}
                 onPress={handleOpenPlayStoreSubscriptions}
               >
-                <Ionicons name="logo-google-playstore" size={17} color={colors.text.primary} />
+                <SubscriptionIcon name="googleplay" size={22} />
                 <Text style={styles.secondaryActionText}>Google Play Subscriptions Hub</Text>
               </TouchableOpacity>
             </View>

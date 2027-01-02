@@ -12,6 +12,7 @@ export const CATEGORY_GROUPS = [
   'Food & Dining',
   'Transportation',
   'Shopping',
+  'Tech & Gadgets',
   'Bills & Housing',
   'Health & Fitness',
   'Education & Work',
@@ -40,7 +41,7 @@ export const DEFAULT_SPENDING_CATEGORIES: CategoryDefinition[] = [
   { id: 'shopping', name: 'Shopping', icon: 'bag-handle-outline', color: '#EC407A', group: 'Shopping', isDefault: true },
   { id: 'clothing', name: 'Clothing', icon: 'shirt-outline', color: '#F06292', group: 'Shopping', isDefault: true },
   { id: 'electronics', name: 'Electronics', icon: 'laptop-outline', color: '#42A5F5', group: 'Shopping', isDefault: true },
-  { id: 'personal-care', name: 'Personal Care', icon: 'sparkles-outline', color: '#26C6DA', group: 'Shopping', isDefault: true },
+  { id: 'personal-care', name: 'Personal Care', icon: 'cut-outline', color: '#26C6DA', group: 'Shopping', isDefault: true },
   { id: 'beauty-salon', name: 'Beauty & Salon', icon: 'flower-outline', color: '#E91E63', group: 'Shopping', isDefault: true },
 
   // Bills & Housing
@@ -93,7 +94,7 @@ export const EXTENDED_CATEGORY_ICONS: CategoryIconItem[] = [
   { name: 'restaurant-outline', group: 'Food & Dining', keywords: ['food', 'restaurant', 'dine', 'dinner', 'lunch', 'eat'] },
   { name: 'fast-food-outline', group: 'Food & Dining', keywords: ['fast food', 'burger', 'snack', 'fries'] },
   { name: 'cart-outline', group: 'Food & Dining', keywords: ['cart', 'groceries', 'supermarket', 'market'] },
-  { name: 'cafe-outline', group: 'Food & Dining', keywords: ['coffee', 'tea', 'cafe', 'espresso', 'snack'] },
+  { name: 'cafe-outline', group: 'Food & Dining', keywords: ['coffee', 'tea', 'cafe', 'espresso', 'snack', 'latte', 'chai'] },
   { name: 'beer-outline', group: 'Food & Dining', keywords: ['beer', 'bar', 'drink', 'alcohol', 'pub'] },
   { name: 'wine-outline', group: 'Food & Dining', keywords: ['wine', 'alcohol', 'cocktail', 'party'] },
   { name: 'pizza-outline', group: 'Food & Dining', keywords: ['pizza', 'italian', 'snack'] },
@@ -138,7 +139,7 @@ export const EXTENDED_CATEGORY_ICONS: CategoryIconItem[] = [
   { name: 'bulb-outline', group: 'Bills & Housing', keywords: ['light', 'electricity', 'idea'] },
   { name: 'hammer-outline', group: 'Bills & Housing', keywords: ['repair', 'tool', 'renovation', 'home'] },
   { name: 'construct-outline', group: 'Bills & Housing', keywords: ['construction', 'tools', 'fix'] },
-  { name: 'wifi-outline', group: 'Bills & Housing', keywords: ['wifi', 'internet', 'broadband', 'network'] },
+  { name: 'wifi-outline', group: 'Bills & Housing', keywords: ['wifi', 'internet', 'broadband', 'network', 'wi fi'] },
   { name: 'tv-outline', group: 'Bills & Housing', keywords: ['cable', 'tv', 'television', 'streaming'] },
   { name: 'call-outline', group: 'Bills & Housing', keywords: ['phone', 'mobile', 'cell', 'telecom', 'recharge'] },
   { name: 'card-outline', group: 'Bills & Housing', keywords: ['card', 'subscription', 'membership'] },
@@ -167,7 +168,7 @@ export const EXTENDED_CATEGORY_ICONS: CategoryIconItem[] = [
   { name: 'pulse-outline', group: 'Health & Fitness', keywords: ['pulse', 'hospital', 'checkup'] },
   { name: 'thermometer-outline', group: 'Health & Fitness', keywords: ['fever', 'checkup', 'temp'] },
   { name: 'walk-outline', group: 'Health & Fitness', keywords: ['walk', 'steps', 'running'] },
-  { name: 'sparkles-outline', group: 'Health & Fitness', keywords: ['beauty', 'skincare', 'cosmetics', 'glow'] },
+  { name: 'cut-outline', group: 'Shopping', keywords: ['beauty', 'skincare', 'cosmetics', 'haircut', 'personal care'] },
   { name: 'flower-outline', group: 'Health & Fitness', keywords: ['salon', 'spa', 'massage', 'relax'] },
 
   // Entertainment
@@ -186,7 +187,7 @@ export const EXTENDED_CATEGORY_ICONS: CategoryIconItem[] = [
   // Family, Pets & Social
   { name: 'people-outline', group: 'Family & Gifts', keywords: ['family', 'friends', 'people', 'social'] },
   { name: 'person-outline', group: 'Family & Gifts', keywords: ['person', 'user', 'individual'] },
-  { name: 'paw-outline', group: 'Family & Gifts', keywords: ['pet', 'dog', 'cat', 'vet', 'animal'] },
+  { name: 'paw-outline', group: 'Family & Gifts', keywords: ['pet', 'dog', 'cat', 'vet', 'animal', 'pet food', 'dog food', 'cat food'] },
   { name: 'balloon-outline', group: 'Family & Gifts', keywords: ['birthday', 'party', 'celebration'] },
   { name: 'rose-outline', group: 'Family & Gifts', keywords: ['romantic', 'date', 'flowers'] },
   { name: 'happy-outline', group: 'Family & Gifts', keywords: ['baby', 'kids', 'smile', 'joy'] },
@@ -226,11 +227,23 @@ export const EXTENDED_CATEGORY_ICONS: CategoryIconItem[] = [
 ];
 
 export const COLOR_PALETTE = [
-  '#EF5350', '#F44336', '#E91E63', '#EC407A', '#AB47BC', '#9C27B0',
-  '#7E57C2', '#5C6BC0', '#3F51B5', '#2196F3', '#42A5F5', '#29B6F6',
-  '#00BCD4', '#26A69A', '#4CAF50', '#66BB6A', '#8BC34A', '#9CCC65',
-  '#CDDC39', '#FFCA28', '#FFA726', '#FF7043', '#FF5722', '#8D6E63',
+  '#FCA5A5', '#FDBA74', '#FDE68A', '#BEF264', '#86EFAC', '#5EEAD4', '#67E8F9', '#93C5FD',
+  '#F87171', '#FB923C', '#FACC15', '#A3E635', '#4ADE80', '#2DD4BF', '#22D3EE', '#60A5FA',
+  '#EF4444', '#F97316', '#EAB308', '#84CC16', '#22C55E', '#14B8A6', '#06B6D4', '#3B82F6',
+  '#B91C1C', '#C2410C', '#A16207', '#4D7C0F', '#15803D', '#0F766E', '#0E7490', '#1D4ED8',
+  '#A5B4FC', '#C4B5FD', '#D8B4FE', '#F0ABFC', '#F9A8D4', '#FDA4AF', '#D6B6A2', '#FFFFFF',
+  '#818CF8', '#A78BFA', '#C084FC', '#E879F9', '#F472B6', '#FB7185', '#BA9178', '#CBD5E1',
+  '#6366F1', '#8B5CF6', '#A855F7', '#D946EF', '#EC4899', '#F43F5E', '#966851', '#64748B',
+  '#4338CA', '#6D28D9', '#7E22CE', '#A21CAF', '#BE185D', '#BE123C', '#654333', '#111827',
 ];
+
+export const CATEGORY_DEFAULT = DEFAULT_SPENDING_CATEGORIES[0];
+export const CATEGORY_FALLBACK = DEFAULT_SPENDING_CATEGORIES.find(c => c.id === 'miscellaneous')!;
+export const CATEGORY_SUGGEST_DELAY = 180;
+export const CATEGORY_RECENT_LIMIT = 4;
+export const CATEGORY_TABS = ['Icon', 'Color', 'Group'] as const;
+export const CATEGORY_ICON_EXCLUSIONS = /^(sparkles|color-wand)(-|$)/;
+
 
 // In-memory cache of customized categories for fast synchronous lookup
 let activeCategoriesCache: CategoryDefinition[] = [...DEFAULT_SPENDING_CATEGORIES];

@@ -1,6 +1,5 @@
-import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { memo, useEffect, useMemo } from 'react';
 import {
-  LayoutChangeEvent,
   Platform,
   Pressable,
   StyleSheet,
@@ -8,6 +7,7 @@ import {
   View,
 } from 'react-native';
 import Animated, {
+  Easing,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
@@ -26,17 +26,18 @@ import {
 import { useNavBarScroll } from '../context/NavBarScrollContext';
 import { useMotionConfig } from '../hooks/useMotionConfig';
 import { useTheme } from '../hooks/useTheme';
-import { NavSlotRect, SlidingNavCapsule } from './SlidingNavCapsule';
+import { getContrastInk } from '../utils/homeFormat';
+import { SlidingNavCapsule } from './SlidingNavCapsule';
 
 interface TabConfig {
   key: string;
   name: string;
   label: string;
-  icon: string;
-  activeIcon: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  activeIcon: keyof typeof Ionicons.glyphMap;
 }
 
-const TABS: TabConfig[] = [
+const TABS: readonly TabConfig[] = [
   { key: 'home', name: 'home', label: 'Home', icon: 'home-outline', activeIcon: 'home' },
   { key: 'accounts', name: 'accounts', label: 'Banks', icon: 'business-outline', activeIcon: 'business' },
   { key: 'subscriptions', name: 'subscriptions', label: 'Subs', icon: 'card-outline', activeIcon: 'card' },
@@ -49,23 +50,6 @@ export interface CustomTabBarProps extends BottomTabBarProps {
   isMenuOpen?: boolean;
 }
 
-function getContrastInk(hex: string): string {
-  if (!hex || !hex.startsWith('#')) {
-    return '#FFFFFF';
-  }
-  const clean = hex.slice(1);
-  const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
-  if (full.length !== 6) {
-    return '#FFFFFF';
-  }
-  const r = parseInt(full.slice(0, 2), 16) / 255;
-  const g = parseInt(full.slice(2, 4), 16) / 255;
-  const b = parseInt(full.slice(4, 6), 16) / 255;
-  const toLinear = (v: number) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
-  const lum = 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
-  return lum > 0.36 ? '#0A0D12' : '#FFFFFF';
-}
-
 interface NavTabButtonProps {
   tabConfig: TabConfig;
   isFocused: boolean;
@@ -74,7 +58,6 @@ interface NavTabButtonProps {
   activeColor: string;
   inactiveColor: string;
   onPress: () => void;
-  onSlotLayout: (event: LayoutChangeEvent) => void;
 }
 
 const NavTabButton = memo(function NavTabButton({
@@ -85,7 +68,6 @@ const NavTabButton = memo(function NavTabButton({
   activeColor,
   inactiveColor,
   onPress,
-  onSlotLayout,
 }: NavTabButtonProps) {
   const { reduceMotion } = useMotionConfig();
   const focusProgress = useSharedValue(isFocused ? 1 : 0);
@@ -111,21 +93,16 @@ const NavTabButton = memo(function NavTabButton({
   }, [labelProgress, reduceMotion, showLabel]);
 
   const iconAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateY: -1 * focusProgress.value * labelProgress.value },
-      { scale: (1 + 0.08 * focusProgress.value) * pressScale.value },
-    ],
+    transform: [{ scale: (1 + 0.06 * focusProgress.value) * pressScale.value }],
   }));
 
   const labelAnimatedStyle = useAnimatedStyle(() => ({
     opacity: labelProgress.value,
-    maxHeight: 14 * labelProgress.value,
-    marginTop: 2 * labelProgress.value,
-    transform: [{ scale: 0.86 + 0.14 * labelProgress.value }],
+    maxHeight: 13 * labelProgress.value,
+    marginTop: 1.5 * labelProgress.value,
   }));
 
-  const visible = !isMini || isFocused;
-  if (!visible) {
+  if (isMini && !isFocused) {
     return null;
   }
 
@@ -134,7 +111,6 @@ const NavTabButton = memo(function NavTabButton({
   return (
     <Pressable
       style={styles.tab}
-      onLayout={onSlotLayout}
       onPress={onPress}
       onPressIn={() => {
         if (!reduceMotion) {
@@ -153,22 +129,24 @@ const NavTabButton = memo(function NavTabButton({
       <View style={styles.tabContent}>
         <Animated.View style={iconAnimatedStyle}>
           <Ionicons
-            name={(isFocused ? tabConfig.activeIcon : tabConfig.icon) as keyof typeof Ionicons.glyphMap}
-            size={21}
+            name={isFocused ? tabConfig.activeIcon : tabConfig.icon}
+            size={20}
             color={iconColor}
           />
         </Animated.View>
-        <Animated.Text
-          style={[
-            styles.label,
-            { color: iconColor },
-            isFocused && styles.labelActive,
-            labelAnimatedStyle,
-          ]}
-          numberOfLines={1}
-        >
-          {tabConfig.label}
-        </Animated.Text>
+        {showLabel ? (
+          <Animated.Text
+            style={[
+              styles.label,
+              { color: iconColor },
+              isFocused && styles.labelActive,
+              labelAnimatedStyle,
+            ]}
+            numberOfLines={1}
+          >
+            {tabConfig.label}
+          </Animated.Text>
+        ) : null}
       </View>
     </Pressable>
   );
@@ -259,8 +237,6 @@ export const FloatingNavBar: React.FC<CustomTabBarProps> = ({
   const { collapseState, expandNav, resetForTabChange } = useNavBarScroll();
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
-  const [rowWidth, setRowWidth] = useState(0);
-  const [slotRects, setSlotRects] = useState<Record<string, NavSlotRect>>({});
 
   const visibleRoutes = useMemo(
     () => state.routes.filter((route) => TABS.some((t) => t.name === route.name)),
@@ -284,84 +260,60 @@ export const FloatingNavBar: React.FC<CustomTabBarProps> = ({
   const isMini = effectiveCollapse === 'mini';
   const showLabel = effectiveCollapse === 'expanded';
 
-  const maxFullWidth =
-    rowWidth > 0
-      ? Math.max(
-          FLOATING_NAV_METRICS.miniWidth,
-          rowWidth - FLOATING_NAV_METRICS.fabSize - FLOATING_NAV_METRICS.fabGap
+  const sideInset = getFloatingNavSideInset(windowWidth, insets.left, insets.right);
+  const rowAvailableWidth = Math.max(0, windowWidth - sideInset * 2);
+  const maxFullWidth = onAddPress
+    ? Math.max(
+        FLOATING_NAV_METRICS.miniWidth,
+        rowAvailableWidth - FLOATING_NAV_METRICS.fabSize - FLOATING_NAV_METRICS.fabGap
+      )
+    : rowAvailableWidth;
+
+  const targetPillWidth =
+    effectiveCollapse === 'expanded'
+      ? maxFullWidth
+      : effectiveCollapse === 'compact'
+      ? Math.min(
+          maxFullWidth,
+          Math.round(
+            Math.max(
+              FLOATING_NAV_METRICS.compactMinWidth,
+              maxFullWidth * FLOATING_NAV_METRICS.compactWidthRatio
+            )
+          )
         )
-      : 0;
+      : FLOATING_NAV_METRICS.miniWidth;
 
-  const targetPillWidth = useMemo(() => {
-    if (rowWidth <= 0) {
-      return 0;
-    }
-    if (effectiveCollapse === 'expanded') {
-      return maxFullWidth;
-    }
-    if (effectiveCollapse === 'compact') {
-      return Math.min(
-        maxFullWidth,
-        Math.round(Math.max(FLOATING_NAV_METRICS.compactMinWidth, maxFullWidth * FLOATING_NAV_METRICS.compactWidthRatio))
-      );
-    }
-    return FLOATING_NAV_METRICS.miniWidth;
-  }, [effectiveCollapse, maxFullWidth, rowWidth]);
-
-  const animatedPillWidth = useSharedValue(0);
+  const animatedPillWidth = useSharedValue(targetPillWidth);
 
   useEffect(() => {
-    if (targetPillWidth <= 0) {
+    if (reduceMotion) {
+      animatedPillWidth.value = targetPillWidth;
       return;
     }
-    if (animatedPillWidth.value <= 0 || reduceMotion) {
-      animatedPillWidth.value = targetPillWidth;
-    } else {
-      animatedPillWidth.value = withSpring(targetPillWidth, FLOATING_NAV_METRICS.dockSpring);
-    }
+    animatedPillWidth.value = withTiming(targetPillWidth, {
+      duration: FLOATING_NAV_METRICS.collapseDuration,
+      easing: Easing.out(Easing.cubic),
+    });
   }, [animatedPillWidth, reduceMotion, targetPillWidth]);
 
-  const pillAnimatedStyle = useAnimatedStyle(() =>
-    animatedPillWidth.value > 0
-      ? { width: animatedPillWidth.value, flex: undefined }
-      : { flex: 1 }
-  );
+  const pillAnimatedStyle = useAnimatedStyle(() => ({
+    width: animatedPillWidth.value,
+  }));
 
-  const handleRowLayout = useCallback((event: LayoutChangeEvent) => {
-    const nextWidth = event.nativeEvent.layout.width;
-    if (nextWidth > 0) {
-      setRowWidth(nextWidth);
-    }
-  }, []);
-
-  const handleTabSlotLayout = useCallback((routeName: string, event: LayoutChangeEvent) => {
-    const { x, width } = event.nativeEvent.layout;
-    setSlotRects((prev) => {
-      const existing = prev[routeName];
-      if (existing && Math.abs(existing.x - x) < 0.5 && Math.abs(existing.width - width) < 0.5) {
-        return prev;
-      }
-      return { ...prev, [routeName]: { x, width } };
-    });
-  }, []);
-
-  const activeVisibleRoute = visibleRoutes[activeVisibleIndex];
-  const activeSlotRect = !isMini && activeVisibleRoute ? slotRects[activeVisibleRoute.name] : undefined;
-
-  const pillBg = dynamicColorEnabled && dynamicColorSupported
-    ? colors.glass.card
-    : isDark
-    ? '#161922'
-    : '#FFFFFF';
+  const pillBg =
+    dynamicColorEnabled && dynamicColorSupported
+      ? colors.glass.card
+      : isDark
+      ? '#161922'
+      : '#FFFFFF';
   const pillBorder = isDark ? 'rgba(255, 255, 255, 0.11)' : 'rgba(15, 23, 42, 0.08)';
   const capsuleBg = colors.accent.alpha(isDark ? 0.22 : 0.14);
   const bottom = getFloatingNavBottom(insets.bottom);
-  const sideInset = getFloatingNavSideInset(windowWidth, insets.left, insets.right);
 
   return (
     <View
       style={[styles.row, { bottom, left: sideInset, right: sideInset }]}
-      onLayout={handleRowLayout}
       pointerEvents="box-none"
       accessibilityRole="tablist"
     >
@@ -376,12 +328,11 @@ export const FloatingNavBar: React.FC<CustomTabBarProps> = ({
           pillAnimatedStyle,
         ]}
       >
-        <View style={styles.track}>
+        <View style={styles.innerTrack}>
           <SlidingNavCapsule
             activeIndex={activeVisibleIndex}
             tabCount={visibleRoutes.length}
-            pillWidth={targetPillWidth > 0 ? targetPillWidth : maxFullWidth}
-            activeSlotRect={activeSlotRect}
+            animatedPillWidth={animatedPillWidth}
             color={capsuleBg}
             isMini={isMini}
           />
@@ -418,7 +369,6 @@ export const FloatingNavBar: React.FC<CustomTabBarProps> = ({
                 activeColor={colors.accent.primary}
                 inactiveColor={colors.text.tertiary}
                 onPress={onPress}
-                onSlotLayout={(e) => handleTabSlotLayout(route.name, e)}
               />
             );
           })}
@@ -433,8 +383,6 @@ export const FloatingNavBar: React.FC<CustomTabBarProps> = ({
 const styles = StyleSheet.create({
   row: {
     position: 'absolute',
-    left: FLOATING_NAV_METRICS.sideInset,
-    right: FLOATING_NAV_METRICS.sideInset,
     height: FLOATING_NAV_METRICS.height,
     flexDirection: 'row',
     alignItems: 'center',
@@ -445,19 +393,18 @@ const styles = StyleSheet.create({
   pill: {
     height: FLOATING_NAV_METRICS.height,
     borderRadius: FLOATING_NAV_METRICS.borderRadius,
-    borderWidth: 1,
+    borderWidth: FLOATING_NAV_METRICS.borderWidth,
+    padding: FLOATING_NAV_METRICS.innerPadding,
     overflow: 'hidden',
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 10 },
     shadowRadius: 22,
     ...Platform.select({ android: { elevation: 18 } }),
   },
-  track: {
+  innerTrack: {
     flex: 1,
-    height: '100%',
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: FLOATING_NAV_METRICS.horizontalPadding,
     position: 'relative',
   },
   tab: {
@@ -472,9 +419,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   label: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '600',
-    letterSpacing: 0.15,
+    letterSpacing: 0.1,
     overflow: 'hidden',
   },
   labelActive: {

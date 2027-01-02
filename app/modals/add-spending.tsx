@@ -1,12 +1,11 @@
 import { useTheme } from '../../hooks/useTheme';
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Image,
   TextInput,
   Switch,
 } from 'react-native';
@@ -19,11 +18,11 @@ import { GlassButton } from '../../components/GlassButton';
 import { FormScrollView } from '../../components/FormScrollView';
 import { AmbientBackground } from '../../components/AmbientBackground';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
-import { AppDatePicker } from '../../components/AppDatePicker';
+import { SpendingDetailsFields } from '../../components/spending/SpendingDetailsFields';
 import { useDailySpending } from '../../hooks/useDailySpending';
 import { useCurrency } from '../../hooks/useCurrency';
 import { useCredits } from '../../hooks/useCredits';
-import { formatShortDate, formatCurrency } from '../../utils/dateHelpers';
+import { formatCurrency } from '../../utils/dateHelpers';
 import { useCategoryManager } from '../../hooks/useCategoryManager';
 import { useAccounts } from '../../hooks/useAccounts';
 import { BankLogo } from '../../components/banks/BankLogo';
@@ -31,7 +30,7 @@ import { pickReceiptFromGallery, takeReceiptPhoto } from '../../utils/receiptHel
 import { ReceiptVaultModal } from '../../components/ReceiptVaultModal';
 import { BankDeductionConfirmModal } from '../../components/BankDeductionConfirmModal';
 import { ReceiptAttachmentCard } from '../../components/ReceiptAttachmentCard';
-import { predictCategory } from '../../utils/smartCategorizer';
+import { useSpendingCategory } from '../../hooks/useSpendingCategory';
 import { extractReceiptData } from '../../utils/receiptScanner';
 
 interface SplitFriend {
@@ -44,7 +43,7 @@ export default function AddSpendingModal() {
   const { colors, isDark } = useTheme();
   const styles = getStyles(colors, isDark);
   const router = useRouter();
-  const { addEntry } = useDailySpending();
+  const { addEntry, entries } = useDailySpending();
   const { addCredit } = useCredits();
   const { accounts, addTransaction } = useAccounts();
   const { currencyCode: defaultCurrency } = useCurrency();
@@ -56,20 +55,11 @@ export default function AddSpendingModal() {
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState(defaultCurrency);
-  const [category, setCategory] = useState('Food');
-  const [isAutoSuggested, setIsAutoSuggested] = useState(false);
-
-  useEffect(() => {
-    if (allCategories.length > 0 && !allCategories.some((c) => c.name.toLowerCase() === category.toLowerCase())) {
-      setCategory(allCategories[0].name);
-    }
-  }, [allCategories]);
-
+  const { category, isAutoSuggested, chooseCategory, suggestReceiptCategory } = useSpendingCategory(title, allCategories);
   const [spentAt, setSpentAt] = useState(new Date());
   const [notes, setNotes] = useState('');
   const [receiptImage, setReceiptImage] = useState<string | null>(null);
   const [showReceiptVault, setShowReceiptVault] = useState(false);
-  const [showDatePicker, setShowDatePicker] = useState(false);
   const [showCurrencyPicker, setShowCurrencyPicker] = useState(false);
   const [showBankDeductConfirm, setShowBankDeductConfirm] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -78,18 +68,6 @@ export default function AddSpendingModal() {
   const [isSplitEnabled, setIsSplitEnabled] = useState(false);
   const [splitFriends, setSplitFriends] = useState<SplitFriend[]>([]);
   const [newFriendName, setNewFriendName] = useState('');
-
-  // Handle Title input with smart category prediction
-  const handleTitleChange = async (val: string) => {
-    setTitle(val);
-    if (val.trim().length >= 3) {
-      const predicted = await predictCategory(val, allCategories);
-      if (predicted) {
-        setCategory(predicted.name);
-        setIsAutoSuggested(true);
-      }
-    }
-  };
 
   const validate = () => {
     const e: Record<string, string> = {};
@@ -123,8 +101,7 @@ export default function AddSpendingModal() {
       if (extracted.merchant && !title) setTitle(extracted.merchant);
       if (extracted.amount && !amount) setAmount(extracted.amount.toString());
       if (extracted.suggestedCategory) {
-        setCategory(extracted.suggestedCategory);
-        setIsAutoSuggested(true);
+        suggestReceiptCategory(extracted.suggestedCategory);
       }
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     }
@@ -268,7 +245,10 @@ export default function AddSpendingModal() {
             label="Spent On"
             placeholder="Tea, groceries, fuel, Uber..."
             value={title}
-            onChangeText={handleTitleChange}
+            onChangeText={value => {
+              suggestReceiptCategory(undefined);
+              setTitle(value);
+            }}
             error={errors.title}
           />
 
@@ -302,86 +282,14 @@ export default function AddSpendingModal() {
             </View>
           </View>
 
-          {/* Category Section */}
-          <View style={styles.categoryHeaderRow}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Text style={styles.sectionLabel}>Category</Text>
-              {isAutoSuggested && (
-                <View style={styles.autoSuggestBadge}>
-                  <Text style={styles.autoSuggestText}>Auto-Selected</Text>
-                </View>
-              )}
-            </View>
-            <TouchableOpacity
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                router.push('/modals/manage-categories');
-              }}
-              style={styles.manageCategoryBtn}
-              activeOpacity={0.7}
-            >
-              <Ionicons name="options-outline" size={13} color={colors.accent.purple} />
-              <Text style={styles.manageCategoryText}>Manage</Text>
-            </TouchableOpacity>
-          </View>
-
-          <View style={styles.chipRow}>
-            {allCategories.map((item) => {
-              const isActive = category.toLowerCase() === item.name.toLowerCase();
-              return (
-                <TouchableOpacity
-                  key={item.id || item.name}
-                  style={[
-                    styles.chip,
-                    isActive && [
-                      styles.chipActive,
-                      { borderColor: item.color, backgroundColor: `${item.color}22` },
-                    ],
-                  ]}
-                  onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    setIsAutoSuggested(false);
-                    setCategory(item.name);
-                  }}
-                  activeOpacity={0.7}
-                >
-                  <Ionicons
-                    name={item.icon as any}
-                    size={14}
-                    color={isActive ? item.color : colors.text.muted}
-                    style={{ marginRight: 6 }}
-                  />
-                  <Text
-                    style={[
-                      styles.chipText,
-                      isActive && [styles.chipTextActive, { color: item.color, fontWeight: '700' }],
-                    ]}
-                  >
-                    {item.name}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-            <TouchableOpacity
-              style={[styles.chip, styles.chipAddNew]}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                router.push('/modals/manage-categories');
-              }}
-              activeOpacity={0.7}
-            >
-              <Ionicons name="add-circle-outline" size={14} color={colors.accent.purple} style={{ marginRight: 4 }} />
-              <Text style={[styles.chipText, { color: colors.accent.purple, fontWeight: '700' }]}>+ Add Custom</Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* Date Picker */}
-          <Text style={styles.sectionLabel}>Date</Text>
-          <TouchableOpacity style={styles.dateRow} onPress={() => setShowDatePicker(true)}>
-            <Ionicons name="calendar-outline" size={18} color={colors.accent.blue} />
-            <Text style={styles.dateLabel}>Spent Date</Text>
-            <Text style={styles.dateValue}>{formatShortDate(spentAt)}</Text>
-          </TouchableOpacity>
+          <SpendingDetailsFields
+            entries={entries}
+            category={category}
+            onCategory={chooseCategory}
+            suggested={isAutoSuggested}
+            spentAt={spentAt}
+            onDate={setSpentAt}
+          />
 
           <View style={styles.paymentSourceSection}>
             <View style={styles.paymentSourceHeader}>
@@ -586,15 +494,6 @@ export default function AddSpendingModal() {
         onSelect={setCurrency}
       />
 
-      <AppDatePicker
-        visible={showDatePicker}
-        onCancel={() => setShowDatePicker(false)}
-        date={spentAt}
-        onConfirm={(d) => {
-          setSpentAt(d);
-          setShowDatePicker(false);
-        }}
-      />
 
       <ReceiptVaultModal
         visible={showReceiptVault}
@@ -651,52 +550,7 @@ const getStyles = (colors: any, isDark: boolean) =>
       height: 48,
     },
     currText: { color: colors.text.primary, fontSize: 15, fontWeight: '600' },
-    categoryHeaderRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      marginTop: 16,
-      marginBottom: 10,
-    },
     sectionLabel: { color: colors.text.secondary, fontSize: 13, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 },
-    autoSuggestBadge: {
-      paddingHorizontal: 8,
-      paddingVertical: 2,
-      borderRadius: 6,
-      backgroundColor: isDark ? 'rgba(79, 195, 247, 0.15)' : 'rgba(2, 132, 199, 0.1)',
-    },
-    autoSuggestText: {
-      color: colors.accent.blue,
-      fontSize: 10,
-      fontWeight: '700',
-    },
-    manageCategoryBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-      paddingHorizontal: 8,
-      paddingVertical: 4,
-      borderRadius: 8,
-      backgroundColor: isDark ? 'rgba(139, 92, 246, 0.15)' : 'rgba(139, 92, 246, 0.1)',
-    },
-    manageCategoryText: {
-      color: colors.accent.purple,
-      fontSize: 11.5,
-      fontWeight: '700',
-    },
-    chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    chip: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20, backgroundColor: colors.glass.card, borderWidth: 0.5, borderColor: colors.glass.buttonSecondary },
-    chipActive: { backgroundColor: colors.accent.alpha ? colors.accent.alpha(0.15) : 'rgba(79,195,247,0.15)', borderColor: colors.accent.blue },
-    chipAddNew: {
-      borderStyle: 'dashed',
-      borderColor: colors.accent.purple,
-      backgroundColor: isDark ? 'rgba(139, 92, 246, 0.1)' : 'rgba(139, 92, 246, 0.06)',
-    },
-    chipText: { color: colors.text.muted, fontSize: 13, fontWeight: '500' },
-    chipTextActive: { color: colors.accent.blue, fontWeight: '700' },
-    dateRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.glass.card, borderWidth: 0.5, borderColor: colors.glass.cardBorder, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 14, marginBottom: 12 },
-    dateLabel: { color: colors.text.secondary, fontSize: 14, flex: 1 },
-    dateValue: { color: colors.text.primary, fontSize: 14, fontWeight: '600' },
 
     // Split Bill Styles
     splitToggleCard: {

@@ -40,6 +40,7 @@ import { STORAGE_KEYS } from '../../storage/keys';
 import { checkForUpdate, UpdateInfo } from '../../utils/updateChecker';
 import { exportAllData } from '../../utils/exportData';
 import { getHomePalette } from '../../utils/homeFormat';
+import { WEB_PORTAL_URL } from '../../constants/links';
 import { HOME_LAYOUT_BREAKPOINTS } from '../../constants/home';
 
 const PROVIDER_NAMES: Record<string, string> = {
@@ -48,8 +49,6 @@ const PROVIDER_NAMES: Record<string, string> = {
   oneDrive: 'OneDrive',
   webdav: 'WebDAV Server',
 };
-
-const WEB_PORTAL_URL = 'https://subdebt.zer0k7lab.tech/';
 
 export default function SettingsModal() {
   const {

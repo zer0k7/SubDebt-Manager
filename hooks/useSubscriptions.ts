@@ -2,7 +2,6 @@ import { useState, useCallback, useEffect } from 'react';
 import { storage } from '../storage/mmkv';
 import { STORAGE_KEYS } from '../storage/keys';
 import * as Crypto from 'expo-crypto';
-import { getIconKeyFromName } from '../utils/subscriptionIcons';
 import { syncNotifications } from '../utils/notificationHelpers';
 import { calculateNextCycleIso } from '../utils/notificationDate';
 import { SubscriptionKind } from '../types/notifications';
@@ -125,7 +124,6 @@ export const useSubscriptions = () => {
       id,
       kind: input.kind || 'subscription',
       anchorDay: Number.isFinite(anchorDay) ? anchorDay : undefined,
-      iconKey: input.iconKey || getIconKeyFromName(input.name),
       notificationId: undefined,
       createdAt: new Date().toISOString(),
       status: !input.isActive ? 'paused' : input.isTrial ? 'trial' : 'active',
@@ -147,7 +145,6 @@ export const useSubscriptions = () => {
           ...sub,
           ...updates,
           notificationId: undefined,
-          iconKey: updates.iconKey || (updates.name ? getIconKeyFromName(updates.name) : sub.iconKey),
           status: !merged.isActive ? 'paused' : merged.isTrial ? 'trial' : 'active',
         };
         return updatedSub;

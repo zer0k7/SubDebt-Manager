@@ -5,7 +5,7 @@ import {
   StyleSheet,
   Modal,
   TouchableOpacity,
-  Dimensions,
+  ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -16,7 +16,8 @@ import {
   openStore,
 } from '../utils/updateChecker';
 
-const { width } = Dimensions.get('window');
+import { TelegramChannelLink } from './TelegramChannelLink';
+import { getContrastInk, getHomePalette } from '../utils/homeFormat';
 
 interface UpdatePromptProps {
   visible: boolean;
@@ -31,6 +32,7 @@ export const UpdatePrompt: React.FC<UpdatePromptProps> = ({
 }) => {
   const { colors, isDark } = useTheme();
   const styles = getStyles(colors, isDark);
+  const ink = getContrastInk(colors.accent.primary);
 
   const handleUpdate = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -69,39 +71,42 @@ export const UpdatePrompt: React.FC<UpdatePromptProps> = ({
     >
       <View style={styles.overlay}>
         <View style={styles.card}>
-          <View style={styles.iconWrap}>
-            <Ionicons name="arrow-up-circle-outline" size={32} color={colors.accent.blue} />
-          </View>
-
-          <Text style={styles.title}>Update Available</Text>
-
-          <View style={styles.versionRow}>
-            <View style={styles.versionBadge}>
-              <Text style={styles.versionLabel}>v{updateInfo.currentVersion}</Text>
+          <ScrollView style={styles.scroll} contentContainerStyle={styles.details}>
+            <View style={styles.iconWrap}>
+              <Ionicons name="arrow-up-circle-outline" size={32} color={colors.accent.blue} />
             </View>
-            <Ionicons name="arrow-forward" size={14} color={colors.text.muted} />
-            <View style={[styles.versionBadge, styles.versionBadgeNew]}>
-              <Text style={[styles.versionLabel, styles.versionLabelNew]}>
-                v{updateInfo.latestVersion}
-              </Text>
-            </View>
-          </View>
 
-          {formattedDate ? (
-            <Text style={styles.dateText}>Released {formattedDate}</Text>
-          ) : null}
+            <Text style={styles.title}>Update Available</Text>
 
-          {bulletPoints.length > 0 && (
-            <View style={styles.notesContainer}>
-              <Text style={styles.notesTitle}>What's New</Text>
-              {bulletPoints.map((point, i) => (
-                <View key={i} style={styles.bulletRow}>
-                  <View style={styles.bulletDot} />
-                  <Text style={styles.bulletText}>{point}</Text>
-                </View>
-              ))}
+            <View style={styles.versionRow}>
+              <View style={styles.versionBadge}>
+                <Text style={styles.versionLabel}>v{updateInfo.currentVersion}</Text>
+              </View>
+              <Ionicons name="arrow-forward" size={14} color={colors.text.muted} />
+              <View style={[styles.versionBadge, styles.versionBadgeNew]}>
+                <Text style={[styles.versionLabel, styles.versionLabelNew]}>
+                  v{updateInfo.latestVersion}
+                </Text>
+              </View>
             </View>
-          )}
+
+            {formattedDate ? (
+              <Text style={styles.dateText}>Released {formattedDate}</Text>
+            ) : null}
+
+            {bulletPoints.length > 0 && (
+              <View style={styles.notesContainer}>
+                <Text style={styles.notesTitle}>What's New</Text>
+                {bulletPoints.map((point, i) => (
+                  <View key={i} style={styles.bulletRow}>
+                    <View style={styles.bulletDot} />
+                    <Text style={styles.bulletText}>{point}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
+            <TelegramChannelLink />
+          </ScrollView>
 
           <View style={styles.btnStack}>
             <TouchableOpacity
@@ -109,8 +114,8 @@ export const UpdatePrompt: React.FC<UpdatePromptProps> = ({
               onPress={handleUpdate}
               activeOpacity={0.85}
             >
-              <Ionicons name="cloud-download-outline" size={18} color="#FFFFFF" />
-              <Text style={styles.primaryBtnText}>Update</Text>
+              <Ionicons name="cloud-download-outline" size={18} color={ink} />
+              <Text style={[styles.primaryBtnText, { color: ink }]}>Update</Text>
             </TouchableOpacity>
 
             <View style={styles.secondaryRow}>
@@ -138,10 +143,12 @@ const getStyles = (colors: any, isDark: boolean) =>
       paddingHorizontal: 20,
     },
     card: {
-      width: Math.min(width - 40, 380),
-      backgroundColor: isDark ? colors.glass.card : '#FFFFFF',
+      width: '100%',
+      maxWidth: 380,
+      maxHeight: '85%',
+      backgroundColor: colors.glass.card,
       borderRadius: 24,
-      padding: 24,
+      padding: 18,
       alignItems: 'center',
       borderWidth: 1,
       borderColor: isDark ? colors.glass.cardBorder : 'rgba(0,0,0,0.06)',
@@ -151,6 +158,8 @@ const getStyles = (colors: any, isDark: boolean) =>
       shadowOpacity: 0.35,
       shadowRadius: 16,
     },
+    scroll: { width: '100%', flexShrink: 1, marginBottom: 12 },
+    details: { alignItems: 'center' },
     iconWrap: {
       width: 58,
       height: 58,
@@ -198,12 +207,12 @@ const getStyles = (colors: any, isDark: boolean) =>
     },
     notesContainer: {
       width: '100%',
-      backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : '#F8FAFC',
+      backgroundColor: getHomePalette(colors, isDark).surfaceMuted,
       borderRadius: 14,
       padding: 14,
       marginBottom: 20,
       borderWidth: 1,
-      borderColor: isDark ? 'rgba(255,255,255,0.05)' : '#E2E8F0',
+      borderColor: colors.glass.cardBorder,
     },
     notesTitle: {
       fontSize: 11,
@@ -246,12 +255,12 @@ const getStyles = (colors: any, isDark: boolean) =>
       borderRadius: 14,
     },
     primaryBtnText: {
-      color: '#FFFFFF',
       fontSize: 14,
       fontWeight: '700',
     },
     secondaryRow: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
       justifyContent: 'space-between',
       alignItems: 'center',
       paddingHorizontal: 4,

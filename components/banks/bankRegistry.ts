@@ -170,13 +170,8 @@ export const matchBank = (name: string): BankDefinition | null => {
     }
   }
 
-  for (const bank of INDIAN_BANKS) {
-    for (const alias of bank.aliases) {
-      if (alias.length >= 3 && normalized.includes(alias)) {
-        return bank;
-      }
-    }
-  }
-
-  return null;
+  const compact = normalized.replace(/ /g, '');
+  return INDIAN_BANKS.find(bank =>
+    bank.aliases.some(alias => alias.replace(/ /g, '') === compact)
+  ) ?? null;
 };

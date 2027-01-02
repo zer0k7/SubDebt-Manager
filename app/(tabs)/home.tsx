@@ -12,8 +12,6 @@ import * as Haptics from 'expo-haptics';
 
 import { TabScreenContainer } from '../../components/TabScreenContainer';
 import { ReceiptGalleryModal } from '../../components/ReceiptGalleryModal';
-import { WhatsNewModal } from '../../components/WhatsNewModal';
-import { SettingsCoachMark } from '../../components/SettingsCoachMark';
 import { HomeHeader } from '../../components/home/HomeHeader';
 import { HomeHeroCard } from '../../components/home/HomeHeroCard';
 import { HomeQuickActions } from '../../components/home/HomeQuickActions';
@@ -64,7 +62,7 @@ export default function DashboardScreen() {
     [windowWidth, windowHeight, insets]
   );
   const palette = useMemo(() => getHomePalette(colors, isDark), [colors, isDark]);
-  const monthSubtitle = formatMonthSubtitle(new Date());
+  const monthSubtitle = formatMonthSubtitle(new Date(), layout.isCompactPhone);
 
   const { currencyCode, convertAmount, refresh: refreshCurrency } = useCurrency();
   const { formatCurrency } = useSettings();
@@ -72,8 +70,6 @@ export default function DashboardScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [privacyMode, setPrivacyMode] = useState(false);
   const [showReceiptGallery, setShowReceiptGallery] = useState(false);
-  const [showWhatsNew, setShowWhatsNew] = useState(false);
-  const [showCoachMark, setShowCoachMark] = useState(false);
   const [dismissedHikes, setDismissedHikes] = useState<string[]>([]);
   const [cloudLabel, setCloudLabel] = useState<string | undefined>(undefined);
   const [cloudAutoEnabled, setCloudAutoEnabled] = useState(true);
@@ -96,11 +92,6 @@ export default function DashboardScreen() {
       const pMode = await storage.getString(STORAGE_KEYS.PRIVACY_MODE_ENABLED);
       setPrivacyMode(pMode === 'true');
 
-      const seen = await storage.getString(STORAGE_KEYS.WHATS_NEW_SEEN);
-      if (seen !== 'true') {
-        setShowWhatsNew(true);
-      }
-
       const [conn, cloudAutoRaw, localAutoRaw, lastCloudAt, lastLocalAt] = await Promise.all([
         getConnection(),
         storage.getString(STORAGE_KEYS.CLOUD_AUTO_BACKUP_ENABLED),
@@ -112,20 +103,6 @@ export default function DashboardScreen() {
       setCloudAutoEnabled(cloudAutoRaw === null ? true : cloudAutoRaw === 'true');
       setLocalAutoEnabled(localAutoRaw === null ? true : localAutoRaw === 'true');
       setLastBackupIso(lastCloudAt || lastLocalAt || undefined);
-
-      const coachSeen = await storage.getString(STORAGE_KEYS.COACH_MARK_SETTINGS_SEEN);
-      if (coachSeen !== 'true') {
-        const lastTsStr = await storage.getString(STORAGE_KEYS.COACH_MARK_SETTINGS_LAST_TS);
-        const lastTimestamp = lastTsStr ? parseInt(lastTsStr, 10) : 0;
-        const now = Date.now();
-        const oneDayMs = 24 * 60 * 60 * 1000;
-        if (now - lastTimestamp >= oneDayMs && Math.random() < 0.45) {
-          await storage.set(STORAGE_KEYS.COACH_MARK_SETTINGS_LAST_TS, String(now));
-          setTimeout(() => {
-            setShowCoachMark(true);
-          }, 1200);
-        }
-      }
     } catch {}
 
     await Promise.all([
@@ -163,20 +140,9 @@ export default function DashboardScreen() {
     await storage.set(STORAGE_KEYS.PRIVACY_MODE_ENABLED, String(next));
   }, [privacyMode]);
 
-  const dismissWhatsNew = useCallback(async () => {
-    setShowWhatsNew(false);
-    await storage.set(STORAGE_KEYS.WHATS_NEW_SEEN, 'true');
-  }, []);
-
-  const handleOpenSettings = useCallback(async () => {
-    if (showCoachMark) {
-      setShowCoachMark(false);
-      try {
-        await storage.set(STORAGE_KEYS.COACH_MARK_SETTINGS_SEEN, 'true');
-      } catch {}
-    }
+  const handleOpenSettings = useCallback(() => {
     router.push('/modals/settings');
-  }, [showCoachMark, router]);
+  }, [router]);
 
   const handleQuickAction = useCallback(
     (id: HomeQuickActionId) => {
@@ -449,25 +415,8 @@ export default function DashboardScreen() {
     />
   );
 
-  const coachRightOffset =
-    layout.rightSafePadding +
-    Math.floor(
-      Math.max(
-        0,
-        windowWidth - layout.leftSafePadding - layout.rightSafePadding - layout.effectiveWidth
-      ) / 2
-    );
-
   return (
     <TabScreenContainer style={[styles.container, { backgroundColor: palette.bg }]}>
-      <SettingsCoachMark
-        visible={showCoachMark}
-        onDismiss={() => setShowCoachMark(false)}
-        onPressSettings={handleOpenSettings}
-        topOffset={insets.top + 58}
-        rightOffset={coachRightOffset}
-      />
-
       <ScrollView
         onScroll={onNavScroll}
         scrollEventThrottle={16}
@@ -550,11 +499,6 @@ export default function DashboardScreen() {
         visible={showReceiptGallery}
         onClose={() => setShowReceiptGallery(false)}
         entries={entries}
-      />
-
-      <WhatsNewModal
-        visible={showWhatsNew}
-        onDismiss={dismissWhatsNew}
       />
     </TabScreenContainer>
   );

@@ -15,18 +15,19 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { TabScreenContainer } from '../../components/TabScreenContainer';
-import { SpendingEntryCard } from '../../components/SpendingEntryCard';
+import { SpendingRow } from '../../components/spending/SpendingRow';
+import { SpendingHeader, SpendingView } from '../../components/spending/SpendingHeader';
+import { SpendingListFilters } from '../../components/spending/SpendingListFilters';
+import { RECENT_SPENDING_LIMIT, SPENDING_LIST_WIDTH } from '../../constants/spendingList';
+import { spendingList } from '../../utils/spendingList';
 import { SpendingTrendChart } from '../../components/SpendingTrendChart';
 import { CategoryBreakdown } from '../../components/CategoryBreakdown';
 import { SpendingHeatmap } from '../../components/SpendingHeatmap';
 import { InsightsPanel } from '../../components/InsightsPanel';
 import { EmptyState } from '../../components/EmptyState';
-import { SwipeableRow } from '../../components/SwipeableRow';
 import { AmbientBackground } from '../../components/AmbientBackground';
 import { AppPopup } from '../../components/AppPopup';
-import { SearchBar } from '../../components/SearchBar';
 import { SkeletonLoader } from '../../components/SkeletonLoader';
-import { FloatingTopHeader } from '../../components/FloatingTopHeader';
 import {
   useDailySpending,
   SpendingEntry,
@@ -34,11 +35,8 @@ import {
 } from '../../hooks/useDailySpending';
 import { useCurrency } from '../../hooks/useCurrency';
 import { useBudget } from '../../hooks/useBudget';
-import { useCategoryManager } from '../../hooks/useCategoryManager';
 import { formatCurrency } from '../../utils/dateHelpers';
 import { exportDailySpendingToCSV } from '../../utils/csvExporter';
-
-type ViewMode = 'overview' | 'entries';
 
 const TIME_RANGE_OPTIONS: { key: TimeRange; label: string; shortLabel: string }[] = [
   { key: '7d', label: 'Last 7 Days', shortLabel: '7D' },
@@ -72,19 +70,17 @@ export default function SpendingScreen() {
     getComparisonStats,
     getHighestSpendingDay,
     getEntriesForRange,
-    getEntriesGroupedByDay,
     getSpendingHeatmap,
     getTopExpenses,
     refresh,
   } = useDailySpending();
   const { budget, refresh: refreshBudget } = useBudget();
   const { currencyCode, convertAmount, refresh: refreshCurrency } = useCurrency();
-  const { allCategories } = useCategoryManager();
   const [refreshing, setRefreshing] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
-  const [viewMode, setViewMode] = useState<ViewMode>('overview');
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<SpendingView>('overview');
   const [timeRange, setTimeRange] = useState<TimeRange>('7d');
   const [isExportingCSV, setIsExportingCSV] = useState(false);
 
@@ -117,11 +113,6 @@ export default function SpendingScreen() {
     [getEntriesForRange, timeRange]
   );
 
-  const groupedEntries = useMemo(
-    () => getEntriesGroupedByDay(timeRange, convertAmount),
-    [getEntriesGroupedByDay, timeRange, convertAmount]
-  );
-
   const heatmapData = useMemo(
     () => getSpendingHeatmap(30, convertAmount),
     [getSpendingHeatmap, convertAmount]
@@ -135,22 +126,12 @@ export default function SpendingScreen() {
   const noSpendDays = getNoSpendDaysThisMonth();
   const savingMessage = getSavingMessage();
 
-  const filteredEntries = useMemo(() => {
-    let source = rangeEntries;
-    if (selectedCategory !== 'ALL') {
-      source = source.filter(
-        (entry) => entry.category.toLowerCase() === selectedCategory.toLowerCase()
-      );
-    }
-    if (!searchQuery.trim()) return source;
-    const q = searchQuery.toLowerCase().trim();
-    return source.filter(
-      (entry) =>
-        entry.title.toLowerCase().includes(q) ||
-        entry.category.toLowerCase().includes(q) ||
-        (entry.notes && entry.notes.toLowerCase().includes(q))
-    );
-  }, [rangeEntries, searchQuery, selectedCategory]);
+  const categories = useMemo(() => Array.from(new Set(rangeEntries.map(item => item.category))), [rangeEntries]);
+  const category = selectedCategory && categories.includes(selectedCategory) ? selectedCategory : null;
+  const filtering = viewMode === 'entries' && (!!searchQuery.trim() || !!category);
+  const { rows, total } = useMemo(() => spendingList(rangeEntries, convertAmount,
+    viewMode === 'entries' ? { query: searchQuery, category } : undefined
+  ), [rangeEntries, convertAmount, viewMode, searchQuery, category]);
 
   const rangeLabel = useMemo(() => {
     const opt = TIME_RANGE_OPTIONS.find((o) => o.key === timeRange);
@@ -211,24 +192,18 @@ export default function SpendingScreen() {
     setTimeRange(range);
   };
 
-  const renderItem = ({ item }: { item: SpendingEntry }) => (
-    <SwipeableRow
-      onEdit={() => handleEdit(item)}
-      onDelete={() => handleDelete(item.id)}
-    >
-      <SpendingEntryCard
-        entry={item}
-        onPress={() => handleEdit(item)}
-        onDelete={() => handleDelete(item.id)}
-      />
-    </SwipeableRow>
-  );
+  const openAllEntries = () => {
+    Haptics.selectionAsync();
+    setSearchQuery('');
+    setSelectedCategory(null);
+    setViewMode('entries');
+  };
 
   const renderTimeRangeFilter = () => (
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      contentContainerStyle={styles.timeFilterContainer}
+      contentContainerStyle={[styles.timeFilterContainer, viewMode === 'overview' && styles.entryInset]}
       style={styles.timeFilterScroll}
     >
       {TIME_RANGE_OPTIONS.map((option) => {
@@ -237,6 +212,9 @@ export default function SpendingScreen() {
           <TouchableOpacity
             key={option.key}
             style={[styles.timeFilterPill, isActive && styles.timeFilterPillActive]}
+            accessibilityRole="button"
+            accessibilityLabel={option.label}
+            accessibilityState={{ selected: isActive }}
             onPress={() => handleTimeRangeChange(option.key)}
             activeOpacity={0.7}
           >
@@ -247,76 +225,6 @@ export default function SpendingScreen() {
               ]}
             >
               {option.shortLabel}
-            </Text>
-          </TouchableOpacity>
-        );
-      })}
-    </ScrollView>
-  );
-
-  const renderCategoryFilter = () => (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      contentContainerStyle={styles.catFilterContainer}
-      style={styles.catFilterScroll}
-    >
-      <TouchableOpacity
-        style={[
-          styles.catFilterPill,
-          selectedCategory === 'ALL' && styles.catFilterPillActive,
-        ]}
-        onPress={() => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-          setSelectedCategory('ALL');
-        }}
-        activeOpacity={0.7}
-      >
-        <Ionicons
-          name="grid-outline"
-          size={12}
-          color={selectedCategory === 'ALL' ? '#FFFFFF' : colors.text.secondary}
-        />
-        <Text
-          style={[
-            styles.catFilterText,
-            selectedCategory === 'ALL' && styles.catFilterTextActive,
-          ]}
-        >
-          All
-        </Text>
-      </TouchableOpacity>
-      {allCategories.map((cat) => {
-        const isActive = selectedCategory.toLowerCase() === cat.name.toLowerCase();
-        return (
-          <TouchableOpacity
-            key={cat.name}
-            style={[
-              styles.catFilterPill,
-              isActive && {
-                backgroundColor: `${cat.color}22`,
-                borderColor: cat.color,
-                borderWidth: 1.2,
-              },
-            ]}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setSelectedCategory(isActive ? 'ALL' : cat.name);
-            }}
-            activeOpacity={0.7}
-          >
-            <Ionicons
-              name={cat.icon as any}
-              size={12}
-              color={isActive ? cat.color : colors.text.secondary}
-            />
-            <Text
-              style={[
-                styles.catFilterText,
-                isActive && { color: cat.color, fontWeight: '700' },
-              ]}
-            >
-              {cat.name}
             </Text>
           </TouchableOpacity>
         );
@@ -533,160 +441,31 @@ export default function SpendingScreen() {
       )}
 
       {/* Day-grouped entries */}
-      {groupedEntries.length > 0 && (
+      {rows.length > 0 && (
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Recent Entries</Text>
           <Text style={styles.sectionCount}>
-            {rangeEntries.length} in {rangeLabel.toLowerCase()}
+            {rows.length < rangeEntries.length ? rows.length + ' of ' + rangeEntries.length : rangeEntries.length} in {rangeLabel.toLowerCase()}
           </Text>
         </View>
       )}
-
-      {groupedEntries.slice(0, 5).map((group) => (
-        <View key={group.date}>
-          <View style={styles.dayHeader}>
-            <Text style={styles.dayLabel} numberOfLines={1}>{group.relativeLabel}</Text>
-            <Text
-              style={styles.dayTotal}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.7}
-            >
-              {formatCurrency(group.total, currencyCode)}
-            </Text>
-          </View>
-        </View>
-      ))}
     </>
   );
 
   const renderEntriesHeader = () => (
-    <>
-      {/* Time Range Filter */}
-      {renderTimeRangeFilter()}
-
-      {/* Category Filter Chips */}
-      {renderCategoryFilter()}
-
-      <SearchBar
-        value={searchQuery}
-        onChangeText={setSearchQuery}
-        placeholder="Search spending..."
-        accentColor={colors.accent.purple}
-      />
-
-      {/* Quick total for filtered view */}
-      <View style={styles.entriesQuickStat}>
-        <Text style={styles.entriesQuickLabel}>
-          {searchQuery || selectedCategory !== 'ALL'
-            ? `Results (${filteredEntries.length} found)`
-            : `${rangeLabel} • ${filteredEntries.length} entries`}
-        </Text>
-        <Text style={styles.entriesQuickTotal}>
-          {formatCurrency(
-            filteredEntries.reduce((sum, e) => sum + convertAmount(e.amount, e.currency), 0),
-            currencyCode
-          )}
-        </Text>
+    <View style={styles.entryInset}>
+      <View style={styles.entriesHeader}>
+        {renderTimeRangeFilter()}
+        <SpendingListFilters categories={categories} selected={category} select={setSelectedCategory}
+          query={searchQuery} search={setSearchQuery} count={rows.length} total={total} currency={currencyCode} range={rangeLabel} />
       </View>
-    </>
+    </View>
   );
 
   return (
     <TabScreenContainer style={styles.container}>
       <AmbientBackground />
-
-      <FloatingTopHeader
-        title="Daily Spending"
-        subtitle="Track & Analytics"
-        rightActions={
-          <>
-            {/* View mode toggle */}
-            <View style={styles.toggleWrap}>
-              <TouchableOpacity
-                style={[
-                  styles.toggleBtn,
-                  viewMode === 'overview' && styles.toggleBtnActive,
-                ]}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  setViewMode('overview');
-                }}
-                activeOpacity={0.7}
-              >
-                <Ionicons
-                  name="stats-chart"
-                  size={15}
-                  color={
-                    viewMode === 'overview'
-                      ? colors.accent.purple
-                      : colors.text.muted
-                  }
-                />
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[
-                  styles.toggleBtn,
-                  viewMode === 'entries' && styles.toggleBtnActive,
-                ]}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  setViewMode('entries');
-                }}
-                activeOpacity={0.7}
-              >
-                <Ionicons
-                  name="list"
-                  size={15}
-                  color={
-                    viewMode === 'entries'
-                      ? colors.accent.purple
-                      : colors.text.muted
-                  }
-                />
-              </TouchableOpacity>
-            </View>
-
-            <TouchableOpacity
-              style={styles.iconButton}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                router.push('/modals/spending-explorer');
-              }}
-            >
-              <Ionicons
-                name="funnel-outline"
-                size={18}
-                color={colors.accent.purple}
-              />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.iconButton}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                router.push('/modals/export-pdf');
-              }}
-            >
-              <Ionicons
-                name="document-text-outline"
-                size={19}
-                color={colors.accent.purple}
-              />
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.iconButton}
-              onPress={() => router.push('/modals/settings')}
-            >
-              <Ionicons
-                name="settings-outline"
-                size={19}
-                color={colors.text.tertiary}
-              />
-            </TouchableOpacity>
-          </>
-        }
-      />
+      <SpendingHeader view={viewMode} onChange={setViewMode} />
 
       {!isLoaded ? (
         <SkeletonLoader variant="debts" />
@@ -694,19 +473,23 @@ export default function SpendingScreen() {
         <FlatList
           onScroll={onNavScroll}
           scrollEventThrottle={16}
-          data={
-            viewMode === 'entries'
-              ? filteredEntries
-              : filteredEntries.slice(0, 10)
-          }
-          renderItem={renderItem}
-          keyExtractor={(item) => item.id}
+          key={viewMode}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          data={rows}
+          renderItem={({ item }) => (
+            <View style={styles.entryInset}>
+              <SpendingRow entry={item.entry} day={item.day} groupCurrency={currencyCode}
+                onEdit={handleEdit} onDelete={handleDelete} />
+            </View>
+          )}
+          keyExtractor={item => item.entry.id}
           initialNumToRender={10}
           maxToRenderPerBatch={10}
           windowSize={5}
           removeClippedSubviews={Platform.OS === 'android'}
           ListHeaderComponent={
-            viewMode === 'overview' ? renderOverviewHeader : renderEntriesHeader
+            viewMode === 'overview' ? renderOverviewHeader() : renderEntriesHeader()
           }
           contentContainerStyle={styles.listContent}
           refreshControl={
@@ -719,7 +502,7 @@ export default function SpendingScreen() {
             />
           }
           ListEmptyComponent={
-            !searchQuery ? (
+            !filtering ? (
               <View style={{ paddingVertical: 60 }}>
                 <EmptyState
                   icon="receipt-outline"
@@ -738,19 +521,19 @@ export default function SpendingScreen() {
                   color={colors.text.muted}
                 />
                 <Text style={styles.noResultsText}>
-                  No results for "{searchQuery}"
+                  No matching spending
                 </Text>
+                <TouchableOpacity accessibilityRole="button" onPress={openAllEntries} style={styles.viewAllBtn}>
+                  <Text style={styles.viewAllText}>Clear filters</Text>
+                </TouchableOpacity>
               </View>
             )
           }
           ListFooterComponent={
-            viewMode === 'overview' && rangeEntries.length > 10 ? (
+            viewMode === 'overview' && rangeEntries.length > RECENT_SPENDING_LIMIT ? (
               <TouchableOpacity
                 style={styles.viewAllBtn}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  setViewMode('entries');
-                }}
+                onPress={openAllEntries}
                 activeOpacity={0.7}
               >
                 <Text style={styles.viewAllText}>
@@ -789,53 +572,21 @@ const getStyles = (colors: any, isDark: boolean) =>
       flex: 1,
       backgroundColor: colors.background.primary,
     },
-    toggleWrap: {
-      flexDirection: 'row',
-      backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.05)',
-      borderRadius: 14,
-      borderWidth: 1,
-      borderColor: isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.08)',
-      padding: 3,
-    },
-    toggleBtn: {
-      width: 32,
-      height: 28,
-      borderRadius: 11,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    toggleBtnActive: {
-      backgroundColor: isDark ? 'rgba(171, 71, 188, 0.25)' : 'rgba(171, 71, 188, 0.15)',
-    },
-    addButton: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
-      backgroundColor: colors.accent.blue,
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-    iconButton: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
-      backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.05)',
-      borderWidth: 1,
-      borderColor: isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.08)',
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-
-    // Time Range Filter
+    entriesHeader: { width: '100%', maxWidth: SPENDING_LIST_WIDTH, alignSelf: 'center' },
+    entryInset: { paddingHorizontal: 16 },
     timeFilterScroll: {
       marginBottom: 10,
     },
     timeFilterContainer: {
-      paddingHorizontal: 20,
-      gap: 8,
+      flexGrow: 1,
+      gap: 6,
     },
     timeFilterPill: {
-      paddingHorizontal: 16,
+      flexGrow: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: 38,
+      paddingHorizontal: 10,
       paddingVertical: 8,
       borderRadius: 20,
       backgroundColor: colors.glass.card,
@@ -847,46 +598,12 @@ const getStyles = (colors: any, isDark: boolean) =>
       borderColor: colors.accent.alpha(isDark ? 0.4 : 0.35),
     },
     timeFilterText: {
-      color: colors.text.muted,
+      color: colors.text.secondary,
       fontSize: 13,
       fontWeight: '600',
     },
     timeFilterTextActive: {
-      color: colors.accent.purple,
-      fontWeight: '700',
-    },
-
-    // Category Filter Chips
-    catFilterScroll: {
-      marginBottom: 10,
-    },
-    catFilterContainer: {
-      paddingHorizontal: 20,
-      gap: 8,
-      alignItems: 'center',
-    },
-    catFilterPill: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      paddingHorizontal: 12,
-      paddingVertical: 7,
-      borderRadius: 12,
-      backgroundColor: colors.glass.card,
-      borderWidth: 0.5,
-      borderColor: colors.glass.cardBorder,
-    },
-    catFilterPillActive: {
-      backgroundColor: colors.accent.purple,
-      borderColor: colors.accent.purple,
-    },
-    catFilterText: {
-      color: colors.text.secondary,
-      fontSize: 12,
-      fontWeight: '600',
-    },
-    catFilterTextActive: {
-      color: '#FFFFFF',
+      color: isDark ? colors.accent.primary : colors.accent.primaryDark,
       fontWeight: '700',
     },
 
@@ -1087,12 +804,17 @@ const getStyles = (colors: any, isDark: boolean) =>
 
     // Section header
     sectionHeader: {
+      alignSelf: 'center',
+      width: '100%',
+      maxWidth: SPENDING_LIST_WIDTH + 32,
+      flexWrap: 'wrap',
+      gap: 6,
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
-      paddingHorizontal: 20,
+      paddingHorizontal: 16,
       marginTop: 6,
-      marginBottom: 12,
+      marginBottom: 2,
     },
     sectionTitle: {
       color: colors.text.secondary,
@@ -1100,34 +822,9 @@ const getStyles = (colors: any, isDark: boolean) =>
       fontWeight: '700',
     },
     sectionCount: {
-      color: colors.text.muted,
+      color: colors.text.secondary,
       fontSize: 12,
       fontWeight: '500',
-    },
-
-    // Entries header
-    entriesQuickStat: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      marginHorizontal: 20,
-      marginBottom: 12,
-      padding: 12,
-      borderRadius: 14,
-      backgroundColor: colors.accent.alpha(isDark ? 0.08 : 0.05),
-      borderWidth: 0.5,
-      borderColor: colors.accent.alpha(isDark ? 0.2 : 0.15),
-    },
-    entriesQuickLabel: {
-      color: colors.text.secondary,
-      fontSize: 13,
-      fontWeight: '500',
-      flex: 1,
-    },
-    entriesQuickTotal: {
-      color: colors.accent.purple,
-      fontSize: 16,
-      fontWeight: '800',
     },
 
     // List
@@ -1147,6 +844,7 @@ const getStyles = (colors: any, isDark: boolean) =>
 
     // View all
     viewAllBtn: {
+      paddingHorizontal: 14,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
@@ -1166,28 +864,4 @@ const getStyles = (colors: any, isDark: boolean) =>
       fontWeight: '600',
     },
 
-    dayHeader: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      paddingHorizontal: 20,
-      paddingVertical: 8,
-      marginBottom: 2,
-    },
-    dayLabel: {
-      color: colors.text.secondary,
-      fontSize: 13,
-      fontWeight: '700',
-      flex: 1,
-      minWidth: 0,
-      marginRight: 8,
-    },
-    dayTotal: {
-      color: colors.accent.purple,
-      fontSize: 13,
-      fontWeight: '700',
-      maxWidth: '50%',
-      flexShrink: 0,
-      textAlign: 'right',
-    },
   });

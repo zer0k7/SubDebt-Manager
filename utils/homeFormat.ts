@@ -42,12 +42,12 @@ export function getHomePalette(colors: ThemeColors, isDark: boolean): HomePalett
   };
 }
 
-export function formatMonthSubtitle(date: Date = new Date()): string {
+export function formatMonthSubtitle(date: Date = new Date(), compact = false): string {
   const monthYear = date.toLocaleDateString('en-IN', {
     month: 'long',
     year: 'numeric',
   });
-  return `${monthYear} · Offline Ledger`;
+  return compact ? monthYear : `${monthYear} · Offline Ledger`;
 }
 
 export function getContrastInk(hex: string): string {
@@ -75,9 +75,9 @@ export function getContrastInk(hex: string): string {
 }
 
 export function formatRelativeBackup(iso?: string): string {
-  if (!iso) return 'Preferences & security';
+  if (!iso) return 'On device';
   const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return 'Preferences & security';
+  if (Number.isNaN(date.getTime())) return 'On device';
   const diffMs = Date.now() - date.getTime();
   const diffMins = Math.floor(diffMs / 60000);
   if (diffMins < 1) return 'Synced just now';

@@ -1,97 +1,66 @@
-import React, { memo, useEffect, useRef } from 'react';
+import React, { memo, useEffect } from 'react';
 import { StyleSheet } from 'react-native';
 import Animated, {
+  SharedValue,
   useAnimatedStyle,
   useSharedValue,
-  withSequence,
   withSpring,
-  withTiming,
 } from 'react-native-reanimated';
 import { FLOATING_NAV_METRICS } from '../constants/navigation';
 import { useMotionConfig } from '../hooks/useMotionConfig';
 
-export interface NavSlotRect {
-  x: number;
-  width: number;
-}
-
 interface SlidingNavCapsuleProps {
   activeIndex: number;
   tabCount: number;
-  pillWidth: number;
-  activeSlotRect?: NavSlotRect;
+  animatedPillWidth: SharedValue<number>;
   color: string;
   isMini: boolean;
 }
 
+const INSET_TOTAL = (FLOATING_NAV_METRICS.innerPadding + FLOATING_NAV_METRICS.borderWidth) * 2;
+const CAPSULE_HEIGHT = FLOATING_NAV_METRICS.height - INSET_TOTAL;
+const CAPSULE_RADIUS = CAPSULE_HEIGHT / 2;
+
 export const SlidingNavCapsule = memo(function SlidingNavCapsule({
   activeIndex,
   tabCount,
-  pillWidth,
-  activeSlotRect,
+  animatedPillWidth,
   color,
   isMini,
 }: SlidingNavCapsuleProps) {
   const { reduceMotion } = useMotionConfig();
   const safeIndex = Math.max(0, activeIndex);
-  const innerWidth = Math.max(0, pillWidth - FLOATING_NAV_METRICS.horizontalPadding * 2);
-  const fallbackSlotWidth = tabCount > 0 ? innerWidth / tabCount : 0;
-  const slotX = activeSlotRect ? activeSlotRect.x : fallbackSlotWidth * safeIndex;
-  const slotW = activeSlotRect ? activeSlotRect.width : fallbackSlotWidth;
-
-  const targetWidth = isMini
-    ? innerWidth
-    : Math.max(0, slotW - FLOATING_NAV_METRICS.capsuleHorizontalInset * 2);
-  const targetX = isMini
-    ? FLOATING_NAV_METRICS.horizontalPadding
-    : FLOATING_NAV_METRICS.horizontalPadding + slotX + FLOATING_NAV_METRICS.capsuleHorizontalInset;
-  const visible = targetWidth > 0 && tabCount > 0 && activeIndex >= 0;
-
-  const x = useSharedValue(targetX);
-  const width = useSharedValue(targetWidth);
-  const opacity = useSharedValue(visible ? 1 : 0);
-  const pulse = useSharedValue(1);
-  const previousWidth = useRef(pillWidth);
-  const previousIndex = useRef(safeIndex);
-  const appeared = useRef(false);
+  const animatedIndex = useSharedValue(safeIndex);
 
   useEffect(() => {
-    if (!visible) {
-      opacity.value = withTiming(0, { duration: FLOATING_NAV_METRICS.fadeDuration });
+    if (isMini || reduceMotion) {
+      animatedIndex.value = safeIndex;
       return;
     }
+    animatedIndex.value = withSpring(safeIndex, FLOATING_NAV_METRICS.slideSpring);
+  }, [animatedIndex, isMini, reduceMotion, safeIndex]);
 
-    const widthChanged = Math.abs(previousWidth.current - pillWidth) > 0.5;
-    const indexChanged = previousIndex.current !== safeIndex;
-    previousWidth.current = pillWidth;
-    previousIndex.current = safeIndex;
-
-    if (!appeared.current || reduceMotion) {
-      x.value = targetX;
-      width.value = targetWidth;
-    } else {
-      const springConfig = widthChanged
-        ? FLOATING_NAV_METRICS.dockSpring
-        : FLOATING_NAV_METRICS.slideSpring;
-      x.value = withSpring(targetX, springConfig);
-      width.value = withSpring(targetWidth, springConfig);
-      if (indexChanged && !isMini) {
-        pulse.value = withSequence(
-          withTiming(0.92, { duration: 70 }),
-          withSpring(1, FLOATING_NAV_METRICS.iconSpring)
-        );
-      }
+  const animatedStyle = useAnimatedStyle(() => {
+    const innerWidth = Math.max(0, animatedPillWidth.value - INSET_TOTAL);
+    if (innerWidth <= 0 || tabCount <= 0) {
+      return { opacity: 0, width: 0, transform: [{ translateX: 0 }] };
     }
 
-    appeared.current = true;
-    opacity.value = withTiming(1, { duration: FLOATING_NAV_METRICS.fadeDuration });
-  }, [isMini, opacity, pillWidth, pulse, reduceMotion, safeIndex, targetWidth, targetX, visible, width, x]);
+    if (isMini) {
+      return {
+        opacity: 1,
+        width: innerWidth,
+        transform: [{ translateX: 0 }],
+      };
+    }
 
-  const animatedStyle = useAnimatedStyle(() => ({
-    opacity: opacity.value,
-    width: width.value,
-    transform: [{ translateX: x.value }, { scaleX: pulse.value }],
-  }));
+    const slotWidth = innerWidth / tabCount;
+    return {
+      opacity: 1,
+      width: slotWidth,
+      transform: [{ translateX: animatedIndex.value * slotWidth }],
+    };
+  }, [isMini, tabCount]);
 
   return (
     <Animated.View
@@ -109,8 +78,8 @@ const styles = StyleSheet.create({
   capsule: {
     position: 'absolute',
     left: 0,
-    top: (FLOATING_NAV_METRICS.height - FLOATING_NAV_METRICS.capsuleHeight) / 2,
-    height: FLOATING_NAV_METRICS.capsuleHeight,
-    borderRadius: FLOATING_NAV_METRICS.capsuleHeight / 2,
+    top: 0,
+    height: CAPSULE_HEIGHT,
+    borderRadius: CAPSULE_RADIUS,
   },
 });

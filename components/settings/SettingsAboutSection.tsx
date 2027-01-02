@@ -3,6 +3,7 @@ import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '../../hooks/useTheme';
+import { TelegramChannelLink } from '../TelegramChannelLink';
 import { HomePalette } from '../../utils/homeFormat';
 import {
   SETTINGS_METRICS,
@@ -83,13 +84,13 @@ export const SettingsAboutSection: React.FC<SettingsAboutSectionProps> = ({
           ))}
         </View>
 
-        <View style={styles.buttonRow}>
+        <View style={[styles.buttonRow, isCompact && styles.compactButtons]}>
           <SettingsActionButton
             label="What's new"
             icon="newspaper-outline"
             palette={palette}
             variant="neutral"
-            flex
+            flex={!isCompact}
             onPress={onOpenWhatsNew}
           />
           <SettingsActionButton
@@ -97,11 +98,13 @@ export const SettingsAboutSection: React.FC<SettingsAboutSectionProps> = ({
             icon="refresh-outline"
             palette={palette}
             variant="primary"
-            flex
+            flex={!isCompact}
             loading={checkingUpdate}
             onPress={onCheckUpdates}
           />
         </View>
+
+        <TelegramChannelLink />
 
         <View style={[styles.privacyNote, { backgroundColor: palette.surfaceMuted }]}>
           <View style={styles.privacyHeader}>
@@ -194,6 +197,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
+  compactButtons: { flexDirection: 'column', alignItems: 'stretch' },
   privacyNote: {
     borderRadius: 14,
     padding: 12,

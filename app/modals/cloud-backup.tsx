@@ -18,6 +18,7 @@ import { GlassButton } from '../../components/GlassButton';
 import { AppPopup } from '../../components/AppPopup';
 import { MasterPasswordModal } from '../../components/MasterPasswordModal';
 import { CloudProviderCard } from '../../components/backup/CloudProviderCard';
+import { SubscriptionIcon } from '../../components/SubscriptionIcon';
 import { BackupFileRow } from '../../components/backup/BackupFileRow';
 import { RestoreModePopup } from '../../components/backup/RestoreModePopup';
 import { useCloudBackup } from '../../hooks/useCloudBackup';
@@ -287,11 +288,11 @@ export default function CloudBackupScreen() {
             <View style={styles.connectedCard}>
               <View style={styles.connectedTop}>
                 <View style={styles.connectedIconWrap}>
-                  <Ionicons
-                    name={connectedMeta?.icon || 'cloud-done-outline'}
-                    size={22}
-                    color={colors.accent.green}
-                  />
+                  {connectedMeta && connectedMeta.id !== 'webdav' ? (
+                    <SubscriptionIcon name={connectedMeta.id} size={44} />
+                  ) : (
+                    <Ionicons name={connectedMeta?.icon || 'cloud-done-outline'} size={22} color={colors.accent.green} />
+                  )}
                 </View>
                 <View style={{ flex: 1 }}>
                   <View style={styles.connectedStatusRow}>

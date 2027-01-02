@@ -6,6 +6,7 @@ import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '../../hooks/useTheme';
 import { AmbientBackground } from '../../components/AmbientBackground';
+import { SubscriptionIcon } from '../../components/SubscriptionIcon';
 import { exportDatabaseBackup, importDatabaseBackup, importEncryptedPayload, exportSpendingCSV } from '../../utils/backupRestore';
 import { ImportResult } from '../../utils/importData';
 import { MasterPasswordModal } from '../../components/MasterPasswordModal';
@@ -516,9 +517,7 @@ export default function DataVaultToolScreen() {
           }}
           activeOpacity={0.8}
         >
-          <View style={[styles.scheduledIconBox, { backgroundColor: 'rgba(59, 130, 246, 0.14)' }]}>
-            <Ionicons name="logo-google" size={20} color={colors.accent.blue} />
-          </View>
+          <SubscriptionIcon name="googledrive" size={40} />
           <View style={{ flex: 1 }}>
             <Text style={styles.scheduledTitle}>Google Drive & Cloud Backup</Text>
             <Text style={styles.scheduledDesc}>

@@ -11,6 +11,12 @@
   },
   "include": [
     "storage/keys.ts",
+    "utils/launchRoute.ts",
+    "utils/calendar.ts",
+    "utils/spendingList.ts",
+    "utils/categoryPicker.ts",
+    "utils/subscriptionIcons.ts",
+    "components/banks/bankRegistry.ts",
     "types/notifications.ts",
     "constants/notifications.ts",
     "constants/currencies.ts",

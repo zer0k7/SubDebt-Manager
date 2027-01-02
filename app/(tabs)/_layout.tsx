@@ -15,7 +15,7 @@ export default function TabsLayout() {
       <NavBarScrollProvider>
         <Tabs
           initialRouteName="home"
-          screenOptions={{ headerShown: false, lazy: false }}
+          screenOptions={{ headerShown: false, lazy: true }}
           tabBar={(props) => (
             <FloatingNavBar
               {...props}

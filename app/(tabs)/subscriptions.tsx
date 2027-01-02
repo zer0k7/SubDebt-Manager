@@ -371,7 +371,7 @@ export default function SubscriptionsScreen() {
                   {/* Dot indicators */}
                   <View style={styles.dotsContainer}>
                     {dueSubs.slice(0, 3).map((sub, sIdx) => {
-                      const iconMeta = getSubscriptionIcon(sub.name);
+                      const iconMeta = getSubscriptionIcon(sub.name, sub.iconKey);
                       const dotColor = sub.color || iconMeta.color || colors.accent.blue;
                       return (
                         <View 
@@ -415,8 +415,6 @@ export default function SubscriptionsScreen() {
                 {dueList.length > 0 ? (
                   <View style={styles.dayDetailList}>
                     {dueList.map((sub) => {
-                      const iconMeta = getSubscriptionIcon(sub.name);
-                      const brandColor = sub.color || iconMeta.color || colors.accent.blue;
                       const amt = sub.isShared && sub.myShareAmount ? sub.myShareAmount : sub.amount;
                       return (
                         <TouchableOpacity
@@ -425,7 +423,7 @@ export default function SubscriptionsScreen() {
                           onPress={() => handleEdit(sub)}
                           activeOpacity={0.7}
                         >
-                          <View style={[styles.dayDetailDot, { backgroundColor: brandColor }]} />
+                          <SubscriptionIcon name={sub.name} iconKey={sub.iconKey} size={32} />
                           <View style={{ flex: 1 }}>
                             <Text style={styles.dayDetailName}>{sub.name}</Text>
                             <Text style={styles.dayDetailCycle}>
@@ -650,7 +648,7 @@ export default function SubscriptionsScreen() {
         <View style={styles.renewModalOverlay}>
           <View style={styles.renewModalCard}>
             <View style={styles.renewModalHeader}>
-              <SubscriptionIcon name={renewSub?.iconKey || renewSub?.name || ''} size={48} />
+              <SubscriptionIcon name={renewSub?.name || ''} iconKey={renewSub?.iconKey} size={48} />
               <Text style={styles.renewModalTitle}>Renew {renewSub?.name}</Text>
               <Text style={styles.renewModalSubtitle}>
                 This will advance the renewal date to the next {renewSub?.billingCycle} cycle.
@@ -935,18 +933,13 @@ const getStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     gap: 8,
   },
   dayDetailRow: {
+    gap: 10,
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 6,
     paddingHorizontal: 8,
     borderRadius: 8,
     backgroundColor: colors.glass.card,
-  },
-  dayDetailDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginRight: 8,
   },
   dayDetailName: {
     color: colors.text.primary,

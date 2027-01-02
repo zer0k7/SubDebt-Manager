@@ -140,7 +140,7 @@ export default function AddSubscriptionModal() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setName(preset.name);
     setCategory(preset.category);
-    setIconKey(preset.iconKey);
+    setIconKey(undefined);
     setCustomColor(preset.color);
     handleCycleChange(preset.billingCycle);
     if (preset.defaultAmount) {
@@ -275,7 +275,7 @@ export default function AddSubscriptionModal() {
             }}
             activeOpacity={0.8}
           >
-            <SubscriptionIcon name={iconKey || name || 'Subscription'} size={60} />
+            <SubscriptionIcon name={name || 'Subscription'} iconKey={iconKey} size={60} />
             <View style={styles.changeIconBadge}>
               <Ionicons name="color-palette-outline" size={13} color="#FFFFFF" />
               <Text style={styles.changeIconText}>Customize Icon & Color</Text>
@@ -579,7 +579,7 @@ export default function AddSubscriptionModal() {
         selectedIconKey={iconKey}
         selectedColor={customColor}
         onSelectIcon={(k, c) => {
-          if (k) setIconKey(k);
+          if (!c) setIconKey(k);
           if (c) setCustomColor(c);
         }}
       />

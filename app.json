@@ -2,32 +2,22 @@
   "expo": {
     "name": "SubDebt",
     "slug": "subdebt",
-    "version": "2.26.0",
+    "version": "3.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "scheme": "subdebt",
     "icon": "./assets/icon.png",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#000000"
-    },
     "assetBundlePatterns": [
       "**/*"
     ],
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.subdebt.app",
-      "buildNumber": "2.26.0"
+      "buildNumber": "3.0.0"
     },
     "android": {
-      "versionCode": 53,
+      "versionCode": 54,
       "softwareKeyboardLayoutMode": "resize",
-      "splash": {
-        "image": "./assets/splash-icon.png",
-        "resizeMode": "contain",
-        "backgroundColor": "#000000"
-      },
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
@@ -35,8 +25,7 @@
       "package": "com.subdebt.app",
       "permissions": [
         "CAMERA",
-        "INTERNET",
-        "READ_CONTACTS"
+        "INTERNET"
       ],
       "blockedPermissions": [
         "android.permission.WRITE_CONTACTS"
@@ -52,6 +41,15 @@
     },
     "plugins": [
       "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#023028",
+          "image": "./assets/launch-wallet.png",
+          "imageWidth": 112,
+          "resizeMode": "contain"
+        }
+      ],
       "expo-font",
       "@react-native-community/datetimepicker",
       [

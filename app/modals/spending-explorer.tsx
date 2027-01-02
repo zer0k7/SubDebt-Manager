@@ -19,10 +19,9 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { useTheme } from '../../hooks/useTheme';
 import { AmbientBackground } from '../../components/AmbientBackground';
-import { SpendingEntryCard } from '../../components/SpendingEntryCard';
+import { SpendingRow } from '../../components/spending/SpendingRow';
 import { AppDatePicker } from '../../components/AppDatePicker';
 import { AppPopup } from '../../components/AppPopup';
-import { SwipeableRow } from '../../components/SwipeableRow';
 import { EmptyState } from '../../components/EmptyState';
 import { useDailySpending, SpendingEntry } from '../../hooks/useDailySpending';
 import { useCurrency } from '../../hooks/useCurrency';
@@ -619,16 +618,7 @@ export default function SpendingExplorerModal() {
           </View>
         }
         renderItem={({ item }) => (
-          <SwipeableRow
-            onEdit={() => handleEdit(item)}
-            onDelete={() => handleDelete(item.id)}
-          >
-            <SpendingEntryCard
-              entry={item}
-              onPress={() => handleEdit(item)}
-              onDelete={() => handleDelete(item.id)}
-            />
-          </SwipeableRow>
+          <SpendingRow entry={item} onEdit={handleEdit} onDelete={handleDelete} />
         )}
         ListEmptyComponent={
           <EmptyState
